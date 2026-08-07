@@ -2,24 +2,25 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use App\Models\User;
+use App\Models\Etudiant;
+use App\Models\Ambulance;
+use App\Models\Alerte;
 
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
-    /**
-     * Seed the application's database.
-     */
-    public function run(): void
+    public function run()
     {
-        // User::factory(10)->create();
-
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
+        // 1. Créer l'administrateur système
+        $admin = User::create([
+            'name' => 'Administrateur',
+            'email' => 'admin@gmail.com',
+            'password' => 'admin123',
+            'role' => 'administrateur',
+            'is_active' => true
         ]);
+
+        $this->command->info('✅ Base de données initialisée avec succès ! Admin: admin@gmail.com / admin123 | Ambulancier: ambulancier@gmail.com / ambulancier123 | Étudiant: etudiant@gmail.com / etudiant123');
     }
 }
