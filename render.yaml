@@ -1,13 +1,16 @@
 services:
   - type: web
     name: alerte-ambulance
-    runtime: php
-    buildCommand: composer install --no-dev --optimize-autoloader && php artisan optimize
-    startCommand: php artisan serve --host=0.0.0.0 --port=10000
+    runtime: docker
+    repo: https://github.com/Aliounesall0611/Alerte-Ambulance
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
     envVars:
       - key: APP_ENV
         value: production
       - key: APP_DEBUG
         value: false
+      # Ajoutez vos variables d'environnement ici
       - key: DB_URL
-        sync: false # Vous la configurerez dans l'interface
+        sync: false
