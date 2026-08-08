@@ -24,5 +24,8 @@ RUN echo "server { listen 8080; root /var/www/html/public; index index.php; loca
 # Exposer le port 8080 (Render utilise ce port)
 EXPOSE 8080
 
+# Vérification de la version PHP
+RUN php -v
+
 # Démarrer Nginx et PHP-FPM (corrigé avec PHP 8.4)
 CMD service php8.4-fpm start && nginx -g "daemon off;"
