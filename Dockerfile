@@ -28,4 +28,4 @@ EXPOSE 8080
 RUN php -v
 
 # Démarrer Nginx et PHP-FPM (corrigé avec PHP 8.4)
-CMD service php8.4-fpm start && nginx -g "daemon off;"
+CMD service php-fpm -D && nginx -g "daemon off;"
