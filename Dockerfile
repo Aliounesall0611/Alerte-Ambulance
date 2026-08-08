@@ -15,14 +15,8 @@ WORKDIR /var/www/html
 # Installation de Composer
 RUN curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
 
-# Installation des dépendances
+# Installation des dépendances (SANS les commandes Artisan)
 RUN composer install --no-dev --optimize-autoloader --prefer-dist
-
-# >>> AJOUTEZ CES COMMANDES ICI <<<
-RUN php artisan config:clear \
-    && php artisan cache:clear \
-    && php artisan view:clear \
-    && php artisan route:clear
 
 # Configuration de Nginx (port 8080)
 RUN echo "server { listen 8080; root /var/www/html/public; index index.php; location / { try_files \$uri \$uri/ /index.php?\$query_string; } location ~ \.php$ { include fastcgi_params; fastcgi_pass 127.0.0.1:9000; fastcgi_index index.php; fastcgi_param SCRIPT_FILENAME \$document_root\$fastcgi_script_name; } }" > /etc/nginx/sites-enabled/default
@@ -30,10 +24,19 @@ RUN echo "server { listen 8080; root /var/www/html/public; index index.php; loca
 # Exposer le port 8080
 EXPOSE 8080
 
-# Créer un script de démarrage personnalisé
+# Script de démarrage avec toutes les commandes Artisan
 RUN echo '#!/bin/bash\n\
+echo "Waiting for environment variables to be available..."\n\
+php artisan config:clear\n\
+php artisan cache:clear\n\
+php artisan view:clear\n\
+php artisan route:clear\n\
+php artisan config:cache\n\
+php artisan route:cache\n\
+php artisan view:cache\n\
+echo "Starting PHP-FPM..."\n\
 php-fpm -D\n\
+echo "Starting Nginx..."\n\
 nginx -g "daemon off;"' > /start.sh && chmod +x /start.sh
 
-# Utiliser le script comme point d'entrée
 CMD ["/start.sh"]
