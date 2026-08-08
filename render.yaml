@@ -2,15 +2,10 @@ services:
   - type: web
     name: alerte-ambulance
     runtime: docker
-    repo: https://github.com/Aliounesall0611/Alerte-Ambulance
-    plan: free
     dockerfilePath: ./Dockerfile
-    dockerContext: .
+    startCommand: "php-fpm -D && nginx -g 'daemon off;'"
     envVars:
       - key: APP_ENV
         value: production
       - key: APP_DEBUG
         value: false
-      # Ajoutez vos variables d'environnement ici
-      - key: DB_URL
-        sync: false
