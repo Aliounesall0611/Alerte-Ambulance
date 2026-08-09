@@ -27,6 +27,7 @@ EXPOSE 8080
 # Script de démarrage avec toutes les commandes Artisan
 RUN echo '#!/bin/bash\n\
 echo "Waiting for environment variables to be available..."\n\
+php artisan optimize:clear\n\
 php artisan config:clear\n\
 php artisan cache:clear\n\
 php artisan view:clear\n\
@@ -34,6 +35,8 @@ php artisan route:clear\n\
 php artisan config:cache\n\
 php artisan route:cache\n\
 php artisan view:cache\n\
+php artisan key:generate --force\n\
+php artisan migrate --force\n\
 echo "Starting PHP-FPM..."\n\
 php-fpm -D\n\
 echo "Starting Nginx..."\n\
