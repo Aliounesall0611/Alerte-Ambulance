@@ -17,7 +17,7 @@
         align-items: center;
         justify-content: center;
         padding: 30px 20px;
-        background: linear-gradient(135deg, #1a0a0a 0%, #2d0b0b 35%, #1a0a0a 100%);
+        background: linear-gradient(135deg, #FF3B30 0%, #FF3B30 35%, #FF3B30 100%);
         position: relative;
         overflow: hidden;
     }
@@ -26,7 +26,7 @@
         content: '';
         position: absolute;
         width: 700px; height: 700px;
-        background: radial-gradient(circle, rgba(255,59,48,0.12) 0%, transparent 70%);
+        background: radial-gradient(circle, #FF3B30 0%, transparent 70%);
         top: -250px; right: -250px;
         border-radius: 50%;
         animation: float-bg 10s ease-in-out infinite;
@@ -36,7 +36,7 @@
         content: '';
         position: absolute;
         width: 500px; height: 500px;
-        background: radial-gradient(circle, rgba(255,59,48,0.08) 0%, transparent 70%);
+        background: radial-gradient(circle, #FF3B30 0%, transparent 70%);
         bottom: -200px; left: -200px;
         border-radius: 50%;
         animation: float-bg 12s ease-in-out infinite reverse;
@@ -71,7 +71,7 @@
 
     .reg-header .icon-wrap {
         width: 88px; height: 88px;
-        background: linear-gradient(135deg, rgba(255,59,48,0.15), rgba(214,48,49,0.06));
+        background: linear-gradient(135deg, #FF3B30, rgba(214,48,49,0.06));
         border-radius: 50%;
         display: flex; align-items: center; justify-content: center;
         margin: 0 auto 16px;
@@ -84,14 +84,14 @@
 
     .reg-header .icon-wrap .ring {
         position: absolute; inset: -8px;
-        border: 2px solid rgba(255,59,48,0.22);
+        border: 2px solid #FF3B30;
         border-radius: 50%;
         animation: pring 2s ease-in-out infinite;
     }
 
     .reg-header .icon-wrap .ring:nth-child(2) {
         inset: -20px;
-        border-color: rgba(255,59,48,0.10);
+        border-color: #FF3B30;
         animation-delay: 0.5s;
     }
 
@@ -173,12 +173,12 @@
 
     .fctl:focus {
         border-color: var(--primary); background: white;
-        outline: none; box-shadow: 0 0 0 4px rgba(255,59,48,0.10);
+        outline: none; box-shadow: 0 0 0 4px #FF3B30;
     }
 
     .fctl.is-invalid {
         border-color: #EF4444; background: #fff5f5;
-        box-shadow: 0 0 0 4px rgba(239,68,68,0.08);
+        box-shadow: 0 0 0 4px #FF3B30;
     }
 
     .fctl::placeholder { color: #cbd5e1; }
