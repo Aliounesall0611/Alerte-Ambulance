@@ -9,7 +9,7 @@
     <meta name="description" content="Système de gestion des urgences et ambulances">
     <meta name="author" content="UDB">
     <title>@yield('title', 'Gestion des Urgences - UDB')</title>
-    
+
     <!-- Security Headers -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: 'unsafe-inline' 'unsafe-eval'; img-src 'self' data: https:;">
     <meta http-equiv="X-Content-Type-Options" content="nosniff">
@@ -163,11 +163,11 @@
             .navbar-custom .navbar-brand {
                 font-size: 1.3rem;
             }
-            
+
             .navbar-custom .navbar-brand i {
                 font-size: 1.5rem;
             }
-            
+
             .navbar-custom .nav-link {
                 padding: 8px 14px !important;
                 font-size: 0.9rem;
@@ -178,15 +178,15 @@
             .navbar-custom {
                 padding: 8px 0;
             }
-            
+
             .navbar-custom .navbar-brand {
                 font-size: 1.2rem;
             }
-            
+
             .navbar-custom .navbar-brand i {
                 font-size: 1.4rem;
             }
-            
+
             .user-avatar {
                 width: 36px;
                 height: 36px;
@@ -197,11 +197,11 @@
             .navbar-custom .navbar-brand {
                 font-size: 1.1rem;
             }
-            
+
             .navbar-custom .navbar-brand i {
                 font-size: 1.3rem;
             }
-            
+
             .navbar-custom .nav-link {
                 padding: 6px 12px !important;
                 font-size: 0.85rem;
@@ -267,12 +267,12 @@
             .sidebar {
                 padding: 20px 12px;
             }
-            
+
             .sidebar .nav-link {
                 padding: 10px 14px;
                 font-size: 0.9rem;
             }
-            
+
             .sidebar .nav-link i {
                 font-size: 1rem;
             }
@@ -283,17 +283,17 @@
                 padding: 16px 10px;
                 top: 80px;
             }
-            
+
             .sidebar .nav-link {
                 padding: 8px 12px;
                 font-size: 0.85rem;
             }
-            
+
             .sidebar .nav-link i {
                 font-size: 0.9rem;
                 width: 18px;
             }
-            
+
             .sidebar .nav-section {
                 padding: 12px 12px 6px;
                 font-size: 0.65rem;
@@ -767,7 +767,8 @@
                             </div>
                         @endif
 
-                        @if($errors->any())
+                        <!-- ✅ CORRECTION ICI : Vérification que $errors existe -->
+                        @if(isset($errors) && $errors->any())
                             <div class="alert alert-danger alert-dismissible fade show">
                                 <i class="fas fa-exclamation-circle me-2"></i>
                                 Veuillez corriger les erreurs ci-dessous
