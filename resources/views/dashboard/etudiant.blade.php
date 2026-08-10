@@ -35,9 +35,9 @@
 .etd-dashboard * { font-family: 'Inter', sans-serif; box-sizing: border-box; }
 
 /* S'assurer que Font Awesome est visible */
-.etd-dashboard .fas, 
-.etd-dashboard .far, 
-.etd-dashboard .fab, 
+.etd-dashboard .fas,
+.etd-dashboard .far,
+.etd-dashboard .fab,
 .etd-dashboard .fa,
 .etd-dashboard i[class*="fa-"] {
     display: inline-block !important;
@@ -866,15 +866,15 @@
                 @if(auth()->user()->etudiant)
                     <div class="meta">
                         <span class="chip">
-                            <i class="fas fa-graduation-cap me-1"></i>
+                        {{--     <i class="fas fa-graduation-cap me-1"></i>  --}}
                             {{ auth()->user()->etudiant->classe ?? 'Non définie' }}
                         </span>
                         <span class="chip">
-                            <i class="fas fa-book-open me-1"></i>
+                        {{-  <i class="fas fa-book-open me-1"></i>  --}}
                             {{ auth()->user()->etudiant->filiere ?? 'Non définie' }}
                         </span>
                         <span class="chip">
-                            <i class="fas fa-fingerprint me-1"></i>
+                          {{--  <i class="fas fa-fingerprint me-1"></i>  --}}
                             {{ auth()->user()->etudiant->code_permanent ?? 'N/A' }}
                         </span>
                     </div>
@@ -887,7 +887,7 @@
                     {{ now()->translatedFormat('l d F Y') }}
                 </div>
                 <a href="{{ route('alertes.create') }}" class="btn-trigger-alert">
-                    <i class="fas fa-triangle-exclamation"></i>
+                 {{--  <i class="fas fa-triangle-exclamation"></i>  --}}
                     Déclencher une alerte
                 </a>
             </div>
@@ -989,7 +989,7 @@
                                 </td>
                                 <td data-label="Localisation">
                                     <div class="loc-text">
-                                        <i class="fas fa-location-dot" style="color:var(--red);font-size:0.75rem;"></i>
+                                      {{-- <iclass="fasfa-location-dot"style="color:var(red);font-size:0.75rem;"></i> --}}
                                         {{ Str::limit($alerte->localisation, 25) }}
                                     </div>
                                 </td>
@@ -1006,7 +1006,7 @@
                                 </td>
                                 <td data-label="Action" class="text-center">
                                     <a href="{{ route('alertes.show', $alerte->id) }}" class="btn-detail">
-                                        <i class="fas fa-eye"></i> Voir
+                                       {{--  <i class="fas fa-eye"></i>  --}} Voir
                                     </a>
                                 </td>
                             </tr>
@@ -1020,7 +1020,7 @@
                                         <h6>Aucune alerte pour le moment</h6>
                                         <p>Vos demandes d'urgence apparaîtront ici</p>
                                         <a href="{{ route('alertes.create') }}" class="btn-trigger-alert" style="display:inline-flex; animation:none;">
-                                            <i class="fas fa-plus"></i> Première alerte
+                                    {{-- <iclass="fasfa-plus"></i> --}} Première alerte
                                         </a>
                                     </div>
                                 </td>
@@ -1045,26 +1045,26 @@
                         {{ auth()->user()->etudiant?->nom ?? auth()->user()->name }}
                     </div>
                     <div class="prole">
-                        <i class="fas fa-user-graduate" style="font-size:0.75rem;"></i>
+                    {{--    <i class="fas fa-user-graduate" style="font-size:0.75rem;"></i>  --}}
                         Étudiant
                     </div>
 
                     @if(auth()->user()->etudiant)
                         <ul class="info-list">
                             <li>
-                                <i class="fas fa-id-card"></i>
+                                {{-- <iclass="fasfa-id-card"></i> --}}
                                 <span>{{ auth()->user()->etudiant->code_permanent }}</span>
                             </li>
                             <li>
-                                <i class="fas fa-graduation-cap"></i>
+                                {{--  <i class="fas fa-graduation-cap"></i> --}}
                                 <span>{{ auth()->user()->etudiant->classe ?? '—' }}</span>
                             </li>
                             <li>
-                                <i class="fas fa-university"></i>
+                                {{-- <iclass="fasfa-university"></i> --}}
                                 <span>{{ Str::limit(auth()->user()->etudiant->filiere ?? '—', 22) }}</span>
                             </li>
                             <li>
-                                <i class="fas fa-phone"></i>
+                                {{--  <i class="fas fa-phone"></i> --}}
                                 <span>{{ auth()->user()->etudiant->telephone ?? '—' }}</span>
                             </li>
                         </ul>
@@ -1076,7 +1076,7 @@
             <div class="widget-card">
                 <div class="amb-widget">
                     <div class="gw-title">
-                        <span><i class="fas fa-ambulance"></i> Disponibilité</span>
+                        <span>{{--  <i class="fas fa-ambulance"></i> --}} Disponibilité</span>
                         <span style="font-size:0.72rem; color:var(--slate-400); font-weight:500;">Temps réel</span>
                     </div>
 
