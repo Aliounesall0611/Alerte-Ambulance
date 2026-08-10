@@ -13,7 +13,7 @@ services:
       - key: APP_URL
         value: https://alerte-ambulance.onrender.com
       - key: SESSION_DRIVER
-        value: database
+        value: file
       - key: SESSION_SECURE_COOKIE
         value: "true"
       - key: SESSION_SAME_SITE

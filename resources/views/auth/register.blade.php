@@ -327,7 +327,7 @@
         @endif
 
         <!-- FORM -->
-        <form method="POST" action="{{ route('register') }}" id="register-form" novalidate>
+        <form method="POST" action="{{ route('register.submit') }}" id="register-form" novalidate>
             @csrf
 
             {{-- ─── IDENTITÉ ─── --}}

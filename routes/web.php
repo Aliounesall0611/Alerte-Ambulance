@@ -16,19 +16,17 @@ use App\Http\Controllers\Auth\AuthController;  // ← AJOUTER
 Route::get('/', [HomeController::class, 'index'])->name('home');
 
 // ===== ROUTES D'AUTHENTIFICATION =====
-Route::get('/login', function () {
-    return view('auth.login');
-})->name('login')->middleware('guest');
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+    Route::post('/login', [AuthController::class, 'login'])->name('login.submit');
 
-Route::post('/login', [AuthController::class, 'login']);  // ← AJOUTER
+    Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
+    Route::post('/register', [AuthController::class, 'register'])->name('register.submit');
+});
 
-Route::get('/register', function () {
-    return view('auth.register');
-})->name('register')->middleware('guest');
-
-Route::post('/register', [AuthController::class, 'register']);  // ← AJOUTER
-
-Route::post('/logout', [AuthController::class, 'logout'])->name('logout');  // ← AJOUTER
+Route::post('/logout', [AuthController::class, 'logout'])
+    ->middleware('auth')
+    ->name('logout');
 
 
 // ===== ROUTES PROTÉGÉES =====

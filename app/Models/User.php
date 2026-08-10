@@ -112,9 +112,22 @@ class User extends Authenticatable
         return 'https://ui-avatars.com/api/?name=' . urlencode($this->name) . '&size=100&background=0D6EFD&color=fff';
     }
 
-    // ✅ SEUL MUTATEUR POUR LE MOT DE PASSE
+    /**
+     * Hash le mot de passe une seule fois (évite le double-hash si déjà bcrypt).
+     */
     public function setPasswordAttribute($value)
     {
+        if ($value === null || $value === '') {
+            return;
+        }
+
+        // Ne pas re-hasher un hash bcrypt déjà stocké
+        if (preg_match('/^\$2[ayb]\$/', $value)) {
+            $this->attributes['password'] = $value;
+
+            return;
+        }
+
         $this->attributes['password'] = password_hash($value, PASSWORD_BCRYPT);
     }
 

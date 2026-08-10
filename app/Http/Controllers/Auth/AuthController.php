@@ -1,138 +1,181 @@
 <?php
-// app/Http/Controllers/Auth/AuthController.php
 
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
 use App\Models\Etudiant;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
-    /**
-     * Traiter l'inscription (Version Web)
-     * - Crée le compte User et la fiche Etudiant associée
-     * - Affiche un message de succès
-     * - Redirige vers la page de connexion
-     */
-    public function register(Request $request)
+    public function showLogin()
     {
-        $validator = Validator::make($request->all(), [
-            'prenom' => 'required|string|max:255',
-            'nom' => 'required|string|max:255',
-            'code_permanent' => 'required|string|max:20|unique:etudiants,code_permanent',
-            'classe' => 'required|string|in:L1,L2,L3,M1,M2',
-            'filiere' => 'required|string|max:255',
-            'telephone' => 'required|string|max:20',
-            'email' => 'required|string|email|max:255|unique:users,email',
-            'password' => 'required|string|min:8|confirmed',
+        return view('auth.login');
+    }
+
+    public function showRegister()
+    {
+        return view('auth.register');
+    }
+
+    /**
+     * Connexion web (session) ou API (token Sanctum).
+     */
+    public function login(Request $request)
+    {
+        $credentials = $request->validate([
+            'email' => ['required', 'email'],
+            'password' => ['required', 'string'],
+        ], [
+            'email.required' => 'L\'adresse email est obligatoire.',
+            'email.email' => 'L\'adresse email n\'est pas valide.',
+            'password.required' => 'Le mot de passe est obligatoire.',
         ]);
 
-        if ($validator->fails()) {
-            return back()
-                ->withErrors($validator)
-                ->withInput();
-        }
+        $email = strtolower(trim($credentials['email']));
+        $password = $credentials['password'];
+        $remember = $request->boolean('remember');
 
-        try {
-            DB::beginTransaction();
-
-            $fullName = trim($request->prenom . ' ' . $request->nom);
-
-            // 1. Créer le compte utilisateur (User)
-            $user = User::create([
-                'name' => $fullName,
-                'email' => $request->email,
-                'password' => $request->password,
-                'telephone' => $request->telephone,
-                'role' => 'etudiant',
-                'is_active' => true
-            ]);
-
-            // 2. Créer la fiche Étudiant complète correspondante
-            $etudiant = Etudiant::create([
-                'user_id' => $user->id,
-                'nom' => strtoupper(trim($request->nom)),
-                'prenom' => ucfirst(strtolower(trim($request->prenom))),
-                'code_permanent' => strtoupper(trim($request->code_permanent)),
-                'telephone' => $request->telephone,
-                'email' => $request->email,
-                'classe' => $request->classe,
-                'filiere' => trim($request->filiere),
-            ]);
-
-            DB::commit();
-
-            return redirect()
-                ->route('login')
-                ->with('success', '✅ Votre compte étudiant (' . $etudiant->prenom . ' ' . $etudiant->nom . ') a été créé avec succès ! Veuillez vous connecter.');
-        } catch (\Exception $e) {
-            DB::rollBack();
-            return back()
-                ->withErrors(['email' => 'Erreur lors de la création du compte: ' . $e->getMessage()])
-                ->withInput();
-        }
-    }
-
-    /**
-     * Traiter la connexion (Version Web)
-     */
-     public function login(Request $request)
-    {
-        $email = strtolower(trim($request->email));
-        $password = $request->password;
-
-        // ✅ Trouver l'utilisateur
         $user = User::where('email', $email)->first();
 
-        if (!$user) {
-            return back()
-                ->withErrors(['email' => 'Aucun compte trouvé avec cet email.'])
-                ->withInput();
+        if (! $user || ! Hash::check($password, $user->password)) {
+            if ($this->isApiRequest($request)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Email ou mot de passe incorrect.',
+                ], 422);
+            }
+
+            throw ValidationException::withMessages([
+                'email' => 'Email ou mot de passe incorrect.',
+            ]);
         }
 
-        // ✅ Utiliser password_verify au lieu de Hash::check()
-        if (!password_verify($password, $user->password)) {
-            return back()
-                ->withErrors(['email' => 'Le mot de passe est incorrect.'])
-                ->withInput();
+        if (! $user->is_active) {
+            if ($this->isApiRequest($request)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Compte désactivé.',
+                ], 403);
+            }
+
+            throw ValidationException::withMessages([
+                'email' => 'Votre compte est désactivé. Contactez l\'administration.',
+            ]);
         }
 
-        Auth::login($user, $request->filled('remember'));
+        $user->forceFill(['last_login_at' => now()])->save();
+
+        // ===== API : token Sanctum =====
+        if ($this->isApiRequest($request)) {
+            $token = $user->createToken('api-token')->plainTextToken;
+
+            return response()->json([
+                'success' => true,
+                'token' => $token,
+                'user' => $user,
+            ]);
+        }
+
+        // ===== WEB : session =====
+        Auth::login($user, $remember);
         $request->session()->regenerate();
 
-        // Si ambulancier: rediriger vers ses interventions en cours
-        if ($user->isAmbulancier()) {
-            return redirect()->route('alertes.en-cours')
-                ->with('success', 'Bonjour ' . $user->name . ' — voici vos interventions assignées.');
-        }
-
-        return redirect()->route('dashboard')
-            ->with('success', 'Bonjour ' . $user->name . ' !');
+        return redirect()
+            ->intended(route('dashboard'))
+            ->with('success', 'Bonjour '.$user->name.' !');
     }
 
-    /**
-     * Déconnexion (Version Web)
-     */
+    public function register(Request $request)
+    {
+        $data = $request->validate([
+            'prenom' => ['required', 'string', 'max:255'],
+            'nom' => ['required', 'string', 'max:255'],
+            'code_permanent' => ['required', 'string', 'max:20', 'unique:etudiants,code_permanent'],
+            'classe' => ['required', 'string', 'in:L1,L2,L3,M1,M2'],
+            'filiere' => ['required', 'string', 'max:255'],
+            'telephone' => ['required', 'string', 'max:20'],
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        try {
+            $user = null;
+
+            DB::transaction(function () use ($data, &$user) {
+                $user = User::create([
+                    'name' => trim($data['prenom'].' '.$data['nom']),
+                    'email' => $data['email'],
+                    'password' => $data['password'],
+                    'telephone' => $data['telephone'],
+                    'role' => 'etudiant',
+                    'is_active' => true,
+                ]);
+
+                Etudiant::create([
+                    'user_id' => $user->id,
+                    'nom' => strtoupper(trim($data['nom'])),
+                    'prenom' => ucfirst(strtolower(trim($data['prenom']))),
+                    'code_permanent' => strtoupper(trim($data['code_permanent'])),
+                    'telephone' => $data['telephone'],
+                    'email' => $data['email'],
+                    'classe' => $data['classe'],
+                    'filiere' => trim($data['filiere']),
+                ]);
+            });
+        } catch (\Throwable $e) {
+            if ($this->isApiRequest($request)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Erreur lors de la création du compte.',
+                ], 500);
+            }
+
+            return back()
+                ->withErrors(['email' => 'Erreur lors de la création du compte. Réessayez.'])
+                ->withInput();
+        }
+
+        if ($this->isApiRequest($request)) {
+            $token = $user->createToken('api-token')->plainTextToken;
+
+            return response()->json([
+                'success' => true,
+                'token' => $token,
+                'user' => $user,
+            ], 201);
+        }
+
+        return redirect()
+            ->route('login')
+            ->with('success', 'Compte créé avec succès. Vous pouvez vous connecter.');
+    }
+
     public function logout(Request $request)
     {
+        if ($this->isApiRequest($request)) {
+            $request->user()?->currentAccessToken()?->delete();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Déconnecté.',
+            ]);
+        }
+
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
-        return redirect()->route('login')
+
+        return redirect()
+            ->route('login')
             ->with('success', 'Vous avez été déconnecté avec succès.');
     }
 
-    // ===== MÉTHODES POUR L'API (CONSERVEZ-LES) =====
-
-    /**
-     * Obtenir l'utilisateur connecté (API)
-     */
     public function me(Request $request)
     {
         $user = $request->user();
@@ -145,19 +188,21 @@ class AuthController extends Controller
 
         return response()->json([
             'success' => true,
-            'user' => $user
+            'user' => $user,
         ]);
     }
 
-    /**
-     * Vérification du token (API)
-     */
     public function verifyToken(Request $request)
     {
         return response()->json([
             'success' => true,
             'message' => 'Token valide',
-            'user' => $request->user()
+            'user' => $request->user(),
         ]);
+    }
+
+    private function isApiRequest(Request $request): bool
+    {
+        return $request->is('api/*') || $request->expectsJson();
     }
 }

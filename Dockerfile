@@ -19,7 +19,12 @@ RUN curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local
 RUN composer install --no-dev --optimize-autoloader --prefer-dist
 
 # Droits d'écriture pour sessions/cache/logs
-RUN chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache \
+RUN mkdir -p /var/www/html/storage/framework/sessions \
+    /var/www/html/storage/framework/cache \
+    /var/www/html/storage/framework/views \
+    /var/www/html/storage/logs \
+    /var/www/html/bootstrap/cache \
+    && chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache \
     && chmod -R ug+rwx /var/www/html/storage /var/www/html/bootstrap/cache
 
 # Configuration de Nginx (port 8080) + transmission des en-têtes proxy
@@ -53,7 +58,6 @@ RUN printf '%s\n' \
     'php artisan optimize:clear || true' \
     'if [ -z "$APP_KEY" ]; then' \
     '  echo "APP_KEY manquant — génération ponctuelle (définissez APP_KEY sur Render)."' \
-    '  php artisan key:generate --force' \
     'fi' \
     'php artisan migrate --force' \
     'php artisan config:cache' \

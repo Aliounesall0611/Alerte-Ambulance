@@ -515,7 +515,7 @@
         @endif
 
         <!-- Formulaire -->
-        <form method="POST" action="{{ route('login') }}" id="login-form">
+        <form method="POST" action="{{ route('login.submit') }}" id="login-form">
             @csrf
 
             <div class="form-group">
@@ -525,7 +525,9 @@
                 <input id="email" type="email"
                        class="form-control-login @error('email') is-invalid @enderror"
                        name="email" value="{{ old('email') }}"
-                       placeholder="exemple@udb.edu.sn" required autofocus>
+                       placeholder="exemple@udb.edu.sn"
+                       required autofocus
+                       autocomplete="username">
             </div>
 
             <div class="form-group">
@@ -535,8 +537,10 @@
                 <div class="input-group-login">
                     <input id="password" type="password"
                            class="form-control-login @error('password') is-invalid @enderror"
-                           name="password" placeholder="••••••••" required>
-                    <button type="button" class="btn-toggle-password" id="togglePassword">
+                           name="password" placeholder="••••••••"
+                           required
+                           autocomplete="current-password">
+                    <button type="button" class="btn-toggle-password" id="togglePassword" tabindex="-1">
                         <i class="fas fa-eye"></i>
                     </button>
                 </div>
@@ -544,7 +548,7 @@
 
             <div class="login-options">
                 <div class="form-check">
-                    <input class="form-check-input" type="checkbox" name="remember" id="remember">
+                    <input class="form-check-input" type="checkbox" name="remember" id="remember" value="1">
                     <label for="remember">Se souvenir de moi</label>
                 </div>
                 <a href="#" class="forgot-link">Mot de passe oublié ?</a>
@@ -575,26 +579,35 @@
 
 @push('scripts')
 <script>
-    $(document).ready(function() {
-        // Toggle password visibility
-        $('#togglePassword').on('click', function() {
-            const input = $('#password');
-            const icon = $(this).find('i');
-            if (input.attr('type') === 'password') {
-                input.attr('type', 'text');
-                icon.removeClass('fa-eye').addClass('fa-eye-slash');
-            } else {
-                input.attr('type', 'password');
-                icon.removeClass('fa-eye-slash').addClass('fa-eye');
-            }
-        });
+    document.addEventListener('DOMContentLoaded', function () {
+        var toggle = document.getElementById('togglePassword');
+        if (toggle) {
+            toggle.addEventListener('click', function () {
+                var input = document.getElementById('password');
+                var icon = toggle.querySelector('i');
+                if (input.type === 'password') {
+                    input.type = 'text';
+                    icon.classList.remove('fa-eye');
+                    icon.classList.add('fa-eye-slash');
+                } else {
+                    input.type = 'password';
+                    icon.classList.remove('fa-eye-slash');
+                    icon.classList.add('fa-eye');
+                }
+            });
+        }
 
-        // Loading state on submit
-        $('#login-form').on('submit', function() {
-            const btn = $('#login-btn');
-            btn.addClass('loading');
-            btn.prop('disabled', true);
-        });
+        var form = document.getElementById('login-form');
+        if (form) {
+            form.addEventListener('submit', function () {
+                var btn = document.getElementById('login-btn');
+                if (btn) {
+                    btn.classList.add('loading');
+                    // Ne pas désactiver le bouton : certains navigateurs
+                    // n'envoient alors plus correctement le formulaire.
+                }
+            });
+        }
     });
 </script>
 @endpush

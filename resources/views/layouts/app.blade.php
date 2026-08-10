@@ -829,18 +829,6 @@
     @include('partials.notification')
 
     <script>
-        // ===== SECURITY: Prevent back navigation after logout =====
-        (function() {
-            @if(!auth()->check())
-            // Clear history when not authenticated
-            window.history.pushState(null, "", window.location.href);
-            window.onpopstate = function() {
-                window.history.pushState(null, "", window.location.href);
-                window.location.href = '/login';
-            };
-            @endif
-        })();
-
         // ===== GLOBAL VARIABLES =====
         window.Laravel = {
             csrfToken: '{{ csrf_token() }}',
