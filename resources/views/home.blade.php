@@ -946,7 +946,7 @@
                 <div class="col-md-3">
                     <h6 class="text-white fw-bold">Contact</h6>
                     <ul class="list-unstyled">
-                        <li><i class="fas fa-envelope me-2"></i> urgence@udb.edu.sn</li>
+                        <li><i class="fas fa-envelope me-2"></i> urgence@uadb.edu.sn</li>
                         <li><i class="fas fa-phone me-2"></i> +221 33 951 00 00</li>
                         <li><i class="fas fa-map-marker-alt me-2"></i> Université de Bambey, Sénégal</li>
                     </ul>

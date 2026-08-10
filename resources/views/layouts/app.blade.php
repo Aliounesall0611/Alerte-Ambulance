@@ -8,7 +8,7 @@
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="description" content="Système de gestion des urgences et ambulances">
     <meta name="author" content="UDB">
-    <title>@yield('title', 'Gestion des Urgences - UDB')</title>
+    <title>@yield('title', 'Gestion des Urgences - UADB')</title>
 
     <!-- Security Headers -->
     <meta http-equiv="Content-Security-Policy" content="
@@ -668,12 +668,6 @@
                                         <i class="fas fa-user"></i> Profil
                                     </a>
                                 </li>
-                                <li>
-                                    <a class="dropdown-item" href="{{ route('notifications.index') }}">
-                                        <i class="fas fa-bell"></i> Notifications
-                                        <span class="badge bg-danger ms-2" id="notif-count">0</span>
-                                    </a>
-                                </li>
                                 <li><hr class="dropdown-divider"></li>
                                 <li>
                                     <a class="dropdown-item text-danger" href="#" onclick="event.preventDefault(); document.getElementById('logout-form').submit();">
@@ -813,7 +807,7 @@
                     <span class="text-muted">
                         <i class="fas fa-code me-1"></i> Développé avec
                         <i class="fas fa-heart text-danger mx-1"></i>
-                        par <strong>UDB Dev Team</strong>
+                        par <strong>Alioune SALL</strong>
                     </span>
                 </div>
             </div>
