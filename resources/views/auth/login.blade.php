@@ -493,7 +493,7 @@
                 <div class="pulse-ring"></div>
                 <i class="fas fa-ambulance"></i>
             </div>
-            <h2>Bienvenue sur <span>Urgences UDB</span></h2>
+            <h2>Bienvenue sur <span>Urgences UaDB</span></h2>
             <p>Connectez-vous pour accéder à votre espace</p>
         </div>
 
