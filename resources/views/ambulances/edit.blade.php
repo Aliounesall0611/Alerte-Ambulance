@@ -44,6 +44,18 @@
         margin-left: 2px;
     }
 
+    .form-check-input {
+        width: 18px;
+        height: 18px;
+        margin-top: 2px;
+        accent-color: var(--primary);
+    }
+
+    .form-check-label {
+        font-size: 0.9rem;
+        color: #1E293B;
+    }
+
     .btn-primary-custom {
         background: var(--primary);
         color: white;
@@ -155,12 +167,12 @@
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
         <div>
             <h2 class="fw-bold mb-0">
-                <i class="fas fa-edit me-2" style="color: #FF3B30;"></i>Modifier une ambulance
+                <i class="bi bi-pencil-fill me-2" style="color: #FF3B30;"></i>Modifier une ambulance
             </h2>
             <p class="text-muted">Mettez à jour les informations du véhicule</p>
         </div>
         <a href="{{ route('ambulances.index') }}" class="btn btn-outline-secondary">
-            <i class="fas fa-arrow-left me-1"></i> Retour
+            <i class="bi bi-arrow-left me-1"></i> Retour
         </a>
     </div>
 
@@ -180,7 +192,7 @@
         <div class="card-body">
             @if($errors->any())
                 <div class="alert alert-danger alert-dismissible fade show">
-                    <i class="fas fa-exclamation-circle me-2"></i>
+                    <i class="bi bi-exclamation-circle-fill me-2"></i>
                     Veuillez corriger les erreurs ci-dessous
                     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                     <ul class="mt-2 mb-0">
@@ -369,14 +381,14 @@
                 <!-- Boutons -->
                 <div class="d-flex flex-wrap gap-2 justify-content-between mt-4">
                     <button type="button" class="btn-danger-custom" onclick="deleteAmbulance({{ $ambulance->id }})">
-                        <i class="fas fa-trash me-1"></i> Supprimer
+                        <i class="bi bi-trash3-fill me-1"></i> Supprimer
                     </button>
                     <div class="d-flex flex-wrap gap-2">
                         <button type="reset" class="btn-secondary-custom">
-                            <i class="fas fa-undo me-1"></i> Réinitialiser
+                            <i class="bi bi-arrow-counterclockwise me-1"></i> Réinitialiser
                         </button>
                         <button type="submit" class="btn-primary-custom" id="submit-btn">
-                            <i class="fas fa-save me-1"></i> Mettre à jour
+                            <i class="bi bi-save me-1"></i> Mettre à jour
                         </button>
                     </div>
                 </div>
@@ -389,7 +401,7 @@
 <script>
     $('#edit-form').on('submit', function() {
         const btn = $('#submit-btn');
-        btn.html('<i class="fas fa-spinner fa-spin me-1"></i> Mise à jour...');
+        btn.html('<i class="bi bi-arrow-repeat bi-spin me-1"></i> Mise à jour...');
         btn.prop('disabled', true);
     });
 

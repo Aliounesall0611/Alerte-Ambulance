@@ -157,12 +157,12 @@
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
         <div>
             <h2 class="fw-bold mb-0">
-                <i class="fas fa-user-edit me-2" style="color: #FF3B30;"></i>Modifier un étudiant
+                <i class="bi bi-person-fill-gear me-2" style="color: #FF3B30;"></i>Modifier un étudiant
             </h2>
             <p class="text-muted">Mettez à jour les informations de l'étudiant</p>
         </div>
         <a href="{{ route('etudiants.index') }}" class="btn btn-outline-secondary">
-            <i class="fas fa-arrow-left me-1"></i> Retour
+            <i class="bi bi-arrow-left me-1"></i> Retour
         </a>
     </div>
 
@@ -182,7 +182,7 @@
         <div class="card-body">
             @if(session('success'))
                 <div class="alert alert-success alert-dismissible fade show">
-                    <i class="fas fa-check-circle me-2"></i>
+                    <i class="bi bi-check-circle-fill me-2"></i>
                     {{ session('success') }}
                     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                 </div>
@@ -190,7 +190,7 @@
 
             @if($errors->any())
                 <div class="alert alert-danger alert-dismissible fade show">
-                    <i class="fas fa-exclamation-circle me-2"></i>
+                    <i class="bi bi-exclamation-circle-fill me-2"></i>
                     Veuillez corriger les erreurs ci-dessous
                     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                     <ul class="mt-2 mb-0">
@@ -376,14 +376,14 @@
                 <!-- Boutons -->
                 <div class="d-flex flex-wrap gap-2 justify-content-between mt-4">
                     <button type="button" class="btn-danger-custom" onclick="deleteEtudiant({{ $etudiant->id }})">
-                        <i class="fas fa-trash me-1"></i> Supprimer
+                        <i class="bi bi-trash3-fill me-1"></i> Supprimer
                     </button>
                     <div class="d-flex flex-wrap gap-2">
                         <button type="reset" class="btn-secondary-custom">
-                            <i class="fas fa-undo me-1"></i> Réinitialiser
+                            <i class="bi bi-arrow-counterclockwise me-1"></i> Réinitialiser
                         </button>
                         <button type="submit" class="btn-primary-custom" id="submit-btn">
-                            <i class="fas fa-save me-1"></i> Mettre à jour
+                            <i class="bi bi-save me-1"></i> Mettre à jour
                         </button>
                     </div>
                 </div>
@@ -397,7 +397,7 @@
     // Loading state on submit
     $('#edit-form').on('submit', function() {
         const btn = $('#submit-btn');
-        btn.html('<i class="fas fa-spinner fa-spin me-1"></i> Mise à jour...');
+        btn.html('<i class="bi bi-arrow-repeat bi-spin me-1"></i> Mise à jour...');
         btn.prop('disabled', true);
     });
 
@@ -419,6 +419,46 @@
                 }
             });
         }
+    }
+
+    // Toast notification fallback
+    function showToast(message, type = 'success') {
+        const colors = {
+            success: '#10B981',
+            danger: '#EF4444',
+            warning: '#F59E0B',
+            info: '#3B82F6'
+        };
+
+        const icons = {
+            success: 'bi-check-circle-fill',
+            danger: 'bi-exclamation-circle-fill',
+            warning: 'bi-exclamation-triangle-fill',
+            info: 'bi-info-circle-fill'
+        };
+
+        const html = `
+            <div class="toast align-items-center text-white border-0 mb-2" style="background: ${colors[type]};">
+                <div class="d-flex">
+                    <div class="toast-body">
+                        <i class="bi ${icons[type]} me-2"></i>
+                        ${message}
+                    </div>
+                    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+                </div>
+            </div>
+        `;
+
+        let container = $('#toast-container');
+        if (!container.length) {
+            $('body').append('<div id="toast-container" class="position-fixed bottom-0 end-0 p-3" style="z-index:9999;"></div>');
+            container = $('#toast-container');
+        }
+
+        const toast = $(html);
+        container.prepend(toast);
+        const bsToast = new bootstrap.Toast(toast[0], { autohide: true, delay: 4000 });
+        bsToast.show();
     }
 </script>
 @endpush

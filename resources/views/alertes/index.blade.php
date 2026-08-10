@@ -128,11 +128,16 @@
         font-weight: 700;
         transition: var(--transition);
         box-shadow: 0 4px 15px rgba(220, 38, 38, 0.3);
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        text-decoration: none;
     }
 
     .btn-primary-custom:hover {
         transform: translateY(-2px);
         box-shadow: 0 6px 20px rgba(220, 38, 38, 0.4);
+        color: white;
     }
 
     .card-modern {
@@ -154,6 +159,11 @@
         border-bottom: 1px solid rgba(0,0,0,0.08);
         padding: 20px 28px;
         font-weight: 700;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
     }
 
     .card-modern .card-body {
@@ -176,6 +186,7 @@
         font-size: 0.8rem;
         text-transform: uppercase;
         letter-spacing: 0.05em;
+        display: inline-block;
     }
 
     .badge-envoyee { background: linear-gradient(135deg, #FEF3C7, #FDE68A); color: #92400E; }
@@ -199,6 +210,10 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
+        border-radius: 8px;
+        background: transparent;
+        border: 2px solid #FF3B30;
+        text-decoration: none;
     }
 
     .btn-outline-primary:hover {
@@ -259,6 +274,10 @@
         .table tbody td {
             padding: 8px 10px;
         }
+        .card-modern .card-header {
+            flex-direction: column;
+            align-items: flex-start;
+        }
     }
 </style>
 
@@ -267,16 +286,10 @@
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
         <div>
             <h2 class="fw-bold mb-0">
-                <i class="fas fa-exclamation-triangle me-2" style="color: #FF3B30;"></i>Gestion des Alertes
+                <i class="bi bi-exclamation-triangle-fill me-2" style="color: #FF3B30;"></i>Gestion des Alertes
             </h2>
             <p class="text-muted">Liste complète des alertes d'urgence</p>
         </div>
-     {{--    <div>
-            <a href="{{ route('alertes.create') }}" class="btn-primary-custom">
-                <i class="fas fa-plus me-1"></i> Nouvelle alerte
-            </a>
-        </div>
-         --}}
     </div>
 
     <!-- Statistiques -->
@@ -288,7 +301,7 @@
                         <div class="number">{{ $stats['total'] ?? 0 }}</div>
                         <div class="label">Total alertes</div>
                     </div>
-                    <i class="fas fa-exclamation-triangle icon"></i>
+                    <i class="bi bi-exclamation-triangle-fill icon"></i>
                 </div>
             </div>
         </div>
@@ -299,7 +312,7 @@
                         <div class="number" style="color: #F59E0B;">{{ $stats['en_cours'] ?? 0 }}</div>
                         <div class="label">En cours</div>
                     </div>
-                    <i class="fas fa-spinner icon" style="color: #F59E0B;"></i>
+                    <i class="bi bi-arrow-repeat icon" style="color: #F59E0B;"></i>
                 </div>
             </div>
         </div>
@@ -310,7 +323,7 @@
                         <div class="number" style="color: #10B981;">{{ $stats['terminees'] ?? 0 }}</div>
                         <div class="label">Terminées</div>
                     </div>
-                    <i class="fas fa-check-circle icon" style="color: #10B981;"></i>
+                    <i class="bi bi-check-circle-fill icon" style="color: #10B981;"></i>
                 </div>
             </div>
         </div>
@@ -321,7 +334,7 @@
                         <div class="number" style="color: #EF4444;">{{ $stats['annulees'] ?? 0 }}</div>
                         <div class="label">Annulées</div>
                     </div>
-                    <i class="fas fa-times-circle icon" style="color: #EF4444;"></i>
+                    <i class="bi bi-x-circle-fill icon" style="color: #EF4444;"></i>
                 </div>
             </div>
         </div>
@@ -357,7 +370,7 @@
                     <div class="d-flex gap-2">
                         <input type="date" name="date_fin" class="filter-select" value="{{ request('date_fin') }}" placeholder="Date fin">
                         <button type="submit" class="btn-primary-custom" style="padding: 10px 20px;">
-                            <i class="fas fa-filter"></i>
+                            <i class="bi bi-funnel-fill"></i>
                         </button>
                     </div>
                 </div>
@@ -367,20 +380,20 @@
 
     <!-- Liste des alertes -->
     <div class="card-modern">
-        <div class="card-header d-flex justify-content-between align-items-center">
+        <div class="card-header">
             <span>
-                <i class="fas fa-list me-2" style="color: #FF3B30;"></i>
+                <i class="bi bi-list-ul me-2" style="color: #FF3B30;"></i>
                 Alertes
                 <span class="badge bg-light text-dark ms-2">{{ $alertes->total() }}</span>
             </span>
             <div class="d-flex gap-2">
                 @if(auth()->user()->isAdmin() || auth()->user()->isEtudiant())
-                <a href="{{ route('alertes.create') }}" class="btn btn-sm" style="background: #FF3B30; color: white; border: none;">
-                    <i class="fas fa-plus me-1"></i> Nouvelle alerte
+                <a href="{{ route('alertes.create') }}" class="btn btn-sm" style="background: #FF3B30; color: white; border: none; border-radius: 8px; padding: 6px 14px; display: inline-flex; align-items: center; gap: 4px; text-decoration: none;">
+                    <i class="bi bi-plus-lg me-1"></i> Nouvelle alerte
                 </a>
                 @endif
                 <span class="text-muted small d-flex align-items-center">
-                    <i class="fas fa-print me-1"></i> Export
+                    <i class="bi bi-printer-fill me-1"></i> Export
                 </span>
             </div>
         </div>
@@ -432,12 +445,9 @@
                                     </td>
                                     <td class="text-center">
                                         <a href="{{ route('alertes.show', $alerte->id) }}"
-                                           class="btn btn-sm btn-outline-primary rounded-3"
-                                           style="border-color: #FF3B30; color: #FF3B30;"
-                                           onmouseover="this.style.background='#FF3B30'; this.style.color='white';"
-                                           onmouseout="this.style.background='transparent'; this.style.color='#FF3B30';"
+                                           class="btn-outline-primary"
                                            title="Voir">
-                                            <i class="fas fa-eye"></i>
+                                            <i class="bi bi-eye-fill"></i>
                                         </a>
                                     </td>
                                 </tr>
@@ -449,7 +459,7 @@
                 <!-- Pagination -->
                 <div class="d-flex flex-wrap justify-content-between align-items-center p-3 border-top bg-light">
                     <div class="text-muted small">
-                        <i class="fas fa-info-circle me-1"></i>
+                        <i class="bi bi-info-circle-fill me-1"></i>
                         Affichage de <strong>{{ $alertes->firstItem() ?? 0 }}</strong>
                         à <strong>{{ $alertes->lastItem() ?? 0 }}</strong>
                         sur <strong>{{ $alertes->total() }}</strong> alertes
@@ -463,7 +473,7 @@
             @else
                 <div class="text-center py-5">
                     <div class="mb-3">
-                        <i class="fas fa-inbox fa-4x text-muted opacity-25"></i>
+                        <i class="bi bi-inbox-fill" style="font-size: 4rem; color: #94A3B8; opacity: 0.25;"></i>
                     </div>
                     <h5 class="text-muted">Aucune alerte trouvée</h5>
                     <p class="text-muted small">Aucune alerte enregistrée pour le moment</p>

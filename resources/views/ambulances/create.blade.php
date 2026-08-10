@@ -44,6 +44,18 @@
         margin-left: 2px;
     }
 
+    .form-check-input {
+        width: 18px;
+        height: 18px;
+        margin-top: 2px;
+        accent-color: var(--primary);
+    }
+
+    .form-check-label {
+        font-size: 0.9rem;
+        color: #1E293B;
+    }
+
     .btn-primary-custom {
         background: var(--primary);
         color: white;
@@ -126,25 +138,25 @@
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
         <div>
             <h2 class="fw-bold mb-0">
-                <i class="fas fa-truck-medical me-2" style="color: #FF3B30;"></i>Ajouter une ambulance
+                <i class="bi bi-truck me-2" style="color: #FF3B30;"></i>Ajouter une ambulance
             </h2>
             <p class="text-muted">Enregistrez un nouveau véhicule dans le parc</p>
         </div>
         <a href="{{ route('ambulances.index') }}" class="btn btn-outline-secondary">
-            <i class="fas fa-arrow-left me-1"></i> Retour
+            <i class="bi bi-arrow-left me-1"></i> Retour
         </a>
     </div>
 
     <!-- Formulaire -->
     <div class="card-modern">
         <div class="card-header">
-            <i class="fas fa-info-circle me-2" style="color: #FF3B30;"></i>
+            <i class="bi bi-info-circle-fill me-2" style="color: #FF3B30;"></i>
             Informations du véhicule
         </div>
         <div class="card-body">
             @if($errors->any())
                 <div class="alert alert-danger alert-dismissible fade show">
-                    <i class="fas fa-exclamation-circle me-2"></i>
+                    <i class="bi bi-exclamation-circle-fill me-2"></i>
                     Veuillez corriger les erreurs ci-dessous
                     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                     <ul class="mt-2 mb-0">
@@ -329,10 +341,10 @@
                 <!-- Boutons -->
                 <div class="d-flex flex-wrap gap-2 justify-content-end mt-4">
                     <button type="reset" class="btn-secondary-custom">
-                        <i class="fas fa-undo me-1"></i> Réinitialiser
+                        <i class="bi bi-arrow-counterclockwise me-1"></i> Réinitialiser
                     </button>
                     <button type="submit" class="btn-primary-custom" id="submit-btn">
-                        <i class="fas fa-save me-1"></i> Enregistrer
+                        <i class="bi bi-save me-1"></i> Enregistrer
                     </button>
                 </div>
             </form>
@@ -344,7 +356,7 @@
 <script>
     $('#create-form').on('submit', function() {
         const btn = $('#submit-btn');
-        btn.html('<i class="fas fa-spinner fa-spin me-1"></i> Enregistrement...');
+        btn.html('<i class="bi bi-arrow-repeat bi-spin me-1"></i> Enregistrement...');
         btn.prop('disabled', true);
     });
 </script>

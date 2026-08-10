@@ -94,6 +94,9 @@
         border-radius: 20px;
         font-weight: 600;
         font-size: 0.7rem;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
     }
 
     .card-intervention .statut-badge.envoyee {
@@ -114,6 +117,11 @@
     .card-intervention .statut-badge.arrivee {
         background: #A7F3D0;
         color: #065F46;
+    }
+
+    .card-intervention .statut-badge.terminee {
+        background: #E5E7EB;
+        color: #374151;
     }
 
     .card-intervention .info-row {
@@ -140,6 +148,11 @@
         transition: all 0.3s ease;
         font-size: 0.85rem;
         width: 100%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        text-decoration: none;
     }
 
     .btn-primary-custom:hover {
@@ -158,6 +171,11 @@
         font-weight: 600;
         transition: all 0.3s ease;
         font-size: 0.75rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        width: 100%;
     }
 
     .btn-success-custom:hover {
@@ -176,6 +194,11 @@
         font-weight: 600;
         transition: all 0.3s ease;
         font-size: 0.75rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        width: 100%;
     }
 
     .btn-warning-custom:hover {
@@ -194,6 +217,11 @@
         font-weight: 600;
         transition: all 0.3s ease;
         font-size: 0.75rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        width: 100%;
     }
 
     .btn-info-custom:hover {
@@ -239,10 +267,40 @@
     .pulse-dot.orange { background: #F59E0B; }
     .pulse-dot.green { background: #10B981; }
     .pulse-dot.blue { background: #3B82F6; }
+    .pulse-dot.gray { background: #94A3B8; }
 
     @keyframes pulse-dot {
         0%, 100% { opacity: 1; transform: scale(1); }
         50% { opacity: 0.3; transform: scale(0.8); }
+    }
+
+    .btn-outline-dark-custom {
+        border: 2px solid #1E293B;
+        color: #1E293B;
+        background: transparent;
+        padding: 8px 20px;
+        border-radius: 10px;
+        font-weight: 600;
+        transition: all 0.3s ease;
+        font-size: 0.85rem;
+        width: 100%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        text-decoration: none;
+    }
+
+    .btn-outline-dark-custom:hover {
+        background: #1E293B;
+        color: white;
+        transform: translateY(-2px);
+    }
+
+    .banner-urgence {
+        background: linear-gradient(135deg, #FFF5F5 0%, #FED7D7 100%);
+        border-left: 6px solid #E53E3E !important;
+        border-radius: 16px;
     }
 
     @media (max-width: 768px) {
@@ -252,6 +310,16 @@
         .card-intervention .card-body {
             padding: 16px;
         }
+        .banner-urgence .d-flex {
+            flex-direction: column;
+            align-items: stretch !important;
+        }
+        .banner-urgence .d-flex .d-flex.gap-2 {
+            flex-direction: column;
+        }
+        .banner-urgence .d-flex .d-flex.gap-2 .btn {
+            width: 100%;
+        }
     }
 </style>
 
@@ -260,18 +328,18 @@
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
         <div>
             <h2 class="fw-bold mb-0">
-                <i class="fas fa-truck-medical me-2" style="color: #FF3B30;"></i>
+                <i class="bi bi-truck me-2" style="color: #FF3B30;"></i>
                 Mes interventions
             </h2>
             <p class="text-muted">Liste des interventions qui vous concernent, en cours ou terminées.</p>
         </div>
         <div>
             <span class="badge bg-light text-dark p-2 me-2">
-                <i class="fas fa-calendar-alt me-1"></i>
+                <i class="bi bi-calendar3 me-1"></i>
                 {{ now()->format('d/m/Y H:i') }}
             </span>
             <button class="btn btn-sm" style="background: #FF3B30; color: white; border: none;" onclick="location.reload()">
-                <i class="fas fa-sync-alt"></i>
+                <i class="bi bi-arrow-repeat"></i>
             </button>
         </div>
     </div>
@@ -285,7 +353,7 @@
                         <div class="number">{{ $alertes->count() }}</div>
                         <div class="label">Interventions actives</div>
                     </div>
-                    <i class="fas fa-truck-medical icon"></i>
+                    <i class="bi bi-truck icon"></i>
                 </div>
             </div>
         </div>
@@ -296,7 +364,7 @@
                         <div class="number" style="color: #F59E0B;">{{ $alertes->where('statut', 'envoyee')->count() }}</div>
                         <div class="label">En attente</div>
                     </div>
-                    <i class="fas fa-clock icon" style="color: #F59E0B;"></i>
+                    <i class="bi bi-clock-fill icon" style="color: #F59E0B;"></i>
                 </div>
             </div>
         </div>
@@ -307,7 +375,7 @@
                         <div class="number" style="color: #3B82F6;">{{ $alertes->where('statut', 'recue')->count() }}</div>
                         <div class="label">En attente de départ</div>
                     </div>
-                    <i class="fas fa-hourglass-half icon" style="color: #3B82F6;"></i>
+                    <i class="bi bi-hourglass-split icon" style="color: #3B82F6;"></i>
                 </div>
             </div>
         </div>
@@ -315,10 +383,10 @@
             <div class="stat-card-mini" style="border-left-color: #10B981;">
                 <div class="d-flex justify-content-between align-items-start">
                     <div>
-                        <div class="number" style="color: #10B981;">{{ $alertes->where('statut', 'recue')->count() }}</div>
+                        <div class="number" style="color: #10B981;">{{ $alertes->where('statut', 'recue')->count() + $alertes->where('statut', 'en_route')->count() + $alertes->where('statut', 'arrivee')->count() }}</div>
                         <div class="label">Prises en charge</div>
                     </div>
-                    <i class="fas fa-hand-holding-medical icon" style="color: #10B981;"></i>
+                    <i class="bi bi-hand-index-thumb-fill icon" style="color: #10B981;"></i>
                 </div>
             </div>
         </div>
@@ -329,7 +397,7 @@
                         <div class="number" style="color: #6C757D;">{{ $alertes->where('statut', 'terminee')->count() }}</div>
                         <div class="label">Terminées</div>
                     </div>
-                    <i class="fas fa-check-circle icon" style="color: #6C757D;"></i>
+                    <i class="bi bi-check-circle-fill icon" style="color: #6C757D;"></i>
                 </div>
             </div>
         </div>
@@ -341,18 +409,18 @@
     @endphp
 
     @if($activeAlerte)
-        <div class="card mb-4 border-0 shadow-sm" style="background: linear-gradient(135deg, #FFF5F5 0%, #FED7D7 100%); border-left: 6px solid #E53E3E !important; border-radius: 16px;">
+        <div class="card mb-4 border-0 shadow-sm banner-urgence">
             <div class="card-body p-4">
                 <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
                     <div>
                         <span class="badge bg-danger text-uppercase px-3 py-2 rounded-pill mb-2">
-                            <i class="fas fa-bell fa-bounce me-1"></i> Urgence Affectée En Cours
+                            <i class="bi bi-bell-fill me-1"></i> Urgence Affectée En Cours
                         </span>
                         <h4 class="fw-bold text-dark mb-1">
                             Alerte #{{ $activeAlerte->id }} — {{ $activeAlerte->etudiant->prenom ?? '' }} {{ $activeAlerte->etudiant->nom ?? '' }}
                         </h4>
                         <p class="text-muted mb-1">
-                            <i class="fas fa-map-marker-alt text-danger me-1"></i> <strong>Lieu:</strong> {{ $activeAlerte->localisation }}
+                            <i class="bi bi-geo-alt-fill text-danger me-1"></i> <strong>Lieu:</strong> {{ $activeAlerte->localisation }}
                         </p>
                         <p class="small text-secondary mb-0">
                             <strong>Description:</strong> {{ $activeAlerte->description_etat }}
@@ -360,6 +428,12 @@
                     </div>
                     <div class="d-flex flex-column gap-2 align-items-end">
                         <span class="statut-badge {{ $activeAlerte->statut }} fs-6 px-3 py-2">
+                            <span class="pulse-dot
+                                @if($activeAlerte->statut == 'recue') blue
+                                @elseif($activeAlerte->statut == 'en_route') green
+                                @elseif($activeAlerte->statut == 'arrivee') green
+                                @else gray @endif">
+                            </span>
                             Statut actuel: {{ $activeAlerte->statut_label }}
                         </span>
                         <div class="d-flex gap-2">
@@ -367,26 +441,26 @@
                                 <form method="POST" action="{{ route('alertes.start', $activeAlerte->id) }}">
                                     @csrf
                                     <button type="submit" class="btn btn-primary fw-bold px-3 shadow-sm">
-                                        <i class="fas fa-ambulance me-1"></i> Prendre la route
+                                        <i class="bi bi-truck me-1"></i> Prendre la route
                                     </button>
                                 </form>
                             @elseif($activeAlerte->statut === 'en_route')
                                 <form method="POST" action="{{ route('alertes.arrive', $activeAlerte->id) }}">
                                     @csrf
                                     <button type="submit" class="btn btn-warning text-white fw-bold px-3 shadow-sm">
-                                        <i class="fas fa-map-pin me-1"></i> Signaler l'arrivée sur place
+                                        <i class="bi bi-pin-map-fill me-1"></i> Signaler l'arrivée sur place
                                     </button>
                                 </form>
                             @elseif($activeAlerte->statut === 'arrivee')
                                 <form method="POST" action="{{ route('alertes.complete', $activeAlerte->id) }}">
                                     @csrf
                                     <button type="submit" class="btn btn-success fw-bold px-3 shadow-sm">
-                                        <i class="fas fa-check-circle me-1"></i> Terminer l'intervention
+                                        <i class="bi bi-check-circle-fill me-1"></i> Terminer l'intervention
                                     </button>
                                 </form>
                             @endif
                             <a href="{{ route('alertes.show', $activeAlerte->id) }}" class="btn btn-outline-dark fw-bold px-3">
-                                <i class="fas fa-eye me-1"></i> Détails
+                                <i class="bi bi-eye-fill me-1"></i> Détails
                             </a>
                         </div>
                     </div>
@@ -418,6 +492,8 @@
                                         @if($alerte->statut == 'envoyee') orange
                                         @elseif($alerte->statut == 'recue') blue
                                         @elseif($alerte->statut == 'en_route') green
+                                        @elseif($alerte->statut == 'arrivee') green
+                                        @elseif($alerte->statut == 'terminee') gray
                                         @else red @endif">
                                     </span>
                                     {{ $alerte->statut_label }}
@@ -427,7 +503,7 @@
                             <!-- Urgence -->
                             <div class="mb-3">
                                 <span class="urgence-badge {{ $alerte->niveau_urgence }}">
-                                    <i class="fas fa-triangle-exclamation me-1"></i>
+                                    <i class="bi bi-exclamation-triangle-fill me-1"></i>
                                     {{ $alerte->niveau_urgence_label }}
                                 </span>
                             </div>
@@ -439,20 +515,20 @@
 
                             <!-- Informations -->
                             <div class="info-row">
-                                <i class="fas fa-map-marker-alt"></i>
+                                <i class="bi bi-geo-alt-fill"></i>
                                 <span>{{ \Illuminate\Support\Str::limit($alerte->localisation, 30) }}</span>
                             </div>
                             <div class="info-row">
-                                <i class="fas fa-user"></i>
+                                <i class="bi bi-person-fill"></i>
                                 <span>{{ $alerte->etudiant->prenom ?? '' }} {{ $alerte->etudiant->nom ?? '' }}</span>
                             </div>
                             <div class="info-row">
-                                <i class="fas fa-clock"></i>
+                                <i class="bi bi-clock-fill"></i>
                                 <span>{{ $alerte->date_heure->diffForHumans() }}</span>
                             </div>
                             @if($alerte->ambulance)
                                 <div class="info-row">
-                                    <i class="fas fa-truck-medical"></i>
+                                    <i class="bi bi-truck"></i>
                                     <span>{{ $alerte->ambulance->immatriculation }}</span>
                                 </div>
                             @endif
@@ -463,27 +539,27 @@
                                     <form method="POST" action="{{ route('alertes.start', $alerte->id) }}">
                                         @csrf
                                         <button type="submit" class="btn btn-primary btn-sm w-100 fw-bold">
-                                            <i class="fas fa-ambulance me-1"></i> Prendre la route
+                                            <i class="bi bi-truck me-1"></i> Prendre la route
                                         </button>
                                     </form>
                                 @elseif($alerte->statut === 'en_route')
                                     <form method="POST" action="{{ route('alertes.arrive', $alerte->id) }}">
                                         @csrf
                                         <button type="submit" class="btn btn-warning text-white btn-sm w-100 fw-bold">
-                                            <i class="fas fa-map-pin me-1"></i> Arrivé sur place
+                                            <i class="bi bi-pin-map-fill me-1"></i> Arrivé sur place
                                         </button>
                                     </form>
                                 @elseif($alerte->statut === 'arrivee')
                                     <form method="POST" action="{{ route('alertes.complete', $alerte->id) }}">
                                         @csrf
                                         <button type="submit" class="btn btn-success btn-sm w-100 fw-bold">
-                                            <i class="fas fa-check-circle me-1"></i> Terminer l'intervention
+                                            <i class="bi bi-check-circle-fill me-1"></i> Terminer l'intervention
                                         </button>
                                     </form>
                                 @endif
 
                                 <a href="{{ route('alertes.show', $alerte->id) }}" class="btn-primary-custom text-center">
-                                    <i class="fas fa-eye me-1"></i> Voir les détails
+                                    <i class="bi bi-eye-fill me-1"></i> Voir les détails
                                 </a>
                             </div>
                         </div>
@@ -494,7 +570,7 @@
     @else
         <div class="text-center py-5">
             <div class="mb-3">
-                <i class="fas fa-check-circle fa-4x text-success opacity-25"></i>
+                <i class="bi bi-check-circle-fill" style="font-size: 4rem; color: #94A3B8; opacity: 0.25;"></i>
             </div>
             <h5 class="text-muted">Aucune intervention trouvée</h5>
             <p class="text-muted small">Vous n'avez pas encore pris en charge d'intervention.</p>

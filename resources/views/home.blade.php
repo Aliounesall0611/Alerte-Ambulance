@@ -9,8 +9,8 @@
     <!-- Bootstrap 5 -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
 
-    <!-- Font Awesome 6 -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <!-- Bootstrap Icons (remplace Font Awesome) -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 
     <!-- Google Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -106,23 +106,24 @@
             border-color: white;
         }
 
-               .btn-register {
-            background: transparent; /* Fond transparent (invisible) */
-            color: var(--primary) !important; /* Texte en rouge */
+        .btn-register {
+            background: transparent;
+            color: var(--primary) !important;
             border-radius: 30px;
             padding: 8px 24px !important;
             font-weight: 600;
             transition: all 0.3s ease;
-            border: 2px solid transparent; /* Optionnel : pour éviter un saut visuel au survol */
+            border: 2px solid transparent;
         }
 
         .btn-register:hover {
-            background: white; /* Le fond blanc apparaît au survol */
+            background: white;
             color: var(--primary) !important;
             transform: translateY(-2px);
             box-shadow: 0 8px 25px rgba(0,0,0,0.15);
             border-color: white;
         }
+
         /* ===== HERO SECTION ===== */
         .hero-section {
             background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
@@ -208,7 +209,9 @@
             font-size: 1.1rem;
             transition: all 0.3s ease;
             text-decoration: none;
-            display: inline-block;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
             border: none;
         }
 
@@ -227,7 +230,9 @@
             font-size: 1rem;
             transition: all 0.3s ease;
             text-decoration: none;
-            display: inline-block;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
             background: transparent;
         }
 
@@ -461,7 +466,9 @@
             font-size: 1.1rem;
             transition: all 0.3s ease;
             text-decoration: none;
-            display: inline-block;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
             border: none;
             box-shadow: 0 10px 40px rgba(0,0,0,0.2);
         }
@@ -481,7 +488,9 @@
             font-size: 1rem;
             transition: all 0.3s ease;
             text-decoration: none;
-            display: inline-block;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
             border: 2px solid rgba(255,255,255,0.4);
         }
 
@@ -619,7 +628,7 @@
     <nav class="navbar navbar-custom navbar-expand-lg">
         <div class="container">
             <a class="navbar-brand" href="{{ route('home') }}">
-                <i class="fas fa-ambulance"></i>
+                <i class="bi bi-ambulance"></i>
                 Urgences Ambulance
             </a>
             <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
@@ -635,12 +644,12 @@
                     </li>
                     <li class="nav-item">
                         <a class="nav-link btn-login" href="{{ route('login') }}">
-                            <i class="fas fa-sign-in-alt me-1"></i> Connexion
+                            <i class="bi bi-box-arrow-in-right me-1"></i> Connexion
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a class=" nav-link btn-register" href="{{ route('register') }}">
-                            <i class="fas fa-user-plus me-1"></i> S'inscrire
+                        <a class="nav-link btn-register" href="{{ route('register') }}">
+                            <i class="bi bi-person-plus-fill me-1"></i> S'inscrire
                         </a>
                     </li>
                 </ul>
@@ -656,7 +665,7 @@
                     <div class="animate__animated animate__fadeInUp">
                         <div class="d-flex align-items-center gap-2 mb-3">
                             <span class="badge bg-white text-danger px-3 py-2 rounded-pill">
-                                <i class="fas fa-circle text-danger me-1 pulse-ring"></i>
+                                <i class="bi bi-circle-fill text-danger me-1 pulse-ring"></i>
                                 INTERVENTION 24/7
                             </span>
                         </div>
@@ -670,10 +679,10 @@
                         </p>
                         <div class="d-flex flex-wrap gap-3 mt-4">
                             <a href="{{ route('register') }}" class="btn-hero">
-                                <i class="fas fa-rocket me-2"></i> Commencer
+                                <i class="bi bi-rocket-takeoff-fill me-2"></i> Commencer
                             </a>
                             <a href="#features" class="btn-hero-outline">
-                                <i class="fas fa-play-circle me-2"></i> En savoir plus
+                                <i class="bi bi-play-circle-fill me-2"></i> En savoir plus
                             </a>
                         </div>
                     </div>
@@ -696,28 +705,28 @@
             <div class="row g-4">
                 <div class="col-6 col-md-3">
                     <div class="stat-item animate__animated animate__fadeInUp">
-                        <i class="fas fa-exclamation-triangle icon"></i>
+                        <i class="bi bi-exclamation-triangle-fill icon"></i>
                         <span class="number counter">{{ $stats['alertes_total'] ?? 0 }}</span>
                         <span class="label">Alertes totales</span>
                     </div>
                 </div>
                 <div class="col-6 col-md-3">
                     <div class="stat-item animate__animated animate__fadeInUp" style="animation-delay: 0.1s;">
-                        <i class="fas fa-clock icon"></i>
+                        <i class="bi bi-clock-fill icon"></i>
                         <span class="number counter">{{ $stats['alertes_aujourdhui'] ?? 0 }}</span>
                         <span class="label">Alertes aujourd'hui</span>
                     </div>
                 </div>
                 <div class="col-6 col-md-3">
                     <div class="stat-item animate__animated animate__fadeInUp" style="animation-delay: 0.2s;">
-                        <i class="fas fa-truck-medical icon"></i>
+                        <i class="bi bi-truck icon"></i>
                         <span class="number counter">{{ $stats['ambulances_disponibles'] ?? 0 }}</span>
                         <span class="label">Ambulances disponibles</span>
                     </div>
                 </div>
                 <div class="col-6 col-md-3">
                     <div class="stat-item animate__animated animate__fadeInUp" style="animation-delay: 0.3s;">
-                        <i class="fas fa-user-graduate icon"></i>
+                        <i class="bi bi-person-graduate icon"></i>
                         <span class="number counter">{{ $stats['etudiants_total'] ?? 0 }}</span>
                         <span class="label">Étudiants inscrits</span>
                     </div>
@@ -739,7 +748,7 @@
                 <div class="col-md-4">
                     <div class="feature-card animate__animated animate__fadeInUp">
                         <div class="icon-wrapper">
-                            <i class="fas fa-mobile-alt"></i>
+                            <i class="bi bi-phone"></i>
                         </div>
                         <h5>Signalement rapide</h5>
                         <p>Envoyez une alerte en quelques secondes depuis votre smartphone avec géolocalisation automatique.</p>
@@ -748,7 +757,7 @@
                 <div class="col-md-4">
                     <div class="feature-card animate__animated animate__fadeInUp" style="animation-delay: 0.1s;">
                         <div class="icon-wrapper">
-                            <i class="fas fa-location-dot"></i>
+                            <i class="bi bi-geo-alt-fill"></i>
                         </div>
                         <h5>Géolocalisation précise</h5>
                         <p>Localisation GPS en temps réel pour une intervention rapide et efficace.</p>
@@ -757,7 +766,7 @@
                 <div class="col-md-4">
                     <div class="feature-card animate__animated animate__fadeInUp" style="animation-delay: 0.2s;">
                         <div class="icon-wrapper">
-                            <i class="fas fa-truck-medical"></i>
+                            <i class="bi bi-truck"></i>
                         </div>
                         <h5>Suivi en temps réel</h5>
                         <p>Suivez l'ambulance en direct sur la carte et recevez des notifications à chaque étape.</p>
@@ -766,7 +775,7 @@
                 <div class="col-md-4">
                     <div class="feature-card animate__animated animate__fadeInUp" style="animation-delay: 0.3s;">
                         <div class="icon-wrapper">
-                            <i class="fas fa-notes-medical"></i>
+                            <i class="bi bi-file-medical-fill"></i>
                         </div>
                         <h5>Informations médicales</h5>
                         <p>Transmettez les symptômes et l'état du patient pour une préparation optimale.</p>
@@ -775,7 +784,7 @@
                 <div class="col-md-4">
                     <div class="feature-card animate__animated animate__fadeInUp" style="animation-delay: 0.4s;">
                         <div class="icon-wrapper">
-                            <i class="fas fa-chart-line"></i>
+                            <i class="bi bi-bar-chart-fill"></i>
                         </div>
                         <h5>Statistiques avancées</h5>
                         <p>Analysez les données, suivez les tendances et optimisez les ressources.</p>
@@ -784,7 +793,7 @@
                 <div class="col-md-4">
                     <div class="feature-card animate__animated animate__fadeInUp" style="animation-delay: 0.5s;">
                         <div class="icon-wrapper">
-                            <i class="fas fa-shield-alt"></i>
+                            <i class="bi bi-shield-fill"></i>
                         </div>
                         <h5>Sécurisé et fiable</h5>
                         <p>Authentification sécurisée, protection des données et traçabilité complète.</p>
@@ -887,7 +896,7 @@
                     <div class="animate__animated animate__fadeInUp">
                         <div class="d-flex align-items-center gap-2 mb-3">
                             <span class="badge bg-white text-danger px-3 py-2 rounded-pill">
-                                <i class="fas fa-circle text-danger me-1 pulse-ring"></i>
+                                <i class="bi bi-circle-fill text-danger me-1 pulse-ring"></i>
                                 URGENCE 24/7
                             </span>
                         </div>
@@ -898,10 +907,10 @@
                         </p>
                         <div class="d-flex flex-wrap gap-3">
                             <a href="{{ route('register') }}" class="btn-cta">
-                                <i class="fas fa-user-plus me-2"></i> Créer un compte
+                                <i class="bi bi-person-plus-fill me-2"></i> Créer un compte
                             </a>
                             <a href="{{ route('login') }}" class="btn-cta-outline">
-                                <i class="fas fa-sign-in-alt me-2"></i> Se connecter
+                                <i class="bi bi-box-arrow-in-right me-2"></i> Se connecter
                             </a>
                         </div>
                     </div>
@@ -924,14 +933,14 @@
             <div class="row g-4">
                 <div class="col-md-4">
                     <h5 class="brand">
-                        <i class="fas fa-ambulance me-2"></i>Urgences UDB
+                        <i class="bi bi-ambulance me-2"></i>Urgences UDB
                     </h5>
                     <p class="mt-2">Plateforme de gestion des urgences de l'Université de Bambey.</p>
                     <div class="mt-3">
-                        <a href="#" class="me-3"><i class="fab fa-facebook fa-lg"></i></a>
-                        <a href="#" class="me-3"><i class="fab fa-twitter fa-lg"></i></a>
-                        <a href="#" class="me-3"><i class="fab fa-linkedin fa-lg"></i></a>
-                        <a href="#"><i class="fab fa-youtube fa-lg"></i></a>
+                        <a href="#" class="me-3"><i class="bi bi-facebook fa-lg"></i></a>
+                        <a href="#" class="me-3"><i class="bi bi-twitter-x fa-lg"></i></a>
+                        <a href="#" class="me-3"><i class="bi bi-linkedin fa-lg"></i></a>
+                        <a href="#"><i class="bi bi-youtube fa-lg"></i></a>
                     </div>
                 </div>
                 <div class="col-md-2">
@@ -946,9 +955,9 @@
                 <div class="col-md-3">
                     <h6 class="text-white fw-bold">Contact</h6>
                     <ul class="list-unstyled">
-                        <li><i class="fas fa-envelope me-2"></i> urgence@uadb.edu.sn</li>
-                        <li><i class="fas fa-phone me-2"></i> +221 33 951 00 00</li>
-                        <li><i class="fas fa-map-marker-alt me-2"></i> Université de Bambey, Sénégal</li>
+                        <li><i class="bi bi-envelope-fill me-2"></i> urgence@uadb.edu.sn</li>
+                        <li><i class="bi bi-telephone-fill me-2"></i> +221 33 951 00 00</li>
+                        <li><i class="bi bi-geo-alt-fill me-2"></i> Université de Bambey, Sénégal</li>
                     </ul>
                 </div>
                 <div class="col-md-3">

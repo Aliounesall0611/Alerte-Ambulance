@@ -203,13 +203,13 @@
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
         <div>
             <h2 class="fw-bold mb-0">
-                <i class="fas fa-truck-medical me-2" style="color: #FF3B30;"></i>Gestion des Ambulances
+                <i class="bi bi-truck me-2" style="color: #FF3B30;"></i>Gestion des Ambulances
             </h2>
             <p class="text-muted">Liste complète du parc ambulancier</p>
         </div>
         <div>
             <a href="{{ route('ambulances.create') }}" class="btn-primary-custom">
-                <i class="fas fa-plus me-1"></i> Ajouter une ambulance
+                <i class="bi bi-plus-lg me-1"></i> Ajouter une ambulance
             </a>
         </div>
     </div>
@@ -223,7 +223,7 @@
                         <div class="number">{{ $stats['total'] ?? 0 }}</div>
                         <div class="label">Total ambulances</div>
                     </div>
-                    <i class="fas fa-truck-medical icon"></i>
+                    <i class="bi bi-truck icon"></i>
                 </div>
             </div>
         </div>
@@ -234,7 +234,7 @@
                         <div class="number" style="color: #10B981;">{{ $stats['disponibles'] ?? 0 }}</div>
                         <div class="label">Disponibles</div>
                     </div>
-                    <i class="fas fa-check-circle icon" style="color: #10B981;"></i>
+                    <i class="bi bi-check-circle-fill icon" style="color: #10B981;"></i>
                 </div>
             </div>
         </div>
@@ -245,7 +245,7 @@
                         <div class="number" style="color: #F59E0B;">{{ $stats['en_service'] ?? 0 }}</div>
                         <div class="label">En service</div>
                     </div>
-                    <i class="fas fa-spinner icon" style="color: #F59E0B;"></i>
+                    <i class="bi bi-arrow-repeat icon" style="color: #F59E0B;"></i>
                 </div>
             </div>
         </div>
@@ -253,10 +253,10 @@
             <div class="stat-card-mini" style="border-left-color: #EF4444;">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
-                        <div class="number" style="color: #EF4444;">{{ $stats['hors_service'] + $stats['maintenance'] ?? 0 }}</div>
+                        <div class="number" style="color: #EF4444;">{{ ($stats['hors_service'] ?? 0) + ($stats['maintenance'] ?? 0) }}</div>
                         <div class="label">Indisponibles</div>
                     </div>
-                    <i class="fas fa-times-circle icon" style="color: #EF4444;"></i>
+                    <i class="bi bi-x-circle-fill icon" style="color: #EF4444;"></i>
                 </div>
             </div>
         </div>
@@ -266,7 +266,7 @@
     <div class="card-modern">
         <div class="card-header d-flex justify-content-between align-items-center">
             <span>
-                <i class="fas fa-list me-2" style="color: #FF3B30;"></i>
+                <i class="bi bi-list-ul me-2" style="color: #FF3B30;"></i>
                 Liste des ambulances
                 <span class="badge bg-light text-dark ms-2">{{ $ambulances->total() }}</span>
             </span>
@@ -317,12 +317,12 @@
                                             <a href="{{ route('ambulances.show', $ambulance->id) }}"
                                                class="btn btn-sm btn-outline-primary rounded-3"
                                                title="Voir">
-                                                <i class="fas fa-eye"></i>
+                                                <i class="bi bi-eye-fill"></i>
                                             </a>
                                             <a href="{{ route('ambulances.edit', $ambulance->id) }}"
                                                class="btn btn-sm btn-outline-warning rounded-3"
                                                title="Modifier">
-                                                <i class="fas fa-edit"></i>
+                                                <i class="bi bi-pencil-fill"></i>
                                             </a>
                                             <form method="POST" action="{{ route('ambulances.destroy', $ambulance->id) }}"
                                                   style="display: inline-block;"
@@ -332,7 +332,7 @@
                                                 <button type="submit"
                                                         class="btn btn-sm btn-outline-danger rounded-3"
                                                         title="Supprimer">
-                                                    <i class="fas fa-trash"></i>
+                                                    <i class="bi bi-trash3-fill"></i>
                                                 </button>
                                             </form>
                                         </div>
@@ -346,7 +346,7 @@
                 <!-- Pagination -->
                 <div class="d-flex flex-wrap justify-content-between align-items-center p-3 border-top bg-light">
                     <div class="text-muted small">
-                        <i class="fas fa-info-circle me-1"></i>
+                        <i class="bi bi-info-circle-fill me-1"></i>
                         Affichage de <strong>{{ $ambulances->firstItem() ?? 0 }}</strong>
                         à <strong>{{ $ambulances->lastItem() ?? 0 }}</strong>
                         sur <strong>{{ $ambulances->total() }}</strong> ambulances
@@ -360,12 +360,12 @@
             @else
                 <div class="text-center py-5">
                     <div class="mb-3">
-                        <i class="fas fa-truck-medical fa-4x text-muted opacity-25"></i>
+                        <i class="bi bi-truck" style="font-size: 4rem; color: #94A3B8; opacity: 0.25;"></i>
                     </div>
                     <h5 class="text-muted">Aucune ambulance trouvée</h5>
                     <p class="text-muted small">Commencez par ajouter votre première ambulance</p>
                     <a href="{{ route('ambulances.create') }}" class="btn btn-primary mt-2" style="background: #FF3B30; border: none; border-radius: 10px;">
-                        <i class="fas fa-plus me-1"></i> Ajouter une ambulance
+                        <i class="bi bi-plus-lg me-1"></i> Ajouter une ambulance
                     </a>
                 </div>
             @endif

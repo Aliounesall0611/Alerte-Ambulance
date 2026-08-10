@@ -99,7 +99,9 @@
         border-radius: 20px;
         font-size: 0.8rem;
         font-weight: 500;
-        display: inline-block;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
         backdrop-filter: blur(10px);
     }
 
@@ -108,6 +110,9 @@
         border-radius: 20px;
         font-size: 0.75rem;
         font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
     }
 
     .profile-header .user-info .status-badge.active {
@@ -210,6 +215,13 @@
         font-size: 0.85rem;
         color: #1E293B;
         margin-bottom: 6px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .form-label-custom i {
+        color: var(--primary);
     }
 
     .btn-primary-custom {
@@ -220,6 +232,9 @@
         border-radius: 10px;
         font-weight: 600;
         transition: all 0.3s ease;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
     }
 
     .btn-primary-custom:hover {
@@ -236,6 +251,9 @@
         border-radius: 10px;
         font-weight: 600;
         transition: all 0.3s ease;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
     }
 
     .btn-outline-secondary-custom:hover {
@@ -320,7 +338,7 @@
                          alt="{{ $user->name }}"
                          class="avatar-large">
                     <button class="edit-photo-btn" onclick="$('#photo-input').click()">
-                        <i class="fas fa-camera" style="font-size: 0.8rem;"></i>
+                        <i class="bi bi-camera-fill" style="font-size: 0.8rem;"></i>
                     </button>
                     <input type="file" id="photo-input" class="d-none" accept="image/*">
                 </div>
@@ -330,48 +348,48 @@
                     <h3>{{ $user->name }}</h3>
                     <div class="d-flex flex-wrap gap-2 align-items-center mt-1">
                         <span class="role-badge">
-                            <i class="fas fa-{{ $user->role == 'administrateur' ? 'shield-alt' : ($user->role == 'ambulancier' ? 'truck-medical' : 'user-graduate') }} me-1"></i>
+                            <i class="bi bi-{{ $user->role == 'administrateur' ? 'shield-fill' : ($user->role == 'ambulancier' ? 'truck' : 'person-graduate') }} me-1"></i>
                             {{ ucfirst($user->role) }}
                         </span>
                         <span class="status-badge {{ $user->is_active ? 'active' : 'inactive' }}">
-                            <i class="fas fa-circle me-1" style="font-size: 6px;"></i>
+                            <i class="bi bi-circle-fill me-1" style="font-size: 6px;"></i>
                             {{ $user->is_active ? 'Actif' : 'Inactif' }}
                         </span>
                         <span class="role-badge" style="background: rgba(255,255,255,0.1);">
-                            <i class="fas fa-clock me-1"></i>
+                            <i class="bi bi-clock-fill me-1"></i>
                             Membre depuis {{ $user->created_at->format('M Y') }}
                         </span>
                     </div>
                 </div>
             </div>
-           <div class="col-md-4">
-    <div class="d-flex flex-wrap gap-2 justify-content-md-end stat-items">
-        <div class="stat-item">
-            <span class="number">
-                @if($user->role == 'etudiant' && $user->etudiant)
-                    {{ $user->etudiant->alertes->count() }}
-                @elseif($user->role == 'ambulancier')
-                    {{ $user->ambulances->count() }}
-                @else
-                    {{ $user->alertesPriseEnCharge->count() }}
-                @endif
-            </span>
-            <span class="label">
-                @if($user->role == 'etudiant')
-                    Alertes
-                @elseif($user->role == 'ambulancier')
-                    Ambulances
-                @else
-                    Interventions
-                @endif
-            </span>
-        </div>
-        <div class="stat-item">
-            <span class="number">{{ $user->last_login_at ? $user->last_login_at->diffInDays() : 0 }}j</span>
-            <span class="label">Dernière connexion</span>
-        </div>
-    </div>
-</div>
+            <div class="col-md-4">
+                <div class="d-flex flex-wrap gap-2 justify-content-md-end stat-items">
+                    <div class="stat-item">
+                        <span class="number">
+                            @if($user->role == 'etudiant' && $user->etudiant)
+                                {{ $user->etudiant->alertes->count() }}
+                            @elseif($user->role == 'ambulancier')
+                                {{ $user->ambulances->count() }}
+                            @else
+                                {{ $user->alertesPriseEnCharge->count() }}
+                            @endif
+                        </span>
+                        <span class="label">
+                            @if($user->role == 'etudiant')
+                                Alertes
+                            @elseif($user->role == 'ambulancier')
+                                Ambulances
+                            @else
+                                Interventions
+                            @endif
+                        </span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="number">{{ $user->last_login_at ? $user->last_login_at->diffInDays() : 0 }}j</span>
+                        <span class="label">Dernière connexion</span>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -380,26 +398,26 @@
         <div class="col-lg-4">
             <div class="card-modern">
                 <div class="card-header">
-                    <i class="fas fa-info-circle icon"></i>
+                    <i class="bi bi-info-circle-fill icon"></i>
                     Informations
                 </div>
                 <div class="card-body">
                     <div class="info-item">
-                        <div class="icon"><i class="fas fa-envelope"></i></div>
+                        <div class="icon"><i class="bi bi-envelope-fill"></i></div>
                         <div class="content">
                             <div class="label">Email</div>
                             <div class="value">{{ $user->email }}</div>
                         </div>
                     </div>
                     <div class="info-item">
-                        <div class="icon"><i class="fas fa-phone"></i></div>
+                        <div class="icon"><i class="bi bi-telephone-fill"></i></div>
                         <div class="content">
                             <div class="label">Téléphone</div>
                             <div class="value">{{ $user->telephone ?? 'Non renseigné' }}</div>
                         </div>
                     </div>
                     <div class="info-item">
-                        <div class="icon"><i class="fas fa-clock"></i></div>
+                        <div class="icon"><i class="bi bi-clock-fill"></i></div>
                         <div class="content">
                             <div class="label">Dernière connexion</div>
                             <div class="value">{{ $user->last_login_at ? $user->last_login_at->diffForHumans() : 'Jamais' }}</div>
@@ -407,14 +425,14 @@
                     </div>
                     @if($user->role === 'etudiant' && $user->etudiant)
                         <div class="info-item">
-                            <div class="icon"><i class="fas fa-id-card"></i></div>
+                            <div class="icon"><i class="bi bi-person-vcard-fill"></i></div>
                             <div class="content">
                                 <div class="label">Code permanent</div>
                                 <div class="value">{{ $user->etudiant->code_permanent }}</div>
                             </div>
                         </div>
                         <div class="info-item">
-                            <div class="icon"><i class="fas fa-graduation-cap"></i></div>
+                            <div class="icon"><i class="bi bi-mortarboard-fill"></i></div>
                             <div class="content">
                                 <div class="label">Classe / Filière</div>
                                 <div class="value">{{ $user->etudiant->classe ?? 'N/A' }} - {{ $user->etudiant->filiere ?? 'N/A' }}</div>
@@ -429,13 +447,13 @@
         <div class="col-lg-8">
             <div class="card-modern">
                 <div class="card-header">
-                    <i class="fas fa-edit icon"></i>
+                    <i class="bi bi-pencil-fill icon"></i>
                     Modifier mes informations
                 </div>
                 <div class="card-body">
                     @if(session('success'))
                         <div class="alert alert-success alert-dismissible fade show">
-                            <i class="fas fa-check-circle me-2"></i>
+                            <i class="bi bi-check-circle-fill me-2"></i>
                             {{ session('success') }}
                             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                         </div>
@@ -443,7 +461,7 @@
 
                     @if($errors->any())
                         <div class="alert alert-danger alert-dismissible fade show">
-                            <i class="fas fa-exclamation-circle me-2"></i>
+                            <i class="bi bi-exclamation-circle-fill me-2"></i>
                             Veuillez corriger les erreurs ci-dessous
                             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                             <ul class="mt-2 mb-0">
@@ -461,7 +479,7 @@
                         <div class="row">
                             <div class="col-md-6 mb-3">
                                 <label class="form-label-custom" for="name">
-                                    <i class="fas fa-user me-1" style="color: var(--primary);"></i>
+                                    <i class="bi bi-person-fill"></i>
                                     Nom complet
                                 </label>
                                 <input id="name" type="text"
@@ -474,7 +492,7 @@
 
                             <div class="col-md-6 mb-3">
                                 <label class="form-label-custom" for="email">
-                                    <i class="fas fa-envelope me-1" style="color: var(--primary);"></i>
+                                    <i class="bi bi-envelope-fill"></i>
                                     Email
                                 </label>
                                 <input id="email" type="email"
@@ -488,7 +506,7 @@
 
                         <div class="mb-3">
                             <label class="form-label-custom" for="telephone">
-                                <i class="fas fa-phone me-1" style="color: var(--primary);"></i>
+                                <i class="bi bi-telephone-fill"></i>
                                 Téléphone
                             </label>
                             <input id="telephone" type="text"
@@ -503,7 +521,7 @@
                         <hr class="my-4">
 
                         <h6 class="fw-bold mb-3">
-                            <i class="fas fa-key me-2" style="color: var(--primary);"></i>
+                            <i class="bi bi-key-fill me-2" style="color: var(--primary);"></i>
                             Changer le mot de passe
                         </h6>
                         <div class="row">
@@ -543,10 +561,10 @@
 
                         <div class="d-flex flex-wrap gap-2 justify-content-end mt-3">
                             <button type="reset" class="btn-outline-secondary-custom">
-                                <i class="fas fa-undo me-1"></i> Réinitialiser
+                                <i class="bi bi-arrow-counterclockwise me-1"></i> Réinitialiser
                             </button>
                             <button type="submit" class="btn-primary-custom">
-                                <i class="fas fa-save me-1"></i> Enregistrer
+                                <i class="bi bi-save me-1"></i> Enregistrer
                             </button>
                         </div>
                     </form>

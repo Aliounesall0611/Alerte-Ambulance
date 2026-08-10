@@ -126,25 +126,25 @@
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
         <div>
             <h2 class="fw-bold mb-0">
-                <i class="fas fa-user-plus me-2" style="color: #FF3B30;"></i>Ajouter un étudiant
+                <i class="bi bi-person-plus-fill me-2" style="color: #FF3B30;"></i>Ajouter un étudiant
             </h2>
             <p class="text-muted">Créez un nouveau compte étudiant</p>
         </div>
         <a href="{{ route('etudiants.index') }}" class="btn btn-outline-secondary">
-            <i class="fas fa-arrow-left me-1"></i> Retour
+            <i class="bi bi-arrow-left me-1"></i> Retour
         </a>
     </div>
 
     <!-- Formulaire -->
     <div class="card-modern">
         <div class="card-header">
-            <i class="fas fa-user-graduate me-2" style="color: #FF3B30;"></i>
+            <i class="bi bi-person-graduate me-2" style="color: #FF3B30;"></i>
             Informations de l'étudiant
         </div>
         <div class="card-body">
             @if($errors->any())
                 <div class="alert alert-danger alert-dismissible fade show">
-                    <i class="fas fa-exclamation-circle me-2"></i>
+                    <i class="bi bi-exclamation-circle-fill me-2"></i>
                     Veuillez corriger les erreurs ci-dessous
                     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                     <ul class="mt-2 mb-0">
@@ -332,10 +332,10 @@
                 <!-- Boutons -->
                 <div class="d-flex flex-wrap gap-2 justify-content-end mt-4">
                     <button type="reset" class="btn-secondary-custom">
-                        <i class="fas fa-undo me-1"></i> Réinitialiser
+                        <i class="bi bi-arrow-counterclockwise me-1"></i> Réinitialiser
                     </button>
                     <button type="submit" class="btn-primary-custom" id="submit-btn">
-                        <i class="fas fa-save me-1"></i> Enregistrer
+                        <i class="bi bi-save me-1"></i> Enregistrer
                     </button>
                 </div>
             </form>
@@ -348,7 +348,7 @@
     // Loading state on submit
     $('#create-form').on('submit', function() {
         const btn = $('#submit-btn');
-        btn.html('<i class="fas fa-spinner fa-spin me-1"></i> Enregistrement...');
+        btn.html('<i class="bi bi-arrow-repeat bi-spin me-1"></i> Enregistrement...');
         btn.prop('disabled', true);
     });
 </script>

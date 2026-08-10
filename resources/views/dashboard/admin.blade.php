@@ -433,15 +433,14 @@
         <div class="row align-items-center">
             <div class="col-md-8">
                 <h2>
-                    <i class="fas fa-heartbeat me-3"></i>Centre de Commandement
+                    <i class="bi bi-heart-pulse-fill me-3"></i>Centre de Commandement
                 </h2>
                 <p>Système de gestion des urgences médicales en temps réel</p>
             </div>
             <div class="col-md-4 text-md-end mt-3 mt-md-0">
                 <div class="d-flex align-items-center justify-content-md-end gap-3">
-
                     <button class="btn btn-light btn-sm rounded-circle pulse-animation" onclick="location.reload()" style="width: 40px; height: 40px;">
-                        <i class="fas fa-sync-alt"></i>
+                        <i class="bi bi-arrow-repeat"></i>
                     </button>
                 </div>
             </div>
@@ -452,41 +451,41 @@
     <div class="row g-4 mb-5">
         <div class="col-6 col-lg-3">
             <div class="stat-card alert">
-                <i class="fas fa-exclamation-circle stat-icon"></i>
+                <i class="bi bi-exclamation-circle-fill stat-icon"></i>
                 <div class="stat-number" id="total-alertes">0</div>
                 <div class="stat-label">Alertes totales</div>
                 <div class="stat-change">
-                    <i class="fas fa-arrow-up"></i> +12%
+                    <i class="bi bi-arrow-up"></i> +12%
                 </div>
             </div>
         </div>
         <div class="col-6 col-lg-3">
             <div class="stat-card processing">
-                <i class="fas fa-ambulance stat-icon"></i>
+                <i class="bi bi-truck stat-icon"></i>
                 <div class="stat-number" id="alertes-en-cours">0</div>
                 <div class="stat-label">En cours</div>
                 <div class="stat-change">
-                    <i class="fas fa-arrow-up"></i> +5%
+                    <i class="bi bi-arrow-up"></i> +5%
                 </div>
             </div>
         </div>
         <div class="col-6 col-lg-3">
             <div class="stat-card available">
-                <i class="fas fa-truck-medical stat-icon"></i>
+                <i class="bi bi-truck stat-icon"></i>
                 <div class="stat-number" id="ambulances-disponibles">0</div>
                 <div class="stat-label">Ambulances disponibles</div>
                 <div class="stat-change">
-                    <i class="fas fa-check"></i> Prêtes
+                    <i class="bi bi-check-circle-fill"></i> Prêtes
                 </div>
             </div>
         </div>
         <div class="col-6 col-lg-3">
             <div class="stat-card students">
-                <i class="fas fa-user-graduate stat-icon"></i>
+                <i class="bi bi-person-graduate stat-icon"></i>
                 <div class="stat-number" id="total-etudiants">0</div>
                 <div class="stat-label">Étudiants inscrits</div>
                 <div class="stat-change">
-                    <i class="fas fa-users"></i> Actifs
+                    <i class="bi bi-people-fill"></i> Actifs
                 </div>
             </div>
         </div>
@@ -498,7 +497,7 @@
             <div class="card-modern">
                 <div class="card-header">
                     <span>
-                        <i class="fas fa-chart-line me-2"></i>
+                        <i class="bi bi-graph-up-arrow me-2"></i>
                         Évolution des alertes
                     </span>
                     <div class="btn-group btn-group-sm">
@@ -516,7 +515,7 @@
             <div class="card-modern">
                 <div class="card-header">
                     <span>
-                        <i class="fas fa-chart-pie me-2"></i>
+                        <i class="bi bi-pie-chart-fill me-2"></i>
                         Répartition des statuts
                     </span>
                 </div>
@@ -534,7 +533,7 @@
             <div class="card-modern">
                 <div class="card-header">
                     <span>
-                        <i class="fas fa-truck-medical me-2"></i>
+                        <i class="bi bi-truck me-2"></i>
                         Ambulances disponibles
                     </span>
                     <span class="badge bg-success" id="ambulances-count-badge">0</span>
@@ -553,7 +552,7 @@
                             <tbody id="ambulances-table">
                                 <tr>
                                     <td colspan="4" class="text-center text-muted py-4">
-                                        <i class="fas fa-spinner fa-spin"></i> Chargement...
+                                        <i class="bi bi-arrow-repeat bi-spin"></i> Chargement...
                                     </td>
                                 </tr>
                             </tbody>
@@ -568,7 +567,7 @@
             <div class="card-modern">
                 <div class="card-header">
                     <span>
-                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        <i class="bi bi-exclamation-triangle-fill me-2"></i>
                         Alertes critiques
                     </span>
                     <span class="badge bg-danger" id="alertes-critiques-badge">0</span>
@@ -587,7 +586,7 @@
                             <tbody id="alertes-critiques-table">
                                 <tr>
                                     <td colspan="4" class="text-center text-muted py-4">
-                                        <i class="fas fa-spinner fa-spin"></i> Chargement...
+                                        <i class="bi bi-arrow-repeat bi-spin"></i> Chargement...
                                     </td>
                                 </tr>
                             </tbody>
@@ -604,7 +603,7 @@
             <div class="card-modern">
                 <div class="card-header">
                     <span>
-                        <i class="fas fa-server me-2"></i>
+                        <i class="bi bi-server me-2"></i>
                         État du système
                     </span>
                 </div>
@@ -612,7 +611,7 @@
                     <div class="d-flex align-items-center mb-3">
                         <div class="flex-shrink-0">
                             <div class="bg-success bg-opacity-10 p-3 rounded-circle">
-                                <i class="fas fa-check-circle text-success fa-2x"></i>
+                                <i class="bi bi-check-circle-fill text-success" style="font-size: 2rem;"></i>
                             </div>
                         </div>
                         <div class="ms-3">
@@ -632,7 +631,7 @@
             <div class="card-modern">
                 <div class="card-header">
                     <span>
-                        <i class="fas fa-database me-2"></i>
+                        <i class="bi bi-database-fill me-2"></i>
                         Base de données
                     </span>
                 </div>
@@ -640,7 +639,7 @@
                     <div class="d-flex align-items-center mb-3">
                         <div class="flex-shrink-0">
                             <div class="bg-info bg-opacity-10 p-3 rounded-circle">
-                                <i class="fas fa-database text-info fa-2x"></i>
+                                <i class="bi bi-database-fill text-info" style="font-size: 2rem;"></i>
                             </div>
                         </div>
                         <div class="ms-3">
@@ -670,7 +669,7 @@
             <div class="card-modern">
                 <div class="card-header">
                     <span>
-                        <i class="fas fa-users-cog me-2"></i>
+                        <i class="bi bi-people-fill me-2"></i>
                         Utilisateurs actifs
                     </span>
                 </div>
@@ -678,7 +677,7 @@
                     <div class="d-flex align-items-center mb-3">
                         <div class="flex-shrink-0">
                             <div class="bg-primary bg-opacity-10 p-3 rounded-circle">
-                                <i class="fas fa-users text-primary fa-2x"></i>
+                                <i class="bi bi-people-fill text-primary" style="font-size: 2rem;"></i>
                             </div>
                         </div>
                         <div class="ms-3">
@@ -709,17 +708,17 @@
     <div class="card-modern">
         <div class="card-header">
             <span>
-                <i class="fas fa-bell me-2"></i>
+                <i class="bi bi-bell-fill me-2"></i>
                 Alertes récentes
             </span>
             <div class="d-flex gap-2 flex-wrap">
                 @if(auth()->user()->isAdmin() || auth()->user()->isEtudiant())
                 <a href="{{ route('alertes.create') }}" class="btn btn-sm text-white" style="background: linear-gradient(135deg, #DC2626, #B91C1C); border: none; padding: 8px 20px; border-radius: 25px; font-weight: 700;">
-                    <i class="fas fa-plus me-2"></i> Nouvelle alerte
+                    <i class="bi bi-plus-circle-fill me-2"></i> Nouvelle alerte
                 </a>
                 @endif
                 <a href="{{ route('alertes.index') }}" class="btn-outline-primary-custom">
-                    Voir tout <i class="fas fa-arrow-right ms-1"></i>
+                    Voir tout <i class="bi bi-arrow-right ms-1"></i>
                 </a>
             </div>
         </div>
@@ -740,7 +739,7 @@
                     <tbody id="alertes-list">
                         <tr>
                             <td colspan="7" class="text-center text-muted py-4">
-                                <i class="fas fa-spinner fa-spin fa-2x d-block mb-2"></i>
+                                <i class="bi bi-arrow-repeat bi-spin" style="font-size: 2rem; display: block; margin-bottom: 8px;"></i>
                                 Chargement...
                             </td>
                         </tr>
@@ -806,7 +805,7 @@ function updateAmbulancesTable(ambulances) {
                     </td>
                     <td>
                         <button class="btn btn-sm btn-outline-primary" onclick="viewAmbulance(${amb.id})">
-                            <i class="fas fa-eye"></i>
+                            <i class="bi bi-eye-fill"></i>
                         </button>
                     </td>
                 </tr>
@@ -816,7 +815,7 @@ function updateAmbulancesTable(ambulances) {
         tbody.html(`
             <tr>
                 <td colspan="4" class="text-center text-muted py-4">
-                    <i class="fas fa-truck-medical fa-2x d-block mb-2"></i>
+                    <i class="bi bi-truck" style="font-size: 2rem; display: block; margin-bottom: 8px;"></i>
                     Aucune ambulance disponible
                 </td>
             </tr>
@@ -839,7 +838,7 @@ function updateAlertesCritiquesTable(alertes) {
                     <td>${alerte.localisation}</td>
                     <td>
                         <button class="btn btn-sm btn-outline-danger" onclick="viewAlerte(${alerte.id})">
-                            <i class="fas fa-eye"></i> Voir
+                            <i class="bi bi-eye-fill"></i> Voir
                         </button>
                     </td>
                 </tr>
@@ -849,7 +848,7 @@ function updateAlertesCritiquesTable(alertes) {
         tbody.html(`
             <tr>
                 <td colspan="4" class="text-center text-muted py-4">
-                    <i class="fas fa-check-circle fa-2x d-block mb-2"></i>
+                    <i class="bi bi-check-circle-fill" style="font-size: 2rem; display: block; margin-bottom: 8px;"></i>
                     Aucune alerte critique
                 </td>
             </tr>
@@ -952,7 +951,7 @@ function loadAlertesRecentes() {
                                 </td>
                                 <td class="text-center">
                                     <button class="btn-sm-outline-primary">
-                                        <i class="fas fa-eye"></i>
+                                        <i class="bi bi-eye-fill"></i>
                                     </button>
                                 </td>
                             </tr>
@@ -962,7 +961,7 @@ function loadAlertesRecentes() {
                     tbody.html(`
                         <tr>
                             <td colspan="7" class="text-center text-muted py-4">
-                                <i class="fas fa-inbox fa-2x d-block mb-2"></i>
+                                <i class="bi bi-inbox-fill" style="font-size: 2rem; display: block; margin-bottom: 8px;"></i>
                                 Aucune alerte récente
                             </td>
                         </tr>
@@ -972,7 +971,7 @@ function loadAlertesRecentes() {
                 tbody.html(`
                     <tr>
                         <td colspan="7" class="text-center text-muted py-4">
-                            <i class="fas fa-inbox fa-2x d-block mb-2"></i>
+                            <i class="bi bi-inbox-fill" style="font-size: 2rem; display: block; margin-bottom: 8px;"></i>
                             Aucune alerte récente
                         </td>
                     </tr>
@@ -985,7 +984,7 @@ function loadAlertesRecentes() {
             tbody.html(`
                 <tr>
                     <td colspan="7" class="text-center text-muted py-4">
-                        <i class="fas fa-inbox fa-2x d-block mb-2"></i>
+                        <i class="bi bi-inbox-fill" style="font-size: 2rem; display: block; margin-bottom: 8px;"></i>
                         Aucune alerte récente
                     </td>
                 </tr>

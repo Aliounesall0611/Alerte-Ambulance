@@ -491,7 +491,7 @@
             <div class="icon-container">
                 <div class="pulse-ring"></div>
                 <div class="pulse-ring"></div>
-                <i class="fas fa-ambulance"></i>
+                <i class="bi bi-ambulance"></i>
             </div>
             <h2>Bienvenue sur <span>Urgences UADB</span></h2>
             <p>Connectez-vous pour accéder à votre espace</p>
@@ -500,14 +500,14 @@
         <!-- Messages -->
         @if(session('success'))
             <div class="alert-custom alert-success">
-                <i class="fas fa-check-circle"></i>
+                <i class="bi bi-check-circle-fill"></i>
                 {{ session('success') }}
             </div>
         @endif
 
         @if($errors->any())
             <div class="alert-custom alert-danger">
-                <i class="fas fa-exclamation-circle"></i>
+                <i class="bi bi-exclamation-circle-fill"></i>
                 @foreach($errors->all() as $error)
                     {{ $error }}
                 @endforeach
@@ -520,7 +520,7 @@
 
             <div class="form-group">
                 <label for="email">
-                    <i class="fas fa-envelope"></i>Adresse email
+                    <i class="bi bi-envelope-fill"></i>Adresse email
                 </label>
                 <input id="email" type="email"
                        class="form-control-login @error('email') is-invalid @enderror"
@@ -532,7 +532,7 @@
 
             <div class="form-group">
                 <label for="password">
-                    <i class="fas fa-lock"></i>Mot de passe
+                    <i class="bi bi-lock-fill"></i>Mot de passe
                 </label>
                 <div class="input-group-login">
                     <input id="password" type="password"
@@ -541,7 +541,7 @@
                            required
                            autocomplete="current-password">
                     <button type="button" class="btn-toggle-password" id="togglePassword" tabindex="-1">
-                        <i class="fas fa-eye"></i>
+                        <i class="bi bi-eye-fill"></i>
                     </button>
                 </div>
             </div>
@@ -556,7 +556,7 @@
 
             <button type="submit" class="btn-login-submit" id="login-btn">
                 <span class="btn-text">
-                    <i class="fas fa-sign-in-alt"></i>Se connecter
+                    <i class="bi bi-box-arrow-in-right"></i>Se connecter
                 </span>
                 <span class="loading-spinner"></span>
             </button>
@@ -569,7 +569,7 @@
                 <p>
                     Pas encore de compte ?
                     <a href="{{ route('register') }}">
-                        Créer un compte <i class="fas fa-arrow-right ms-1"></i>
+                        Créer un compte <i class="bi bi-arrow-right ms-1"></i>
                     </a>
                 </p>
             </div>
@@ -587,12 +587,12 @@
                 var icon = toggle.querySelector('i');
                 if (input.type === 'password') {
                     input.type = 'text';
-                    icon.classList.remove('fa-eye');
-                    icon.classList.add('fa-eye-slash');
+                    icon.classList.remove('bi-eye-fill');
+                    icon.classList.add('bi-eye-slash-fill');
                 } else {
                     input.type = 'password';
-                    icon.classList.remove('fa-eye-slash');
-                    icon.classList.add('fa-eye');
+                    icon.classList.remove('bi-eye-slash-fill');
+                    icon.classList.add('bi-eye-fill');
                 }
             });
         }
@@ -603,8 +603,6 @@
                 var btn = document.getElementById('login-btn');
                 if (btn) {
                     btn.classList.add('loading');
-                    // Ne pas désactiver le bouton : certains navigateurs
-                    // n'envoient alors plus correctement le formulaire.
                 }
             });
         }

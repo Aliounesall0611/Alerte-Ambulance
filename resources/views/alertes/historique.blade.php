@@ -78,6 +78,10 @@
         cursor: pointer;
         transition: all 0.25s ease;
         width: 100%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
     }
 
     .btn-filter:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(255,59,48,0.3); }
@@ -93,6 +97,11 @@
         cursor: pointer;
         transition: all 0.2s;
         width: 100%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        text-decoration: none;
     }
 
     .btn-reset:hover { background: #e2e8f0; color: #374151; }
@@ -268,6 +277,39 @@
     }
 
     .results-count strong { color: #FF3B30; }
+
+    .fade-in-up {
+        animation: fadeInUp 0.6s ease forwards;
+    }
+
+    @keyframes fadeInUp {
+        from { opacity: 0; transform: translateY(20px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 768px) {
+        .hist-header h2 {
+            font-size: 1.3rem;
+        }
+        .filter-card {
+            padding: 16px;
+        }
+        .btn-filter, .btn-reset {
+            width: 100%;
+        }
+        .table-card thead th {
+            font-size: 0.65rem;
+            padding: 10px 12px;
+        }
+        .table-card tbody td {
+            padding: 10px 12px;
+            font-size: 0.8rem;
+        }
+        .btn-view {
+            padding: 4px 10px;
+            font-size: 0.7rem;
+        }
+    }
 </style>
 
 <div class="fade-in-up">
@@ -276,7 +318,7 @@
     <div class="hist-header d-flex justify-content-between align-items-start flex-wrap gap-3">
         <div>
             <h2>
-                <i class="fas fa-history me-2" style="color:#FF3B30;"></i>
+                <i class="bi bi-clock-history me-2" style="color:#FF3B30;"></i>
                 @if(auth()->user()->role === 'etudiant')
                     Mes alertes
                 @elseif(auth()->user()->role === 'ambulancier')
@@ -297,7 +339,7 @@
         </div>
         @if(auth()->user()->role === 'etudiant')
             <a href="{{ route('alertes.create') }}" class="btn-new-alert">
-                <i class="fas fa-exclamation-triangle"></i> Nouvelle alerte
+                <i class="bi bi-exclamation-triangle-fill"></i> Nouvelle alerte
             </a>
         @endif
     </div>
@@ -329,12 +371,12 @@
                 </div>
                 <div class="col-sm-2">
                     <button type="submit" class="btn-filter">
-                        <i class="fas fa-filter me-1"></i> Filtrer
+                        <i class="bi bi-funnel-fill me-1"></i> Filtrer
                     </button>
                 </div>
                 <div class="col-sm-2">
                     <a href="{{ route('alertes.historique') }}" class="btn-reset text-center d-block" style="text-decoration:none;">
-                        <i class="fas fa-redo me-1"></i> Réinitialiser
+                        <i class="bi bi-arrow-counterclockwise me-1"></i> Réinitialiser
                     </a>
                 </div>
             </div>
@@ -350,7 +392,7 @@
             </span>
             @if(request('statut') || request('niveau_urgence'))
                 <span class="badge" style="background:rgba(255,59,48,0.12);color:#FF3B30;font-size:0.75rem;padding:5px 12px;border-radius:20px;">
-                    <i class="fas fa-filter me-1"></i> Filtres actifs
+                    <i class="bi bi-funnel-fill me-1"></i> Filtres actifs
                 </span>
             @endif
         </div>
@@ -423,7 +465,7 @@
                             </td>
 
                             <td>
-                                <i class="fas fa-map-marker-alt text-muted me-1"></i>
+                                <i class="bi bi-geo-alt-fill text-muted me-1"></i>
                                 {{ Str::limit($alerte->localisation, 30) }}
                             </td>
 
@@ -449,7 +491,7 @@
 
                             <td class="text-center">
                                 <a href="{{ route('alertes.show', $alerte->id) }}" class="btn-view">
-                                    <i class="fas fa-eye"></i> Voir
+                                    <i class="bi bi-eye-fill"></i> Voir
                                 </a>
                             </td>
                         </tr>
@@ -458,7 +500,7 @@
                             <td colspan="{{ auth()->user()->role === 'administrateur' ? 8 : 7 }}">
                                 <div class="empty-state">
                                     <div class="icon">
-                                        <i class="fas fa-inbox"></i>
+                                        <i class="bi bi-inbox-fill"></i>
                                     </div>
                                     <h5>Aucune alerte trouvée</h5>
                                     <p>
@@ -470,7 +512,7 @@
                                     </p>
                                     @if(auth()->user()->role === 'etudiant')
                                         <a href="{{ route('alertes.create') }}" class="btn-new-alert mt-2" style="display:inline-flex;">
-                                            <i class="fas fa-exclamation-triangle"></i> Déclencher une alerte
+                                            <i class="bi bi-exclamation-triangle-fill"></i> Déclencher une alerte
                                         </a>
                                     @endif
                                 </div>

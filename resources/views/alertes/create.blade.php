@@ -329,18 +329,18 @@
         <div class="row align-items-center">
             <div class="col-md-8">
                 <h2>
-                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>
                     Nouvelle alerte
                 </h2>
                 <p>Signalez une urgence rapidement et précisément</p>
             </div>
             <div class="col-md-4 text-md-end mt-3 mt-md-0">
                 <span class="badge-urgence">
-                    <i class="fas fa-circle text-danger me-1" style="font-size: 8px;"></i>
+                    <i class="bi bi-circle-fill text-danger me-1" style="font-size: 8px;"></i>
                     URGENCE 24/7
                 </span>
                 <a href="{{ route('dashboard') }}" class="btn btn-sm btn-light ms-2" style="border-radius: 20px;">
-                    <i class="fas fa-arrow-left me-1"></i> Retour
+                    <i class="bi bi-arrow-left me-1"></i> Retour
                 </a>
             </div>
         </div>
@@ -355,7 +355,7 @@
                     <!-- Section pour admins : Sélection du patient -->
                     <div class="mb-4 p-3 bg-info bg-opacity-10 rounded-3">
                         <h6 class="fw-bold mb-3">
-                            <i class="fas fa-user-plus me-2"></i>Informations du patient
+                            <i class="bi bi-person-plus-fill me-2"></i>Informations du patient
                         </h6>
                         <div class="row g-3">
                             <div class="col-md-6">
@@ -397,7 +397,7 @@
                     <div class="mb-4 p-3 bg-light rounded-3">
                         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
                             <span class="fw-bold">
-                                <i class="fas fa-truck-medical" style="color: var(--primary);"></i>
+                                <i class="bi bi-truck" style="color: var(--primary);"></i>
                                 Ambulances disponibles
                             </span>
                             <small class="text-muted">Choisissez une ambulance si vous souhaitez l'affecter directement</small>
@@ -441,7 +441,7 @@
                         <!-- Description -->
                         <div class="mb-3">
                             <label class="form-label-custom" for="description_etat">
-                                <i class="fas fa-notes-medical" style="color: var(--primary);"></i>
+                                <i class="bi bi-file-medical-fill" style="color: var(--primary);"></i>
                                 Description de l'état
                                 <span class="required">*</span>
                             </label>
@@ -450,7 +450,7 @@
                                       placeholder="Décrivez précisément les symptômes, le type de malaise, l'état de la victime..."
                                       required></textarea>
                             <div class="mt-1">
-                                <small class="text-muted"><i class="fas fa-info-circle me-1"></i> Minimum 10 caractères</small>
+                                <small class="text-muted"><i class="bi bi-info-circle-fill me-1"></i> Minimum 10 caractères</small>
                                 <span class="text-muted float-end" id="char-count">0 / 1000</span>
                             </div>
                         </div>
@@ -459,7 +459,7 @@
                             <!-- Localisation -->
                             <div class="col-md-7 mb-3">
                                 <label class="form-label-custom" for="localisation">
-                                    <i class="fas fa-map-marker-alt" style="color: var(--primary);"></i>
+                                    <i class="bi bi-geo-alt-fill" style="color: var(--primary);"></i>
                                     Localisation
                                     <span class="required">*</span>
                                 </label>
@@ -469,7 +469,7 @@
                                            placeholder="Adresse ou lieu précis"
                                            style="border-radius: 12px 0 0 12px;" required>
                                     <button type="button" class="btn" style="background: var(--primary); color: white; border-radius: 0 12px 12px 0; padding: 0 16px;" onclick="getLocation()">
-                                        <i class="fas fa-crosshairs"></i>
+                                        <i class="bi bi-crosshair"></i>
                                     </button>
                                 </div>
                             </div>
@@ -477,7 +477,7 @@
                             <!-- Niveau d'urgence -->
                             <div class="col-md-5 mb-3">
                                 <label class="form-label-custom" for="niveau_urgence">
-                                    <i class="fas fa-triangle-exclamation" style="color: var(--primary);"></i>
+                                    <i class="bi bi-exclamation-triangle-fill" style="color: var(--primary);"></i>
                                     Niveau d'urgence
                                 </label>
                                 <select id="niveau_urgence" name="niveau_urgence" class="form-control-custom">
@@ -492,7 +492,7 @@
                             <!-- Téléphone -->
                             <div class="col-md-6 mb-3">
                                 <label class="form-label-custom" for="telephone_contact">
-                                    <i class="fas fa-phone" style="color: var(--primary);"></i>
+                                    <i class="bi bi-telephone-fill" style="color: var(--primary);"></i>
                                     Téléphone de contact
                                 </label>
                                 <input id="telephone_contact" name="telephone_contact" type="text"
@@ -503,7 +503,7 @@
                             <!-- Point de rendez-vous -->
                             <div class="col-md-6 mb-3">
                                 <label class="form-label-custom" for="point_rdv">
-                                    <i class="fas fa-flag" style="color: var(--primary);"></i>
+                                    <i class="bi bi-flag-fill" style="color: var(--primary);"></i>
                                     Point de rendez-vous
                                 </label>
                                 <input id="point_rdv" name="point_rdv" type="text"
@@ -515,7 +515,7 @@
                         <!-- Premiers soins -->
                         <div class="mb-3">
                             <label class="form-label-custom" for="premiers_soins">
-                                <i class="fas fa-first-aid" style="color: #10B981;"></i>
+                                <i class="bi bi-heart-pulse-fill" style="color: #10B981;"></i>
                                 Premiers soins suggérés
                             </label>
                             <input id="premiers_soins" name="premiers_soins" type="text"
@@ -530,10 +530,10 @@
                         <!-- Actions -->
                         <div class="d-flex flex-wrap gap-3 mt-4">
                             <button type="reset" class="btn-outline-secondary-custom">
-                                <i class="fas fa-undo"></i> Réinitialiser
+                                <i class="bi bi-arrow-counterclockwise"></i> Réinitialiser
                             </button>
                             <button type="submit" class="btn-submit flex-grow-1" id="submit-alerte">
-                                <i class="fas fa-paper-plane"></i> Envoyer l'alerte
+                                <i class="bi bi-send-fill"></i> Envoyer l'alerte
                             </button>
                         </div>
                     </form>
@@ -547,10 +547,10 @@
         <div class="col-lg-4">
             <div class="card-modern">
                 <div class="card-header">
-                    <i class="fas fa-map" style="color: var(--primary);"></i>
+                    <i class="bi bi-map-fill" style="color: var(--primary);"></i>
                     Localisation
                     <span class="badge bg-light text-dark ms-auto" id="gps-status">
-                        <i class="fas fa-satellite-dish me-1"></i> GPS
+                        <i class="bi bi-satellite-fill me-1"></i> GPS
                     </span>
                 </div>
                 <div class="card-body p-0">
@@ -558,7 +558,7 @@
                 </div>
                 <div class="p-3 bg-light border-top">
                     <small class="text-muted">
-                        <i class="fas fa-info-circle me-1"></i>
+                        <i class="bi bi-info-circle-fill me-1"></i>
                         Cliquez sur la carte pour ajuster la position
                     </small>
                 </div>
@@ -609,7 +609,7 @@ function initMap(lat = 14.7167, lng = -17.4677) {
 function updateLocation(lat, lng) {
     $('#latitude').val(lat);
     $('#longitude').val(lng);
-    $('#gps-status').html('<i class="fas fa-check-circle text-success me-1"></i> Position définie');
+    $('#gps-status').html('<i class="bi bi-check-circle-fill text-success me-1"></i> Position définie');
 
     $.get(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18`)
         .done(function(data) {
@@ -636,11 +636,11 @@ function showGpsMessage(type, message) {
 function getLocation() {
     if (!navigator.geolocation) {
         showGpsMessage('error', 'Votre navigateur ne supporte pas la géolocalisation. Activez-la pour envoyer la position exacte de l’appareil.');
-        $('#gps-status').html('<i class="fas fa-exclamation-triangle text-warning me-1"></i> GPS non supporté');
+        $('#gps-status').html('<i class="bi bi-exclamation-triangle-fill text-warning me-1"></i> GPS non supporté');
         return;
     }
 
-    $('#gps-status').html('<i class="fas fa-spinner fa-spin me-1"></i> Recherche...');
+    $('#gps-status').html('<i class="bi bi-arrow-repeat bi-spin me-1"></i> Recherche...');
 
     navigator.geolocation.getCurrentPosition(
         function(pos) {
@@ -651,11 +651,11 @@ function getLocation() {
             marker.setLatLng([lat, lng]);
             updateLocation(lat, lng);
 
-            $('#gps-status').html('<i class="fas fa-check-circle text-success me-1"></i> Position exacte capturée');
+            $('#gps-status').html('<i class="bi bi-check-circle-fill text-success me-1"></i> Position exacte capturée');
             showGpsMessage('success', 'Position GPS exacte enregistrée. L’alerte sera envoyée avec la position de l’appareil.');
         },
         function(err) {
-            $('#gps-status').html('<i class="fas fa-exclamation-triangle text-warning me-1"></i> Position impossible');
+            $('#gps-status').html('<i class="bi bi-exclamation-triangle-fill text-warning me-1"></i> Position impossible');
             showGpsMessage('error', 'Impossible de récupérer la position GPS. Vérifiez les permissions de géolocalisation dans le navigateur.');
         },
         { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
@@ -681,7 +681,7 @@ $('#alerte-form').on('submit', function(e) {
 
     const btn = $('#submit-alerte');
     btn.prop('disabled', true).html(
-        '<i class="fas fa-spinner fa-spin me-2"></i> Envoi en cours...'
+        '<i class="bi bi-arrow-repeat bi-spin me-2"></i> Envoi en cours...'
     );
 
     const latitude = $('#latitude').val();
@@ -690,7 +690,7 @@ $('#alerte-form').on('submit', function(e) {
     if (!latitude || !longitude) {
         showGpsMessage('error', 'La position GPS de l’appareil est requise. Activez la géolocalisation et rechargez la page si nécessaire.');
         btn.prop('disabled', false).html(
-            '<i class="fas fa-paper-plane me-2"></i> Envoyer l\'alerte'
+            '<i class="bi bi-send-fill me-2"></i> Envoyer l\'alerte'
         );
         return;
     }
@@ -728,7 +728,7 @@ $('#alerte-form').on('submit', function(e) {
         success: function(response) {
             $('#form-messages').html(`
                 <div class="alert alert-success alert-dismissible fade show slide-in-right">
-                    <i class="fas fa-check-circle me-2"></i>
+                    <i class="bi bi-check-circle-fill me-2"></i>
                     ${response.message}
                     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                 </div>
@@ -760,7 +760,7 @@ $('#alerte-form').on('submit', function(e) {
             }
             $('#form-messages').html(`
                 <div class="alert alert-danger alert-dismissible fade show slide-in-right">
-                    <i class="fas fa-exclamation-circle me-2"></i>
+                    <i class="bi bi-exclamation-circle-fill me-2"></i>
                     <ul class="mb-0">${errors}</ul>
                     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                 </div>
@@ -768,7 +768,7 @@ $('#alerte-form').on('submit', function(e) {
         },
         complete: function() {
             btn.prop('disabled', false).html(
-                '<i class="fas fa-paper-plane me-2"></i> Envoyer l\'alerte'
+                '<i class="bi bi-send-fill me-2"></i> Envoyer l\'alerte'
             );
         }
     });

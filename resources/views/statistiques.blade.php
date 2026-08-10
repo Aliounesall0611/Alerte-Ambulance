@@ -220,17 +220,17 @@
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
         <div>
             <h2 class="fw-bold mb-0">
-                <i class="fas fa-chart-bar me-2" style="color: #FF3B30;"></i>Statistiques
+                <i class="bi bi-bar-chart-fill me-2" style="color: #FF3B30;"></i>Statistiques
             </h2>
             <p class="text-muted">Vue d'ensemble des données et performances</p>
         </div>
         <div class="d-flex gap-2">
             <span class="badge bg-light text-dark p-2">
-                <i class="fas fa-calendar-alt me-1"></i>
+                <i class="bi bi-calendar3 me-1"></i>
                 {{ now()->format('d/m/Y H:i') }}
             </span>
             <button class="btn btn-sm" style="background: #FF3B30; color: white; border: none;" onclick="location.reload()">
-                <i class="fas fa-sync-alt"></i>
+                <i class="bi bi-arrow-repeat"></i>
             </button>
         </div>
     </div>
@@ -244,10 +244,10 @@
                         <div class="number">{{ $stats['alertes']['total'] ?? 0 }}</div>
                         <div class="label">Alertes totales</div>
                     </div>
-                    <i class="fas fa-exclamation-triangle icon"></i>
+                    <i class="bi bi-exclamation-triangle-fill icon"></i>
                 </div>
                 <div class="mt-2">
-                    <span class="trend-up"><i class="fas fa-arrow-up me-1"></i>+12%</span>
+                    <span class="trend-up"><i class="bi bi-arrow-up-short me-1"></i>+12%</span>
                     <span class="text-muted ms-2 small">vs mois dernier</span>
                 </div>
             </div>
@@ -259,7 +259,7 @@
                         <div class="number" style="color: #F59E0B;">{{ $stats['alertes']['en_cours'] ?? 0 }}</div>
                         <div class="label">En cours</div>
                     </div>
-                    <i class="fas fa-spinner icon" style="color: #F59E0B;"></i>
+                    <i class="bi bi-arrow-repeat icon" style="color: #F59E0B;"></i>
                 </div>
                 <div class="mt-2">
                     <span class="pulse-dot orange"></span>
@@ -274,10 +274,10 @@
                         <div class="number" style="color: #10B981;">{{ $stats['alertes']['terminees'] ?? 0 }}</div>
                         <div class="label">Terminées</div>
                     </div>
-                    <i class="fas fa-check-circle icon" style="color: #10B981;"></i>
+                    <i class="bi bi-check-circle-fill icon" style="color: #10B981;"></i>
                 </div>
                 <div class="mt-2">
-                    <span class="trend-up"><i class="fas fa-arrow-up me-1"></i>+8%</span>
+                    <span class="trend-up"><i class="bi bi-arrow-up-short me-1"></i>+8%</span>
                     <span class="text-muted ms-2 small">taux de réussite</span>
                 </div>
             </div>
@@ -289,10 +289,10 @@
                         <div class="number" style="color: #EF4444;">{{ $stats['alertes']['annulees'] ?? 0 }}</div>
                         <div class="label">Annulées</div>
                     </div>
-                    <i class="fas fa-times-circle icon" style="color: #EF4444;"></i>
+                    <i class="bi bi-x-circle-fill icon" style="color: #EF4444;"></i>
                 </div>
                 <div class="mt-2">
-                    <span class="trend-down"><i class="fas fa-arrow-down me-1"></i>-3%</span>
+                    <span class="trend-down"><i class="bi bi-arrow-down-short me-1"></i>-3%</span>
                     <span class="text-muted ms-2 small">en baisse</span>
                 </div>
             </div>
@@ -305,7 +305,7 @@
         <div class="col-md-6 col-lg-4">
             <div class="card-modern">
                 <div class="card-header">
-                    <i class="fas fa-truck-medical icon"></i>
+                    <i class="bi bi-truck icon"></i>
                     Ambulances
                     <span class="badge bg-light text-dark ms-auto">{{ $stats['ambulances']['total'] ?? 0 }}</span>
                 </div>
@@ -336,7 +336,7 @@
                         <span class="value">{{ $stats['ambulances']['sans_chauffeur'] ?? 0 }}</span>
                     </div>
                     <div class="mt-2 text-muted small">
-                        <i class="fas fa-road me-1"></i>
+                        <i class="bi bi-signpost-2 me-1"></i>
                         Kilométrage moyen : <strong>{{ number_format($stats['ambulances']['kilometrage_moyen'] ?? 0, 0, ',', ' ') }}</strong> km
                     </div>
                 </div>
@@ -347,7 +347,7 @@
         <div class="col-md-6 col-lg-4">
             <div class="card-modern">
                 <div class="card-header">
-                    <i class="fas fa-user-graduate icon"></i>
+                    <i class="bi bi-person-graduate icon"></i>
                     Étudiants
                     <span class="badge bg-light text-dark ms-auto">{{ $stats['etudiants']['total'] ?? 0 }}</span>
                 </div>
@@ -372,10 +372,10 @@
                     </div>
                     <hr>
                     <div class="text-muted small">
-                        <i class="fas fa-school me-1"></i>
+                        <i class="bi bi-building-fill me-1"></i>
                         Classes : <strong>{{ $stats['etudiants']['par_classe']->count() ?? 0 }}</strong>
                         <span class="mx-1">|</span>
-                        <i class="fas fa-book-open me-1"></i>
+                        <i class="bi bi-book-fill me-1"></i>
                         Filières : <strong>{{ $stats['etudiants']['par_filiere']->count() ?? 0 }}</strong>
                     </div>
                 </div>
@@ -386,7 +386,7 @@
         <div class="col-md-12 col-lg-4">
             <div class="card-modern">
                 <div class="card-header">
-                    <i class="fas fa-clock icon"></i>
+                    <i class="bi bi-clock-fill icon"></i>
                     Temps d'intervention
                 </div>
                 <div class="card-body">
@@ -412,12 +412,12 @@
                             </div>
                         </div>
                         <p class="text-center text-muted mt-2 small">
-                            <i class="fas fa-database me-1"></i>
+                            <i class="bi bi-database-fill me-1"></i>
                             Basé sur {{ $stats['temps_moyen']['nombre'] ?? 0 }} interventions
                         </p>
                     @else
                         <div class="text-center py-4">
-                            <i class="fas fa-clock fa-3x text-muted opacity-25 mb-2 d-block"></i>
+                            <i class="bi bi-clock-fill" style="font-size: 3rem; color: #94A3B8; opacity: 0.25; display: block; margin-bottom: 8px;"></i>
                             <p class="text-muted">Aucune donnée disponible</p>
                         </div>
                     @endif
@@ -431,7 +431,7 @@
         <div class="col-md-6">
             <div class="card-modern">
                 <div class="card-header">
-                    <i class="fas fa-calendar-alt icon"></i>
+                    <i class="bi bi-calendar3 icon"></i>
                     Alertes par mois
                 </div>
                 <div class="card-body">
@@ -459,7 +459,7 @@
         <div class="col-md-6">
             <div class="card-modern">
                 <div class="card-header">
-                    <i class="fas fa-chart-pie icon"></i>
+                    <i class="bi bi-pie-chart-fill icon"></i>
                     Répartition par statut
                 </div>
                 <div class="card-body">
@@ -488,7 +488,7 @@
     @if($stats['top_etudiants'] && count($stats['top_etudiants']) > 0)
         <div class="card-modern mt-4">
             <div class="card-header">
-                <i class="fas fa-trophy icon" style="color: #F59E0B;"></i>
+                <i class="bi bi-trophy-fill icon" style="color: #F59E0B;"></i>
                 Top 10 étudiants avec le plus d'alertes
             </div>
             <div class="card-body p-0">
@@ -533,7 +533,7 @@
     @if($stats['top_ambulances'] && count($stats['top_ambulances']) > 0)
         <div class="card-modern mt-4">
             <div class="card-header">
-                <i class="fas fa-truck-medical icon"></i>
+                <i class="bi bi-truck icon"></i>
                 Top 10 ambulances les plus utilisées
             </div>
             <div class="card-body p-0">

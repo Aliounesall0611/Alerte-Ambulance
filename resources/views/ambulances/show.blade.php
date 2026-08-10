@@ -29,6 +29,13 @@
         border-bottom: 1px solid rgba(0,0,0,0.06);
         padding: 16px 24px;
         font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .card-modern .card-header i {
+        color: var(--primary);
     }
 
     .card-modern .card-body {
@@ -90,6 +97,57 @@
         margin: 2px;
     }
 
+    .btn-warning-custom {
+        background: #F59E0B;
+        color: white;
+        border: none;
+        padding: 8px 20px;
+        border-radius: 10px;
+        font-weight: 600;
+        transition: all 0.3s ease;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .btn-warning-custom:hover {
+        background: #D97706;
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(245, 158, 11, 0.3);
+        color: white;
+    }
+
+    .btn-outline-secondary-custom {
+        background: transparent;
+        color: #64748B;
+        border: 2px solid #E2E8F0;
+        padding: 8px 20px;
+        border-radius: 10px;
+        font-weight: 600;
+        transition: all 0.3s ease;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .btn-outline-secondary-custom:hover {
+        background: #F1F5F9;
+        transform: translateY(-2px);
+        color: #1E293B;
+    }
+
+    .list-group-item {
+        padding: 12px 0;
+        border: none;
+        border-bottom: 1px solid #f1f5f9;
+    }
+
+    .list-group-item:last-child {
+        border-bottom: none;
+    }
+
     @media (max-width: 768px) {
         .info-row {
             flex-direction: column;
@@ -97,6 +155,13 @@
         }
         .card-modern .card-body {
             padding: 16px;
+        }
+        .d-flex.gap-2 {
+            flex-wrap: wrap;
+        }
+        .btn-warning-custom, .btn-outline-secondary-custom {
+            width: 100%;
+            justify-content: center;
         }
     }
 </style>
@@ -106,16 +171,16 @@
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
         <div>
             <h2 class="fw-bold mb-0">
-                <i class="fas fa-truck-medical me-2" style="color: #FF3B30;"></i>Détails de l'ambulance
+                <i class="bi bi-truck me-2" style="color: #FF3B30;"></i>Détails de l'ambulance
             </h2>
             <p class="text-muted">{{ $ambulance->immatriculation }} - {{ $ambulance->marque }} {{ $ambulance->modele }}</p>
         </div>
         <div class="d-flex gap-2">
-            <a href="{{ route('ambulances.edit', $ambulance->id) }}" class="btn btn-warning">
-                <i class="fas fa-edit me-1"></i> Modifier
+            <a href="{{ route('ambulances.edit', $ambulance->id) }}" class="btn-warning-custom">
+                <i class="bi bi-pencil-fill me-1"></i> Modifier
             </a>
-            <a href="{{ route('ambulances.index') }}" class="btn btn-outline-secondary">
-                <i class="fas fa-arrow-left me-1"></i> Retour
+            <a href="{{ route('ambulances.index') }}" class="btn-outline-secondary-custom">
+                <i class="bi bi-arrow-left me-1"></i> Retour
             </a>
         </div>
     </div>
@@ -125,7 +190,7 @@
         <div class="col-lg-8">
             <div class="card-modern">
                 <div class="card-header">
-                    <i class="fas fa-info-circle me-2" style="color: #FF3B30;"></i>
+                    <i class="bi bi-info-circle-fill"></i>
                     Informations du véhicule
                 </div>
                 <div class="card-body">
@@ -191,7 +256,7 @@
             <!-- Équipements -->
             <div class="card-modern">
                 <div class="card-header">
-                    <i class="fas fa-toolbox me-2" style="color: #FF3B30;"></i>
+                    <i class="bi bi-tools"></i>
                     Équipements
                 </div>
                 <div class="card-body">
@@ -202,7 +267,7 @@
                         <div class="d-flex flex-wrap gap-1">
                             @foreach($equipements as $equipement)
                                 <span class="equipement-tag">
-                                    <i class="fas fa-check-circle text-success me-1" style="font-size: 0.7rem;"></i>
+                                    <i class="bi bi-check-circle-fill text-success me-1" style="font-size: 0.7rem;"></i>
                                     {{ ucfirst(str_replace('_', ' ', $equipement)) }}
                                 </span>
                             @endforeach
@@ -216,21 +281,21 @@
             <!-- Interventions -->
             <div class="card-modern mt-4">
                 <div class="card-header">
-                    <i class="fas fa-clock me-2" style="color: #FF3B30;"></i>
+                    <i class="bi bi-clock-history"></i>
                     Dernières interventions
                 </div>
                 <div class="card-body">
                     @if($ambulance->alertes->count() > 0)
                         <div class="list-group list-group-flush">
                             @foreach($ambulance->alertes as $alerte)
-                                <div class="list-group-item px-0 border-0 border-bottom">
+                                <div class="list-group-item">
                                     <div class="d-flex justify-content-between align-items-center">
                                         <div>
                                             <small class="text-muted">#{{ $alerte->id }}</small>
                                             <div class="small">{{ \Illuminate\Support\Str::limit($alerte->description_etat, 30) }}</div>
                                         </div>
                                         <span class="badge bg-{{ $alerte->statut == 'terminee' ? 'success' : ($alerte->statut == 'annulee' ? 'danger' : 'warning') }}">
-                                            {{ $alerte->statut_label }}
+                                            {{ $alerte->statut_label ?? $alerte->statut }}
                                         </span>
                                     </div>
                                 </div>

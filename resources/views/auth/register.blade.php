@@ -301,7 +301,7 @@
             <div class="icon-wrap">
                 <div class="ring"></div>
                 <div class="ring"></div>
-                <i class="fas fa-user-graduate"></i>
+                <i class="bi bi-person-graduate"></i>
             </div>
             <h2>Inscription <span>Étudiant</span></h2>
             <p class="sub">Créez votre compte pour accéder au service d'urgences</p>
@@ -310,14 +310,14 @@
         <!-- Alerts -->
         @if(session('success'))
             <div class="alert-r ok">
-                <i class="fas fa-check-circle"></i>
+                <i class="bi bi-check-circle-fill"></i>
                 <span>{{ session('success') }}</span>
             </div>
         @endif
 
         @if($errors->any())
             <div class="alert-r err">
-                <i class="fas fa-exclamation-triangle"></i>
+                <i class="bi bi-exclamation-triangle-fill"></i>
                 <div>
                     @foreach($errors->all() as $error)
                         <div>• {{ $error }}</div>
@@ -333,7 +333,7 @@
             {{-- ─── IDENTITÉ ─── --}}
             <div class="sec-div">
                 <div class="line"></div>
-                <div class="lbl"><i class="fas fa-id-card"></i> Identité</div>
+                <div class="lbl"><i class="bi bi-person-vcard-fill"></i> Identité</div>
                 <div class="line"></div>
             </div>
 
@@ -341,7 +341,7 @@
                 <div class="col-sm-6">
                     <div class="fgroup">
                         <label for="prenom">
-                            <i class="fas fa-user"></i>Prénom <span class="req">*</span>
+                            <i class="bi bi-person-fill"></i>Prénom <span class="req">*</span>
                         </label>
                         <input id="prenom" type="text" name="prenom"
                                class="fctl @error('prenom') is-invalid @enderror"
@@ -353,7 +353,7 @@
                 <div class="col-sm-6">
                     <div class="fgroup">
                         <label for="nom">
-                            <i class="fas fa-user"></i>Nom de famille <span class="req">*</span>
+                            <i class="bi bi-person-fill"></i>Nom de famille <span class="req">*</span>
                         </label>
                         <input id="nom" type="text" name="nom"
                                class="fctl @error('nom') is-invalid @enderror"
@@ -367,7 +367,7 @@
                 <div class="col-sm-6">
                     <div class="fgroup">
                         <label for="code_permanent">
-                            <i class="fas fa-fingerprint"></i>Code permanent <span class="req">*</span>
+                            <i class="bi bi-fingerprint"></i>Code permanent <span class="req">*</span>
                         </label>
                         <input id="code_permanent" type="text" name="code_permanent"
                                class="fctl @error('code_permanent') is-invalid @enderror"
@@ -381,7 +381,7 @@
                 <div class="col-sm-6">
                     <div class="fgroup">
                         <label for="telephone">
-                            <i class="fas fa-phone"></i>Téléphone <span class="req">*</span>
+                            <i class="bi bi-telephone-fill"></i>Téléphone <span class="req">*</span>
                         </label>
                         <input id="telephone" type="tel" name="telephone"
                                class="fctl @error('telephone') is-invalid @enderror"
@@ -395,7 +395,7 @@
             {{-- ─── SCOLARITÉ ─── --}}
             <div class="sec-div">
                 <div class="line"></div>
-                <div class="lbl"><i class="fas fa-graduation-cap"></i> Scolarité</div>
+                <div class="lbl"><i class="bi bi-mortarboard-fill"></i> Scolarité</div>
                 <div class="line"></div>
             </div>
 
@@ -403,7 +403,7 @@
                 <div class="col-sm-4">
                     <div class="fgroup">
                         <label for="classe">
-                            <i class="fas fa-layer-group"></i>Niveau <span class="req">*</span>
+                            <i class="bi bi-layers-fill"></i>Niveau <span class="req">*</span>
                         </label>
                         <select id="classe" name="classe"
                                 class="fctl @error('classe') is-invalid @enderror"
@@ -421,7 +421,7 @@
                 <div class="col-sm-8">
                     <div class="fgroup">
                         <label for="filiere">
-                            <i class="fas fa-book-open"></i>Filière <span class="req">*</span>
+                            <i class="bi bi-book-fill"></i>Filière <span class="req">*</span>
                         </label>
                         <input id="filiere" type="text" name="filiere"
                                class="fctl @error('filiere') is-invalid @enderror"
@@ -434,13 +434,13 @@
             {{-- ─── ACCÈS ─── --}}
             <div class="sec-div">
                 <div class="line"></div>
-                <div class="lbl"><i class="fas fa-lock"></i> Accès au compte</div>
+                <div class="lbl"><i class="bi bi-lock-fill"></i> Accès au compte</div>
                 <div class="line"></div>
             </div>
 
             <div class="fgroup">
                 <label for="email">
-                    <i class="fas fa-envelope"></i>Adresse e-mail <span class="req">*</span>
+                    <i class="bi bi-envelope-fill"></i>Adresse e-mail <span class="req">*</span>
                 </label>
                 <input id="email" type="email" name="email"
                        class="fctl @error('email') is-invalid @enderror"
@@ -453,14 +453,14 @@
                 <div class="col-sm-6">
                     <div class="fgroup">
                         <label for="password">
-                            <i class="fas fa-lock"></i>Mot de passe <span class="req">*</span>
+                            <i class="bi bi-lock-fill"></i>Mot de passe <span class="req">*</span>
                         </label>
                         <div class="pw-wrap">
                             <input id="password" type="password" name="password"
                                    class="fctl @error('password') is-invalid @enderror"
                                    placeholder="Min. 8 caractères" required>
                             <button type="button" class="pw-toggle" id="togglePw">
-                                <i class="fas fa-eye"></i>
+                                <i class="bi bi-eye-fill"></i>
                             </button>
                         </div>
                         <div class="pw-bars">
@@ -476,14 +476,14 @@
                 <div class="col-sm-6">
                     <div class="fgroup">
                         <label for="password_confirmation">
-                            <i class="fas fa-check-double"></i>Confirmation <span class="req">*</span>
+                            <i class="bi bi-check2-circle"></i>Confirmation <span class="req">*</span>
                         </label>
                         <div class="pw-wrap">
                             <input id="password_confirmation" type="password"
                                    name="password_confirmation" class="fctl"
                                    placeholder="Répétez le mot de passe" required>
                             <button type="button" class="pw-toggle" id="togglePwC">
-                                <i class="fas fa-eye"></i>
+                                <i class="bi bi-eye-fill"></i>
                             </button>
                         </div>
                     </div>
@@ -493,14 +493,14 @@
             <!-- Submit -->
             <button type="submit" class="btn-reg" id="submit-btn">
                 <span class="lbl-txt">
-                    <i class="fas fa-user-graduate"></i>Créer mon compte étudiant
+                    <i class="bi bi-person-graduate"></i>Créer mon compte étudiant
                 </span>
                 <span class="spin-icon"></span>
             </button>
 
             <div class="go-login">
                 Déjà inscrit ?
-                <a href="{{ route('login') }}">Se connecter <i class="fas fa-arrow-right ms-1"></i></a>
+                <a href="{{ route('login') }}">Se connecter <i class="bi bi-arrow-right ms-1"></i></a>
             </div>
         </form>
 
@@ -518,7 +518,7 @@ $(document).ready(function () {
             const icon  = $(this).find('i');
             const show  = input.attr('type') === 'password';
             input.attr('type', show ? 'text' : 'password');
-            icon.toggleClass('fa-eye', !show).toggleClass('fa-eye-slash', show);
+            icon.toggleClass('bi-eye-fill', !show).toggleClass('bi-eye-slash-fill', show);
         });
     }
     makePwToggle('togglePw',  'password');
