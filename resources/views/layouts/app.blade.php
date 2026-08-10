@@ -810,7 +810,7 @@
                 </div>
                 <div class="col-md-6 text-center text-md-end">
                     <span class="text-muted">
-                        <i class="fas fa-code me-1"></i> Développé avec
+                        <i class="fas fa-code me-1"></i> Développé
                         <i class="fas fa-heart text-danger mx-1"></i>
                         par <strong>Alioune SALL</strong>
                     </span>
