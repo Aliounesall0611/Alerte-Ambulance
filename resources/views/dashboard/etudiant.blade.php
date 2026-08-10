@@ -34,36 +34,6 @@
 
 .etd-dashboard * { font-family: 'Inter', sans-serif; box-sizing: border-box; }
 
-/* S'assurer que Font Awesome est visible */
-.etd-dashboard .fas,
-.etd-dashboard .far,
-.etd-dashboard .fab,
-.etd-dashboard .fa,
-.etd-dashboard i[class*="fa-"] {
-    display: inline-block !important;
-    font-style: normal !important;
-    font-variant: normal !important;
-    text-rendering: auto !important;
-    line-height: 1 !important;
-    font-weight: 900 !important;
-    -webkit-font-smoothing: antialiased !important;
-    -moz-osx-font-smoothing: grayscale !important;
-    visibility: visible !important;
-    opacity: 1 !important;
-}
-
-/* Correction spécifique pour les icônes dans les boutons */
-.etd-dashboard .btn i,
-.etd-dashboard button i {
-    pointer-events: none;
-}
-
-/* S'assurer que les icônes de fond sont visibles */
-.etd-dashboard .bg-icon {
-    font-family: "Font Awesome 6 Free" !important;
-    font-weight: 900 !important;
-}
-
 /* ═══════════════════════════════════
    ANIMATIONS
 ═══════════════════════════════════ */
@@ -111,7 +81,7 @@
 }
 
 /* ═══════════════════════════════════
-   HERO BANNER - ROUGE COMME LA NAVBAR
+   HERO BANNER
 ═══════════════════════════════════ */
 .hero-banner {
     background: linear-gradient(135deg, #FF3B30 0%, #D63031 60%, #C0392B 100%);
@@ -355,7 +325,7 @@
 }
 
 /* ═══════════════════════════════════
-   MAIN GRID (TABLE + SIDE)
+   MAIN GRID
 ═══════════════════════════════════ */
 .main-grid {
     display: grid;
@@ -845,7 +815,7 @@
 <div class="etd-dashboard">
 
     {{-- ══════════════════════════════════════════
-         HERO BANNER - ROUGE COMME LA NAVBAR
+         HERO BANNER
     ══════════════════════════════════════════ --}}
     <div class="hero-banner">
         <div class="particle p1"></div>
@@ -866,15 +836,15 @@
                 @if(auth()->user()->etudiant)
                     <div class="meta">
                         <span class="chip">
-                            <i class="fas fa-graduation-cap me-1"></i>
+                            <i class="bi bi-mortarboard-fill me-1"></i>
                             {{ auth()->user()->etudiant->classe ?? 'Non définie' }}
                         </span>
                         <span class="chip">
-                            <i class="fas fa-book-open me-1"></i>
+                            <i class="bi bi-book-fill me-1"></i>
                             {{ auth()->user()->etudiant->filiere ?? 'Non définie' }}
                         </span>
                         <span class="chip">
-                            <i class="fas fa-fingerprint me-1"></i>
+                            <i class="bi bi-fingerprint me-1"></i>
                             {{ auth()->user()->etudiant->code_permanent ?? 'N/A' }}
                         </span>
                     </div>
@@ -887,7 +857,7 @@
                     {{ now()->translatedFormat('l d F Y') }}
                 </div>
                 <a href="{{ route('alertes.create') }}" class="btn-trigger-alert">
-                    <i class="fas fa-triangle-exclamation"></i>
+                    <i class="bi bi-exclamation-triangle-fill"></i>
                     Déclencher une alerte
                 </a>
             </div>
@@ -899,14 +869,14 @@
     ══════════════════════════════════════════ --}}
     <div class="stats-grid">
         <div class="s-card card-total">
-            <i class="fas fa-bell bg-icon"></i>
+            <i class="bi bi-bell-fill bg-icon"></i>
             <div class="s-label">Total alertes</div>
             <div class="s-value" data-count="{{ $statsEtudiant['total'] }}">0</div>
             <div class="s-sub">Depuis la création du compte</div>
         </div>
 
         <div class="s-card card-encours">
-            <i class="fas fa-spinner bg-icon" style="animation: spin-slow 2s linear infinite;"></i>
+            <i class="bi bi-arrow-repeat bg-icon" style="animation: spin-slow 2s linear infinite;"></i>
             <div class="s-label">En cours</div>
             <div class="s-value" data-count="{{ $statsEtudiant['en_cours'] }}">0</div>
             <div class="s-sub">
@@ -915,14 +885,14 @@
         </div>
 
         <div class="s-card card-term">
-            <i class="fas fa-circle-check bg-icon"></i>
+            <i class="bi bi-check-circle-fill bg-icon"></i>
             <div class="s-label">Terminées</div>
             <div class="s-value" data-count="{{ $statsEtudiant['terminees'] }}">0</div>
             <div class="s-sub">Interventions résolues</div>
         </div>
 
         <div class="s-card card-amb">
-            <i class="fas fa-truck-medical bg-icon"></i>
+            <i class="bi bi-truck bg-icon"></i>
             <div class="s-label">Ambulances dispo</div>
             <div class="s-value" data-count="{{ $stats['ambulances_disponibles'] }}">0</div>
             <div class="s-sub">Prêtes à intervenir</div>
@@ -938,11 +908,11 @@
         <div class="table-card">
             <div class="card-hdr">
                 <div class="ttl">
-                    <div class="icon-wrap"><i class="fas fa-clock-rotate-left"></i></div>
+                    <div class="icon-wrap"><i class="bi bi-clock-history"></i></div>
                     Mes alertes récentes
                 </div>
                 <a href="{{ route('alertes.historique') }}" class="link-all">
-                    Tout voir <i class="fas fa-arrow-right"></i>
+                    Tout voir <i class="bi bi-arrow-right"></i>
                 </a>
             </div>
 
@@ -989,7 +959,7 @@
                                 </td>
                                 <td data-label="Localisation">
                                     <div class="loc-text">
-                                        <i class="fas fa-location-dot" style="color:var(--red);font-size:0.75rem;"></i>
+                                        <i class="bi bi-geo-alt-fill" style="color:var(--red);font-size:0.75rem;"></i>
                                         {{ Str::limit($alerte->localisation, 25) }}
                                     </div>
                                 </td>
@@ -1006,7 +976,7 @@
                                 </td>
                                 <td data-label="Action" class="text-center">
                                     <a href="{{ route('alertes.show', $alerte->id) }}" class="btn-detail">
-                                        <i class="fas fa-eye"></i> Voir
+                                        <i class="bi bi-eye-fill"></i> Voir
                                     </a>
                                 </td>
                             </tr>
@@ -1015,12 +985,12 @@
                                 <td colspan="6" style="padding:0;">
                                     <div class="empty-state">
                                         <div class="anim-icon">
-                                            <i class="fas fa-inbox"></i>
+                                            <i class="bi bi-inbox-fill"></i>
                                         </div>
                                         <h6>Aucune alerte pour le moment</h6>
                                         <p>Vos demandes d'urgence apparaîtront ici</p>
                                         <a href="{{ route('alertes.create') }}" class="btn-trigger-alert" style="display:inline-flex; animation:none;">
-                                            <i class="fas fa-plus"></i> Première alerte
+                                            <i class="bi bi-plus-circle-fill"></i> Première alerte
                                         </a>
                                     </div>
                                 </td>
@@ -1045,26 +1015,26 @@
                         {{ auth()->user()->etudiant?->nom ?? auth()->user()->name }}
                     </div>
                     <div class="prole">
-                        <i class="fas fa-user-graduate" style="font-size:0.75rem;"></i>
+                        <i class="bi bi-person-graduate" style="font-size:0.75rem;"></i>
                         Étudiant
                     </div>
 
                     @if(auth()->user()->etudiant)
                         <ul class="info-list">
                             <li>
-                                <i class="fas fa-id-card"></i>
+                                <i class="bi bi-person-vcard-fill"></i>
                                 <span>{{ auth()->user()->etudiant->code_permanent }}</span>
                             </li>
                             <li>
-                                <i class="fas fa-graduation-cap"></i>
+                                <i class="bi bi-mortarboard-fill"></i>
                                 <span>{{ auth()->user()->etudiant->classe ?? '—' }}</span>
                             </li>
                             <li>
-                                <i class="fas fa-university"></i>
+                                <i class="bi bi-building-fill"></i>
                                 <span>{{ Str::limit(auth()->user()->etudiant->filiere ?? '—', 22) }}</span>
                             </li>
                             <li>
-                                <i class="fas fa-phone"></i>
+                                <i class="bi bi-telephone-fill"></i>
                                 <span>{{ auth()->user()->etudiant->telephone ?? '—' }}</span>
                             </li>
                         </ul>
@@ -1076,7 +1046,7 @@
             <div class="widget-card">
                 <div class="amb-widget">
                     <div class="gw-title">
-                        <span><i class="fas fa-ambulance"></i> Disponibilité</span>
+                        <span><i class="bi bi-truck"></i> Disponibilité</span>
                         <span style="font-size:0.72rem; color:var(--slate-400); font-weight:500;">Temps réel</span>
                     </div>
 
@@ -1111,7 +1081,7 @@
             <div class="widget-card">
                 <div class="guide-widget">
                     <div class="gw-title">
-                        <i class="fas fa-circle-info"></i>
+                        <i class="bi bi-info-circle-fill"></i>
                         Comment ça marche ?
                     </div>
 
