@@ -20,8 +20,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        if (env('APP_ENV') === 'production') {
-        URL::forceScheme('https');
-    }
+        // Utiliser config() (pas env()) pour rester correct après config:cache.
+        if ($this->app->environment('production')) {
+            URL::forceScheme('https');
+        }
     }
 }

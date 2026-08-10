@@ -18,28 +18,51 @@ RUN curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local
 # Installation des dépendances (SANS les commandes Artisan)
 RUN composer install --no-dev --optimize-autoloader --prefer-dist
 
-# Configuration de Nginx (port 8080)
-RUN echo "server { listen 8080; root /var/www/html/public; index index.php; location / { try_files \$uri \$uri/ /index.php?\$query_string; } location ~ \.php$ { include fastcgi_params; fastcgi_pass 127.0.0.1:9000; fastcgi_index index.php; fastcgi_param SCRIPT_FILENAME \$document_root\$fastcgi_script_name; } }" > /etc/nginx/sites-enabled/default
+# Droits d'écriture pour sessions/cache/logs
+RUN chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache \
+    && chmod -R ug+rwx /var/www/html/storage /var/www/html/bootstrap/cache
+
+# Configuration de Nginx (port 8080) + transmission des en-têtes proxy
+RUN echo "server { \
+    listen 8080; \
+    root /var/www/html/public; \
+    index index.php; \
+    location / { \
+        try_files \$uri \$uri/ /index.php?\$query_string; \
+    } \
+    location ~ \.php$ { \
+        include fastcgi_params; \
+        fastcgi_pass 127.0.0.1:9000; \
+        fastcgi_index index.php; \
+        fastcgi_param SCRIPT_FILENAME \$document_root\$fastcgi_script_name; \
+        fastcgi_param HTTPS on; \
+        fastcgi_param HTTP_X_FORWARDED_PROTO \$http_x_forwarded_proto; \
+    } \
+}" > /etc/nginx/sites-enabled/default
 
 # Exposer le port 8080
 EXPOSE 8080
 
-# Script de démarrage avec toutes les commandes Artisan
-RUN echo '#!/bin/bash\n\
-echo "Waiting for environment variables to be available..."\n\
-php artisan optimize:clear\n\
-php artisan config:clear\n\
-php artisan cache:clear\n\
-php artisan view:clear\n\
-php artisan route:clear\n\
-php artisan config:cache\n\
-php artisan route:cache\n\
-php artisan view:cache\n\
-php artisan key:generate --force\n\
-php artisan migrate --force\n\
-echo "Starting PHP-FPM..."\n\
-php-fpm -D\n\
-echo "Starting Nginx..."\n\
-nginx -g "daemon off;"' > /start.sh && chmod +x /start.sh
+# Script de démarrage :
+# - NE PAS régénérer APP_KEY à chaque restart (casse les sessions/cookies)
+# - migrer avant de cacher la config
+RUN printf '%s\n' \
+    '#!/bin/bash' \
+    'set -e' \
+    'echo "Waiting for environment variables to be available..."' \
+    'php artisan optimize:clear || true' \
+    'if [ -z "$APP_KEY" ]; then' \
+    '  echo "APP_KEY manquant — génération ponctuelle (définissez APP_KEY sur Render)."' \
+    '  php artisan key:generate --force' \
+    'fi' \
+    'php artisan migrate --force' \
+    'php artisan config:cache' \
+    'php artisan route:cache' \
+    'php artisan view:cache' \
+    'echo "Starting PHP-FPM..."' \
+    'php-fpm -D' \
+    'echo "Starting Nginx..."' \
+    'nginx -g "daemon off;"' \
+    > /start.sh && chmod +x /start.sh
 
 CMD ["/start.sh"]

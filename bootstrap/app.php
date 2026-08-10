@@ -30,6 +30,21 @@ return Application::configure(basePath: dirname(__DIR__))
         }
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Render (et autres reverse proxies) terminent le TLS en amont.
+        // Sans trustProxies, Laravel croit que la requête est en HTTP :
+        // cookies Secure / URL HTTPS / sessions cassés → retour sur /login.
+        $middleware->trustProxies(
+            at: '*',
+            headers: Request::HEADER_X_FORWARDED_FOR
+                | Request::HEADER_X_FORWARDED_HOST
+                | Request::HEADER_X_FORWARDED_PORT
+                | Request::HEADER_X_FORWARDED_PROTO
+                | Request::HEADER_X_FORWARDED_AWS_ELB
+        );
+
+        $middleware->redirectGuestsTo('/login');
+        $middleware->redirectUsersTo('/dashboard');
+
         // ✅ Groupe 'api' - CORRECT
         $middleware->group('api', [
             EnsureFrontendRequestsAreStateful::class,
