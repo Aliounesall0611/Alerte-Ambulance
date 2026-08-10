@@ -11,7 +11,14 @@
     <title>@yield('title', 'Gestion des Urgences - UDB')</title>
 
     <!-- Security Headers -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: 'unsafe-inline' 'unsafe-eval'; img-src 'self' data: https:;">
+    <meta http-equiv="Content-Security-Policy" content="
+    default-src 'self' https: 'unsafe-inline' 'unsafe-eval';
+    img-src 'self' data: https:;
+    connect-src 'self' https: wss://ws-mt1.pusher.com https://ws-mt1.pusher.com;
+    script-src 'self' https: 'unsafe-inline' 'unsafe-eval' https://js.pusher.com;
+    style-src 'self' https: 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.googleapis.com;
+    font-src 'self' https: data: https://fonts.gstatic.com;
+">
     <meta http-equiv="X-Content-Type-Options" content="nosniff">
     <meta http-equiv="X-XSS-Protection" content="1; mode=block">
     <meta name="referrer" content="strict-origin-when-cross-origin">
