@@ -10,6 +10,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\StatistiqueController;
 use App\Http\Controllers\AmbulancierController;
+use App\Http\Controllers\InterventionController;
 use App\Http\Controllers\Auth\AuthController;  // ← AJOUTER
 
 // ===== PAGE D'ACCUEIL =====
@@ -52,6 +53,53 @@ Route::middleware(['auth', 'no.cache'])->group(function () {
         Route::post('/{id}/arrive', [AlerteController::class, 'arrive'])->name('arrive')->middleware('role:ambulancier');
         Route::post('/{id}/complete', [AlerteController::class, 'complete'])->name('complete')->middleware('role:ambulancier');
         Route::post('/{id}/cancel', [AlerteController::class, 'cancel'])->name('cancel');
+    });
+
+    //intervention
+    Route::prefix('interventions')
+    ->name('interventions.')
+    ->middleware('role:ambulancier,administrateur')
+    ->group(function () {
+
+        Route::post(
+            '/{intervention}/accepter',
+            [InterventionController::class, 'accepter']
+        )->name('accepter');
+
+        Route::post(
+            '/{intervention}/refuser',
+            [InterventionController::class, 'refuser']
+        )->name('refuser');
+
+        Route::post(
+            '/{intervention}/demarrer',
+            [InterventionController::class, 'demarrer']
+        )->name('demarrer');
+
+        Route::post(
+            '/{intervention}/arriver',
+            [InterventionController::class, 'arriverSurPlace']
+        )->name('arriver');
+
+        Route::post(
+            '/{intervention}/prise-en-charge',
+            [InterventionController::class, 'prendreEnCharge']
+        )->name('prise-en-charge');
+
+        Route::post(
+            '/{intervention}/transport',
+            [InterventionController::class, 'commencerTransport']
+        )->name('transport');
+
+        Route::post(
+            '/{intervention}/terminer',
+            [InterventionController::class, 'terminer']
+        )->name('terminer');
+
+        Route::post(
+            '/{intervention}/annuler',
+            [InterventionController::class, 'annuler']
+        )->name('annuler');
     });
 
     // Ambulances

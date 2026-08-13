@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use App\Models\Notification;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -13,257 +12,567 @@ class Alerte extends Model
     use HasFactory;
 
     protected $fillable = [
+        /*
+        |--------------------------------------------------------------------------
+        | V1 - Compatibilité
+        |--------------------------------------------------------------------------
+        */
         'etudiant_id',
         'ambulance_id',
         'prise_en_charge_par',
+
+        /*
+        |--------------------------------------------------------------------------
+        | V2
+        |--------------------------------------------------------------------------
+        */
+        'reference',
+        'demandeur_user_id',
+        'victime_etudiant_id',
+        'victime_type',
+        'victime_nom',
+        'victime_prenom',
+        'type_urgence',
+
+        /*
+        |--------------------------------------------------------------------------
+        | Localisation
+        |--------------------------------------------------------------------------
+        */
         'localisation',
         'latitude',
         'longitude',
+        'precision_gps',
+
+        /*
+        |--------------------------------------------------------------------------
+        | Données médicales
+        |--------------------------------------------------------------------------
+        */
         'description_etat',
         'premiers_soins',
         'niveau_urgence',
-        'statut',
+        'niveau_signale',
+        'niveau_evalue',
+
+        /*
+        |--------------------------------------------------------------------------
+        | Statuts
+        |--------------------------------------------------------------------------
+        */
+        'statut',       // V1
+        'statut_v2',    // V2
+
+        /*
+        |--------------------------------------------------------------------------
+        | Dates V1
+        |--------------------------------------------------------------------------
+        */
         'date_heure',
         'prise_en_charge_at',
         'depart_ambulance_at',
         'arrivee_sur_place_at',
         'terminee_at',
+
+        /*
+        |--------------------------------------------------------------------------
+        | Dates V2
+        |--------------------------------------------------------------------------
+        */
+        'validee_at',
+        'affectee_at',
+        'annulee_at',
+        'cloturee_at',
+
+        /*
+        |--------------------------------------------------------------------------
+        | Autres
+        |--------------------------------------------------------------------------
+        */
         'telephone_contact',
         'point_rdv',
         'notes',
-        'duree_trajet'
+        'duree_trajet',
     ];
 
-    protected $casts = [
-        'date_heure' => 'datetime',
-        'prise_en_charge_at' => 'datetime',
-        'depart_ambulance_at' => 'datetime',
-        'arrivee_sur_place_at' => 'datetime',
-        'terminee_at' => 'datetime',
-        'latitude' => 'decimal:8',
-        'longitude' => 'decimal:8',
-        'duree_trajet' => 'float',
-    ];
+    protected function casts(): array
+    {
+        return [
+            'date_heure' => 'datetime',
 
-    const STATUTS = [
+            'prise_en_charge_at' => 'datetime',
+            'depart_ambulance_at' => 'datetime',
+            'arrivee_sur_place_at' => 'datetime',
+            'terminee_at' => 'datetime',
+
+            'validee_at' => 'datetime',
+            'affectee_at' => 'datetime',
+            'annulee_at' => 'datetime',
+            'cloturee_at' => 'datetime',
+
+            'latitude' => 'decimal:8',
+            'longitude' => 'decimal:8',
+            'precision_gps' => 'decimal:2',
+
+            'duree_trajet' => 'float',
+        ];
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | CONSTANTES V1
+    |--------------------------------------------------------------------------
+    */
+
+    public const STATUTS_V1 = [
         'envoyee',
         'recue',
         'en_route',
         'arrivee',
         'terminee',
-        'annulee'
+        'annulee',
     ];
 
-    const NIVEAUX_URGENCE = [
+    /*
+    |--------------------------------------------------------------------------
+    | CONSTANTES V2
+    |--------------------------------------------------------------------------
+    */
+
+    public const STATUTS_V2 = [
+        'soumise',
+        'validee',
+        'en_dispatch',
+        'en_attente_ressource',
+        'affectee',
+        'en_intervention',
+        'cloturee',
+        'annulee',
+    ];
+
+    public const STATUTS_V2_ACTIFS = [
+        'soumise',
+        'validee',
+        'en_dispatch',
+        'en_attente_ressource',
+        'affectee',
+        'en_intervention',
+    ];
+
+    /*
+    |--------------------------------------------------------------------------
+    | NIVEAUX D'URGENCE
+    |--------------------------------------------------------------------------
+    */
+
+    public const NIVEAUX_URGENCE = [
         'normale',
         'elevee',
-        'critique'  // ← Supprimer le 'A' en trop
+        'critique',
     ];
 
-    // Relations
+    /*
+    |--------------------------------------------------------------------------
+    | RELATIONS V1
+    |--------------------------------------------------------------------------
+    */
+
     public function etudiant(): BelongsTo
     {
-        return $this->belongsTo(Etudiant::class);
+        return $this->belongsTo(
+            Etudiant::class,
+            'etudiant_id'
+        );
     }
 
     public function ambulance(): BelongsTo
     {
-        return $this->belongsTo(Ambulance::class);
+        return $this->belongsTo(
+            Ambulance::class,
+            'ambulance_id'
+        );
     }
 
     public function priseEnChargePar(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'prise_en_charge_par');
+        return $this->belongsTo(
+            User::class,
+            'prise_en_charge_par'
+        );
     }
 
     public function historique(): HasMany
     {
-        return $this->hasMany(HistoriqueAlerte::class);  // ← Utiliser HistoriqueAlerte (sans underscore)
+        return $this->hasMany(
+            HistoriqueAlerte::class,
+            'alerte_id'
+        );
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | RELATIONS V2
+    |--------------------------------------------------------------------------
+    */
+
+    public function demandeur(): BelongsTo
+    {
+        return $this->belongsTo(
+            User::class,
+            'demandeur_user_id'
+        );
+    }
+
+    public function victimeEtudiant(): BelongsTo
+    {
+        return $this->belongsTo(
+            Etudiant::class,
+            'victime_etudiant_id'
+        );
+    }
+
+    /**
+     * Une alerte peut générer plusieurs tentatives d'intervention
+     * en cas de refus ou de re-dispatch.
+     */
+    public function interventions(): HasMany
+    {
+        return $this->hasMany(
+            Intervention::class,
+            'alerte_id'
+        );
     }
 
     public function notifications(): HasMany
     {
-        return $this->hasMany(Notification::class);
+        return $this->hasMany(
+            Notification::class,
+            'alerte_id'
+        );
     }
 
-    // Scopes
+    /*
+    |--------------------------------------------------------------------------
+    | SCOPES V1 - COMPATIBILITÉ
+    |--------------------------------------------------------------------------
+    */
+
     public function scopeEnCours($query)
     {
-        return $query->whereIn('statut', ['envoyee', 'recue', 'en_route', 'arrivee']);
+        return $query->whereIn(
+            'statut',
+            [
+                'envoyee',
+                'recue',
+                'en_route',
+                'arrivee',
+            ]
+        );
     }
 
     public function scopeTerminees($query)
     {
-        return $query->where('statut', 'terminee');
+        return $query->where(
+            'statut',
+            'terminee'
+        );
     }
 
     public function scopeAnnulees($query)
     {
-        return $query->where('statut', 'annulee');
+        return $query->where(
+            'statut',
+            'annulee'
+        );
     }
+
+    /*
+    |--------------------------------------------------------------------------
+    | SCOPES V2
+    |--------------------------------------------------------------------------
+    */
+
+    public function scopeV2Actives($query)
+    {
+        return $query->whereIn(
+            'statut_v2',
+            self::STATUTS_V2_ACTIFS
+        );
+    }
+
+    public function scopeEnDispatch($query)
+    {
+        return $query->where(
+            'statut_v2',
+            'en_dispatch'
+        );
+    }
+
+    public function scopeEnAttenteRessource($query)
+    {
+        return $query->where(
+            'statut_v2',
+            'en_attente_ressource'
+        );
+    }
+
+    public function scopeAffectees($query)
+    {
+        return $query->where(
+            'statut_v2',
+            'affectee'
+        );
+    }
+
+    public function scopeEnIntervention($query)
+    {
+        return $query->where(
+            'statut_v2',
+            'en_intervention'
+        );
+    }
+
+    public function scopeCloturees($query)
+    {
+        return $query->where(
+            'statut_v2',
+            'cloturee'
+        );
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | SCOPES MÉDICAUX
+    |--------------------------------------------------------------------------
+    */
 
     public function scopeUrgentes($query)
     {
-        return $query->whereIn('niveau_urgence', ['elevee', 'critique']);
+        return $query->where(function ($query) {
+            $query
+                ->whereIn(
+                    'niveau_evalue',
+                    ['elevee', 'critique']
+                )
+                ->orWhere(function ($query) {
+                    $query
+                        ->whereNull('niveau_evalue')
+                        ->whereIn(
+                            'niveau_signale',
+                            ['elevee', 'critique']
+                        );
+                })
+                ->orWhere(function ($query) {
+                    $query
+                        ->whereNull('niveau_evalue')
+                        ->whereNull('niveau_signale')
+                        ->whereIn(
+                            'niveau_urgence',
+                            ['elevee', 'critique']
+                        );
+                });
+        });
     }
 
-    public function scopePeriode($query, $debut, $fin)
+    public function scopeCritiques($query)
     {
-        return $query->whereBetween('date_heure', [$debut, $fin]);
+        return $query->where(function ($query) {
+            $query
+                ->where(
+                    'niveau_evalue',
+                    'critique'
+                )
+                ->orWhere(function ($query) {
+                    $query
+                        ->whereNull('niveau_evalue')
+                        ->where(
+                            'niveau_signale',
+                            'critique'
+                        );
+                })
+                ->orWhere(function ($query) {
+                    $query
+                        ->whereNull('niveau_evalue')
+                        ->whereNull('niveau_signale')
+                        ->where(
+                            'niveau_urgence',
+                            'critique'
+                        );
+                });
+        });
     }
 
-    public function accepterAlerte(Ambulance $ambulance, User $ambulancier): bool
+    public function scopePeriode(
+        $query,
+        $debut,
+        $fin
+    ) {
+        return $query->whereBetween(
+            'date_heure',
+            [$debut, $fin]
+        );
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | MÉTHODES MÉTIER V2
+    |--------------------------------------------------------------------------
+    */
+
+    public function aUneInterventionActive(): bool
     {
-        if ($this->statut !== 'envoyee' || !$ambulance->estDisponible()) {
-            return false;
-        }
-
-        $this->ambulance_id = $ambulance->id;
-        $this->prise_en_charge_par = $ambulancier->id;
-        $this->statut = 'recue';
-        $this->prise_en_charge_at = now();
-
-        $ambulance->statut = 'en_service';
-        $ambulance->save();
-
-        $saved = $this->save();
-
-        // Créer une notification pour l'ambulancier affecté
-        try {
-            if ($saved) {
-                Notification::create([
-                    'user_id' => $ambulancier->id,
-                    'alerte_id' => $this->id,
-                    'titre' => 'Nouvelle intervention',
-                    'message' => "Vous avez été affecté(e) à l'alerte #{$this->id}",
-                    'type' => 'info',
-                    'lien' => '/alertes/' . $this->id,
-                    'is_read' => false
-                ]);
-            }
-        } catch (\Throwable $e) {
-            // Ne pas casser le flux en cas d'erreur de notification
-        }
-
-        return $saved;
+        return $this->interventions()
+            ->actives()
+            ->exists();
     }
 
-    public function departAmbulance(): bool
+    public function interventionActive(): ?Intervention
     {
-        if (!in_array($this->statut, ['recue', 'en_route'])) {
-            return false;
-        }
-
-        $this->statut = 'en_route';
-        $this->depart_ambulance_at = now();
-        return $this->save();
+        return $this->interventions()
+            ->actives()
+            ->latest('affectee_at')
+            ->first();
     }
 
-    public function arriverSurPlace(): bool
+    public function estActiveV2(): bool
     {
-        if (!in_array($this->statut, ['en_route', 'arrivee'])) {
-            return false;
-        }
-
-        $this->statut = 'arrivee';
-        $this->arrivee_sur_place_at = now();
-        return $this->save();
+        return in_array(
+            $this->statut_v2,
+            self::STATUTS_V2_ACTIFS,
+            true
+        );
     }
 
-    public function terminerAlerte(): bool
+    /*
+    |--------------------------------------------------------------------------
+    | ACCESSEURS MÉDICAUX
+    |--------------------------------------------------------------------------
+    */
+
+    public function getNiveauEffectifAttribute(): string
     {
-        if (in_array($this->statut, ['terminee', 'annulee'])) {
-            return false;
-        }
-
-        $this->statut = 'terminee';
-        $this->terminee_at = now();
-
-        if ($this->ambulance) {
-            $this->ambulance->statut = 'disponible';
-            $this->ambulance->save();
-        }
-
-        return $this->save();
+        return $this->niveau_evalue
+            ?? $this->niveau_signale
+            ?? $this->niveau_urgence
+            ?? 'normale';
     }
 
-    public function annulerAlerte(string $motif): bool
+    public function getVictimeNomCompletAttribute(): string
     {
-        if (in_array($this->statut, ['terminee', 'annulee'])) {
-            return false;
+        if ($this->victimeEtudiant) {
+            return $this->victimeEtudiant->full_name;
         }
 
-        $this->statut = 'annulee';
-        $this->notes = $motif;
+        $nom = trim(
+            ($this->victime_prenom ?? '')
+            . ' '
+            . ($this->victime_nom ?? '')
+        );
 
-        if ($this->ambulance && $this->ambulance->statut === 'en_service') {
-            $this->ambulance->statut = 'disponible';
-            $this->ambulance->save();
-        }
-
-        return $this->save();
+        return $nom !== ''
+            ? $nom
+            : 'Victime non identifiée';
     }
 
-    public function logChangementStatut(string $ancienStatut, User $utilisateur, ?string $commentaire = null): bool
-    {
-        return HistoriqueAlerte::create([
-            'alerte_id' => $this->id,
-            'ancien_statut' => $ancienStatut,
-            'nouveau_statut' => $this->statut,
-            'modifie_par' => $utilisateur->id,
-            'commentaire' => $commentaire
-        ]) !== null;
-    }
+    /*
+    |--------------------------------------------------------------------------
+    | ACCESSEURS STATUT V1
+    |--------------------------------------------------------------------------
+    */
 
     public function getStatutLabelAttribute(): string
     {
-        $labels = [
+        return match ($this->statut) {
             'envoyee' => 'Envoyée',
             'recue' => 'Reçue',
             'en_route' => 'En route',
             'arrivee' => 'Arrivée',
             'terminee' => 'Terminée',
-            'annulee' => 'Annulée'
-        ];
-        return $labels[$this->statut] ?? $this->statut;
+            'annulee' => 'Annulée',
+
+            default => ucfirst(
+                str_replace(
+                    '_',
+                    ' ',
+                    $this->statut ?? ''
+                )
+            ),
+        };
     }
 
-    public function getStatutColorAttribute(): string
+    /*
+    |--------------------------------------------------------------------------
+    | ACCESSEURS STATUT V2
+    |--------------------------------------------------------------------------
+    */
+
+    public function getStatutV2LabelAttribute(): string
     {
-        $colors = [
-            'envoyee' => 'warning',
-            'recue' => 'info',
-            'en_route' => 'primary',
-            'arrivee' => 'success',
-            'terminee' => 'secondary',
-            'annulee' => 'danger'
-        ];
-        return $colors[$this->statut] ?? 'secondary';
+        return match ($this->statut_v2) {
+            'soumise' =>
+                'Soumise',
+
+            'validee' =>
+                'Validée',
+
+            'en_dispatch' =>
+                'Recherche d’une ambulance',
+
+            'en_attente_ressource' =>
+                'En attente d’une ressource',
+
+            'affectee' =>
+                'Ambulance affectée',
+
+            'en_intervention' =>
+                'Intervention en cours',
+
+            'cloturee' =>
+                'Clôturée',
+
+            'annulee' =>
+                'Annulée',
+
+            default => ucfirst(
+                str_replace(
+                    '_',
+                    ' ',
+                    $this->statut_v2 ?? ''
+                )
+            ),
+        };
     }
 
     public function getNiveauUrgenceLabelAttribute(): string
     {
-        $labels = [
+        return match ($this->niveau_effectif) {
             'normale' => 'Normale',
             'elevee' => 'Élevée',
-            'critique' => 'Critique'
-        ];
-        return $labels[$this->niveau_urgence] ?? $this->niveau_urgence;
+            'critique' => 'Critique',
+            default => ucfirst(
+                $this->niveau_effectif
+            ),
+        };
     }
+
+    /*
+    |--------------------------------------------------------------------------
+    | STATISTIQUES / TEMPS
+    |--------------------------------------------------------------------------
+    */
 
     public function getTempsReponseAttribute(): ?float
     {
-        if ($this->prise_en_charge_at && $this->date_heure) {
-            return $this->date_heure->diffInMinutes($this->prise_en_charge_at);
+        if (
+            !$this->prise_en_charge_at
+            || !$this->date_heure
+        ) {
+            return null;
         }
-        return null;
-    }
 
-    public function getDureeTotaleAttribute(): ?float
-    {
-        if ($this->date_heure && $this->terminee_at) {
-            return $this->date_heure->diffInMinutes($this->terminee_at);
-        }
-        return null;
+        return $this->date_heure
+            ->diffInMinutes(
+                $this->prise_en_charge_at
+            );
     }
 }

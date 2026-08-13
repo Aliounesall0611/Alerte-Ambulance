@@ -24,61 +24,125 @@ class Etudiant extends Model
         'lieu_naissance',
         'adresse',
         'contact_urgence',
-        'antecedents_medicaux'
+        'groupe_sanguin',
+        'antecedents_medicaux',
+        'allergies',
     ];
 
-    protected $casts = [
-        'date_naissance' => 'date',
-        'antecedents_medicaux' => 'array'
-    ];
+    protected function casts(): array
+    {
+        return [
+            'date_naissance' => 'date',
+            'antecedents_medicaux' => 'array',
+            'allergies' => 'array',
+        ];
+    }
 
-    // Relations
+    /*
+    |--------------------------------------------------------------------------
+    | RELATIONS
+    |--------------------------------------------------------------------------
+    */
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /**
+     * Ancienne relation V1.
+     */
     public function alertes(): HasMany
     {
-        return $this->hasMany(Alerte::class);
+        return $this->hasMany(
+            Alerte::class,
+            'etudiant_id'
+        );
     }
 
-    // Scopes
-    public function scopeSearch($query, $search)
+    /**
+     * Alertes V2 dans lesquelles cet étudiant est la victime.
+     */
+    public function alertesCommeVictime(): HasMany
     {
-        return $query->where('nom', 'LIKE', "%{$search}%")
-                     ->orWhere('prenom', 'LIKE', "%{$search}%")
-                     ->orWhere('code_permanent', 'LIKE', "%{$search}%")
-                     ->orWhere('email', 'LIKE', "%{$search}%");
+        return $this->hasMany(
+            Alerte::class,
+            'victime_etudiant_id'
+        );
     }
 
-    // Accesseurs
+    /*
+    |--------------------------------------------------------------------------
+    | SCOPES
+    |--------------------------------------------------------------------------
+    */
+
+    public function scopeSearch($query, string $search)
+    {
+        return $query->where(function ($query) use ($search) {
+            $query
+                ->where('nom', 'ILIKE', "%{$search}%")
+                ->orWhere('prenom', 'ILIKE', "%{$search}%")
+                ->orWhere(
+                    'code_permanent',
+                    'ILIKE',
+                    "%{$search}%"
+                )
+                ->orWhere(
+                    'email',
+                    'ILIKE',
+                    "%{$search}%"
+                );
+        });
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | ACCESSEURS
+    |--------------------------------------------------------------------------
+    */
+
     public function getFullNameAttribute(): string
     {
-        return $this->prenom . ' ' . $this->nom;
+        return trim(
+            $this->prenom . ' ' . $this->nom
+        );
     }
 
     public function getAgeAttribute(): ?int
     {
-        if ($this->date_naissance) {
-            return $this->date_naissance->age;
-        }
-        return null;
+        return $this->date_naissance?->age;
     }
 
-    // Mutateurs
-    public function setCodePermanentAttribute($value)
+    /*
+    |--------------------------------------------------------------------------
+    | MUTATEURS
+    |--------------------------------------------------------------------------
+    */
+
+    public function setCodePermanentAttribute($value): void
     {
-        $this->attributes['code_permanent'] = strtoupper(trim($value));
+        $this->attributes['code_permanent'] =
+            strtoupper(trim($value));
     }
 
-    public function setNomAttribute($value)
+    public function setNomAttribute($value): void
     {
-        $this->attributes['nom'] = strtoupper(trim($value));
+        $this->attributes['nom'] =
+            strtoupper(trim($value));
     }
 
-    public function setPrenomAttribute($value)
+    public function setPrenomAttribute($value): void
     {
-        $this->attributes['prenom'] = ucfirst(strtolower(trim($value)));
+        $this->attributes['prenom'] =
+            ucfirst(strtolower(trim($value)));
+    }
+
+    public function setEmailAttribute($value): void
+    {
+        $this->attributes['email'] =
+            $value
+                ? strtolower(trim($value))
+                : null;
     }
 }

@@ -13,20 +13,38 @@ class Notification extends Model
     protected $fillable = [
         'user_id',
         'alerte_id',
+        'intervention_id',
+
         'titre',
         'message',
+        'data',
+
         'type',
+        'canal',
+        'statut_envoi',
+
         'lien',
+
         'is_read',
-        'read_at'
+        'read_at',
+
+        'sent_at',
+        'failed_at',
     ];
 
-    protected $casts = [
-        'is_read' => 'boolean',
-        'read_at' => 'datetime'
-    ];
+    protected function casts(): array
+    {
+        return [
+            'data' => 'array',
 
-    // Relations
+            'is_read' => 'boolean',
+
+            'read_at' => 'datetime',
+            'sent_at' => 'datetime',
+            'failed_at' => 'datetime',
+        ];
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
@@ -37,33 +55,86 @@ class Notification extends Model
         return $this->belongsTo(Alerte::class);
     }
 
-    // Scopes
+    public function intervention(): BelongsTo
+    {
+        return $this->belongsTo(
+            Intervention::class
+        );
+    }
+
     public function scopeNonLues($query)
     {
-        return $query->where('is_read', false);
+        return $query->where(
+            'is_read',
+            false
+        );
     }
 
-    public function scopeType($query, $type)
+    public function scopeLues($query)
     {
-        return $query->where('type', $type);
+        return $query->where(
+            'is_read',
+            true
+        );
     }
 
-    // Méthodes
+    public function scopeCanal(
+        $query,
+        string $canal
+    ) {
+        return $query->where(
+            'canal',
+            $canal
+        );
+    }
+
+    public function scopeType(
+        $query,
+        string $type
+    ) {
+        return $query->where(
+            'type',
+            $type
+        );
+    }
+
     public function marquerCommeLue(): bool
     {
+        if ($this->is_read) {
+            return true;
+        }
+
         $this->is_read = true;
         $this->read_at = now();
+
+        return $this->save();
+    }
+
+    public function marquerEnvoyee(): bool
+    {
+        $this->statut_envoi = 'envoye';
+        $this->sent_at = now();
+        $this->failed_at = null;
+
+        return $this->save();
+    }
+
+    public function marquerEchec(): bool
+    {
+        $this->statut_envoi = 'echec';
+        $this->failed_at = now();
+
         return $this->save();
     }
 
     public function getTypeColorAttribute(): string
     {
-        $colors = [
+        return match ($this->type) {
             'info' => 'primary',
             'warning' => 'warning',
             'danger' => 'danger',
-            'success' => 'success'
-        ];
-        return $colors[$this->type] ?? 'secondary';
+            'success' => 'success',
+            default => 'secondary',
+        };
     }
 }

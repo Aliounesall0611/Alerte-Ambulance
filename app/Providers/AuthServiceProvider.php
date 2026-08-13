@@ -2,19 +2,32 @@
 
 namespace App\Providers;
 
-use Illuminate\Support\ServiceProvider;
+use App\Models\Alerte;
+use App\Models\Ambulance;
+use App\Models\Intervention;
+use App\Policies\AlertePolicy;
+use App\Policies\AmbulancePolicy;
+use App\Policies\InterventionPolicy;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\ServiceProvider;
 
 class AuthServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any authentication / authorization services.
-     *
-     * @return void
-     */
-    public function boot()
+    public function boot(): void
     {
-        // Register your application's authorization policies here.
-        // Exemple: Gate::define('update-alerte', fn ($user, $alerte) => $user->id === $alerte->user_id);
+        Gate::policy(
+            Alerte::class,
+            AlertePolicy::class
+        );
+
+        Gate::policy(
+            Intervention::class,
+            InterventionPolicy::class
+        );
+
+        Gate::policy(
+            Ambulance::class,
+            AmbulancePolicy::class
+        );
     }
 }

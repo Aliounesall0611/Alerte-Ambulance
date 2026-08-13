@@ -17,10 +17,9 @@ class HistoriqueAlerte extends Model
         'ancien_statut',
         'nouveau_statut',
         'modifie_par',
-        'commentaire'
+        'commentaire',
     ];
 
-    // Relations
     public function alerte(): BelongsTo
     {
         return $this->belongsTo(Alerte::class);
@@ -28,33 +27,39 @@ class HistoriqueAlerte extends Model
 
     public function utilisateur(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'modifie_par');
+        return $this->belongsTo(
+            User::class,
+            'modifie_par'
+        );
     }
 
-    // Accesseurs
     public function getAncienStatutLabelAttribute(): string
     {
-        $labels = [
-            'envoyee' => 'Envoyée',
-            'recue' => 'Reçue',
-            'en_route' => 'En route',
-            'arrivee' => 'Arrivée',
-            'terminee' => 'Terminée',
-            'annulee' => 'Annulée'
-        ];
-        return $labels[$this->ancien_statut] ?? $this->ancien_statut;
+        return $this->labelStatut(
+            $this->ancien_statut
+        );
     }
 
     public function getNouveauStatutLabelAttribute(): string
     {
-        $labels = [
+        return $this->labelStatut(
+            $this->nouveau_statut
+        );
+    }
+
+    private function labelStatut(string $statut): string
+    {
+        return match ($statut) {
             'envoyee' => 'Envoyée',
             'recue' => 'Reçue',
             'en_route' => 'En route',
             'arrivee' => 'Arrivée',
             'terminee' => 'Terminée',
-            'annulee' => 'Annulée'
-        ];
-        return $labels[$this->nouveau_statut] ?? $this->nouveau_statut;
+            'annulee' => 'Annulée',
+
+            default => ucfirst(
+                str_replace('_', ' ', $statut)
+            ),
+        };
     }
 }
