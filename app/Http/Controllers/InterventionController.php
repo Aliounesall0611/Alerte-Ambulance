@@ -42,6 +42,43 @@ class InterventionController extends Controller
         }
     }
 
+    public function index(Request $request): JsonResponse
+{
+    $user = $request->user();
+
+    $query = Intervention::query()
+        ->with([
+            'alerte.victimeEtudiant',
+            'alerte.demandeur',
+            'ambulance',
+            'ambulancier',
+        ])
+        ->latest('affectee_at');
+
+    /*
+     * Un ambulancier ne voit que ses propres interventions.
+     */
+    if ($user->isAmbulancier()) {
+        $query->where(
+            'ambulancier_user_id',
+            $user->id
+        );
+    }
+
+    /*
+     * Pour le dashboard opérationnel,
+     * on ne retourne que les interventions actives.
+     */
+    $interventions = $query
+        ->actives()
+        ->get();
+
+    return response()->json([
+        'success' => true,
+        'data' => $interventions,
+    ]);
+}
+
     /**
      * Refuser une intervention.
      */

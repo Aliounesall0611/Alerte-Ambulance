@@ -61,6 +61,11 @@ Route::middleware(['auth', 'no.cache'])->group(function () {
     ->middleware('role:ambulancier,administrateur')
     ->group(function () {
 
+            Route::get(
+    '/',
+    [InterventionController::class, 'index']
+)->name('index');
+
         Route::post(
             '/{intervention}/accepter',
             [InterventionController::class, 'accepter']
