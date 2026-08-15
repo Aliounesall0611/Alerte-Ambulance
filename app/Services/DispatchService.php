@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Events\StatutAlerteChangeEvent;
 use App\Models\AffectationService;
 use App\Models\Alerte;
 use App\Models\Ambulance;
@@ -10,7 +11,9 @@ use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
+use Throwable;
 
 class DispatchService
 {
@@ -21,15 +24,45 @@ class DispatchService
     ) {
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | DISPATCHER
+    |--------------------------------------------------------------------------
+    */
+
     /**
      * Cherche et affecte automatiquement la meilleure ambulance.
+     *
+     * @param  array<int>  $ambulancesExclues
      */
-    public function dispatcher( Alerte $alerte,
-    array $ambulancesExclues = []): ?Intervention
-    {
+    public function dispatcher(
+        Alerte $alerte,
+        array $ambulancesExclues = []
+    ): ?Intervention {
+        /*
+         * Nettoyage des IDs exclus.
+         */
+        $ambulancesExclues =
+            collect($ambulancesExclues)
+                ->filter(
+                    fn ($id) =>
+                        is_numeric($id)
+                )
+                ->map(
+                    fn ($id) =>
+                        (int) $id
+                )
+                ->filter(
+                    fn ($id) =>
+                        $id > 0
+                )
+                ->unique()
+                ->values()
+                ->all();
+
         /*
         |--------------------------------------------------------------------------
-        | 1. Vérifier les coordonnées GPS de l'alerte
+        | 1. GPS obligatoire
         |--------------------------------------------------------------------------
         */
 
@@ -44,12 +77,21 @@ class DispatchService
 
         /*
         |--------------------------------------------------------------------------
-        | 2. Une alerte finale ne peut plus être dispatchée
+        | 2. Recharger l'alerte
+        |--------------------------------------------------------------------------
+        */
+
+        $alerte->refresh();
+
+        /*
+        |--------------------------------------------------------------------------
+        | 3. Alerte finale
         |--------------------------------------------------------------------------
         */
 
         if (
-            $this->alerteWorkflowService
+            $this
+                ->alerteWorkflowService
                 ->estFinale($alerte)
         ) {
             throw new RuntimeException(
@@ -59,15 +101,18 @@ class DispatchService
 
         /*
         |--------------------------------------------------------------------------
-        | 3. Vérifier s'il existe déjà une intervention active
+        | 4. Intervention déjà active
         |--------------------------------------------------------------------------
+        |
+        | Idempotence.
         */
 
-        $interventionActive = $alerte
-            ->interventions()
-            ->actives()
-            ->latest('affectee_at')
-            ->first();
+        $interventionActive =
+            $alerte
+                ->interventions()
+                ->actives()
+                ->latest('affectee_at')
+                ->first();
 
         if ($interventionActive) {
             return $interventionActive;
@@ -75,34 +120,37 @@ class DispatchService
 
         /*
         |--------------------------------------------------------------------------
-        | 4. Mettre l'alerte en dispatch
+        | 5. Passer en dispatch
         |--------------------------------------------------------------------------
         */
 
-        $alerte = $this->mettreEnDispatchSiNecessaire(
-            $alerte
-        );
+        $alerte =
+            $this->mettreEnDispatchSiNecessaire(
+                $alerte
+            );
 
         /*
         |--------------------------------------------------------------------------
-        | 5. Chercher les ressources disponibles
+        | 6. Candidats
         |--------------------------------------------------------------------------
         */
 
-        $candidats = $this->chercherCandidats(
-            $alerte,
-    $ambulancesExclues
-        );
+        $candidats =
+            $this->chercherCandidats(
+                $alerte,
+                $ambulancesExclues
+            );
 
         /*
         |--------------------------------------------------------------------------
-        | 6. Aucune ressource disponible
+        | 7. Aucune ressource
         |--------------------------------------------------------------------------
         */
 
         if ($candidats->isEmpty()) {
             $this->mettreEnAttenteRessource(
-                $alerte
+                $alerte,
+                $ambulancesExclues
             );
 
             return null;
@@ -110,102 +158,167 @@ class DispatchService
 
         /*
         |--------------------------------------------------------------------------
-        | 7. Sélectionner le meilleur candidat
+        | 8. Trier les candidats
         |--------------------------------------------------------------------------
         */
 
-        $meilleur = $candidats
-            ->sortBy('score_dispatch')
-            ->first();
+        $candidats =
+            $candidats
+                ->sortBy('score_dispatch')
+                ->values();
 
-        if (!$meilleur) {
-            $this->mettreEnAttenteRessource(
-                $alerte
-            );
+        /*
+        |--------------------------------------------------------------------------
+        | 9. Essayer les candidats
+        |--------------------------------------------------------------------------
+        |
+        | Une ambulance peut devenir indisponible entre
+        | la recherche et le verrouillage transactionnel.
+        |
+        | On peut donc essayer le candidat suivant.
+        */
 
-            return null;
+        $derniereErreur =
+            null;
+
+        foreach ($candidats as $candidat) {
+            try {
+                return $this->creerIntervention(
+                    $alerte,
+                    $candidat['ambulance'],
+                    $candidat['affectation'],
+                    $candidat
+                );
+
+            } catch (RuntimeException $e) {
+                $derniereErreur =
+                    $e;
+
+                Log::warning(
+                    'Candidat de dispatch devenu indisponible',
+                    [
+                        'alerte_id' =>
+                            $alerte->id,
+
+                        'ambulance_id' =>
+                            $candidat[
+                                'ambulance'
+                            ]->id,
+
+                        'error' =>
+                            $e->getMessage(),
+                    ]
+                );
+
+                /*
+                 * Vérifier si un autre processus a finalement
+                 * déjà créé une intervention active.
+                 */
+                $interventionActive =
+                    $alerte
+                        ->interventions()
+                        ->actives()
+                        ->latest('affectee_at')
+                        ->first();
+
+                if ($interventionActive) {
+                    return $interventionActive;
+                }
+            }
         }
 
         /*
         |--------------------------------------------------------------------------
-        | 8. Créer l'intervention
+        | 10. Aucun candidat n'a finalement pu être utilisé
         |--------------------------------------------------------------------------
         */
 
-        return $this->creerIntervention(
-            $alerte,
-            $meilleur['ambulance'],
-            $meilleur['affectation'],
-            $meilleur
+        $this->mettreEnAttenteRessource(
+            $alerte->refresh(),
+            $ambulancesExclues
         );
+
+        if ($derniereErreur) {
+            Log::warning(
+                'Tous les candidats de dispatch ont échoué',
+                [
+                    'alerte_id' =>
+                        $alerte->id,
+
+                    'derniere_erreur' =>
+                        $derniereErreur
+                            ->getMessage(),
+                ]
+            );
+        }
+
+        return null;
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | RECHERCHE DES CANDIDATS
+    |--------------------------------------------------------------------------
+    */
+
     /**
-     * Cherche les ambulances pouvant prendre en charge l'alerte.
+     * @param  array<int>  $ambulancesExclues
      */
     public function chercherCandidats(
         Alerte $alerte,
-    array $ambulancesExclues = []
+        array $ambulancesExclues = []
     ): Collection {
-        /*
-        |--------------------------------------------------------------------------
-        | Ambulances techniquement opérationnelles et disponibles
-        |--------------------------------------------------------------------------
-        */
+        $ambulances =
+            Ambulance::query()
+                ->disponible()
+                ->when(
+                    !empty($ambulancesExclues),
+                    function ($query) use (
+                        $ambulancesExclues
+                    ) {
+                        $query->whereNotIn(
+                            'id',
+                            $ambulancesExclues
+                        );
+                    }
+                )
+                ->whereNotNull('latitude')
+                ->whereNotNull('longitude')
+                ->get();
 
-         $ambulances = Ambulance::query()
-    ->disponible()
-    ->when(
-        !empty($ambulancesExclues),
-        function ($query) use ($ambulancesExclues) {
-            $query->whereNotIn(
-                'id',
-                $ambulancesExclues
-            );
-        }
-    )
-    ->whereNotNull('latitude')
-    ->whereNotNull('longitude')
-    ->get();
-        $resultats = collect();
+        $resultats =
+            collect();
 
         foreach ($ambulances as $ambulance) {
             /*
-            |--------------------------------------------------------------------------
-            | L'ambulance ne doit pas avoir d'intervention active
-            |--------------------------------------------------------------------------
-            */
-
-            if ($ambulance->aUneInterventionActive()) {
+             * Ambulance déjà occupée.
+             */
+            if (
+                $ambulance
+                    ->aUneInterventionActive()
+            ) {
                 continue;
             }
 
             /*
-            |--------------------------------------------------------------------------
-            | Chercher l'affectation de service active
-            |--------------------------------------------------------------------------
-            */
-
-            $affectation = AffectationService::query()
-                ->with('ambulancier')
-                ->where(
-                    'ambulance_id',
-                    $ambulance->id
-                )
-                ->actives()
-                ->first();
+             * Affectation de service active.
+             */
+            $affectation =
+                AffectationService::query()
+                    ->with('ambulancier')
+                    ->where(
+                        'ambulance_id',
+                        $ambulance->id
+                    )
+                    ->actives()
+                    ->first();
 
             if (!$affectation) {
                 continue;
             }
 
-            $ambulancier = $affectation->ambulancier;
-
-            /*
-            |--------------------------------------------------------------------------
-            | Vérifier l'ambulancier
-            |--------------------------------------------------------------------------
-            */
+            $ambulancier =
+                $affectation->ambulancier;
 
             if (!$ambulancier) {
                 continue;
@@ -219,6 +332,10 @@ class DispatchService
                 continue;
             }
 
+            /*
+             * Un ambulancier ne peut avoir
+             * qu'une seule intervention active.
+             */
             if (
                 $ambulancier
                     ->interventions()
@@ -229,39 +346,32 @@ class DispatchService
             }
 
             /*
-            |--------------------------------------------------------------------------
-            | Calculer la distance
-            |--------------------------------------------------------------------------
-            */
-
-            $distance = $this->calculerDistanceKm(
-                (float) $alerte->latitude,
-                (float) $alerte->longitude,
-                (float) $ambulance->latitude,
-                (float) $ambulance->longitude
-            );
+             * Distance.
+             */
+            $distance =
+                $this->calculerDistanceKm(
+                    (float) $alerte->latitude,
+                    (float) $alerte->longitude,
+                    (float) $ambulance->latitude,
+                    (float) $ambulance->longitude
+                );
 
             /*
-            |--------------------------------------------------------------------------
-            | Calculer la durée estimée
-            |--------------------------------------------------------------------------
-            */
-
+             * Durée estimée.
+             */
             $dureeEstimee =
                 $this->estimerDureeMinutes(
                     $distance
                 );
 
             /*
-            |--------------------------------------------------------------------------
-            | Calculer le score de dispatch
-            |--------------------------------------------------------------------------
-            */
-
-            $score = $this->calculerScore(
-                $ambulance,
-                $distance
-            );
+             * Score.
+             */
+            $score =
+                $this->calculerScore(
+                    $ambulance,
+                    $distance
+                );
 
             $resultats->push([
                 'ambulance' =>
@@ -287,383 +397,198 @@ class DispatchService
         return $resultats;
     }
 
-    /**
-     * Crée réellement l'intervention.
-     */
+    /*
+    |--------------------------------------------------------------------------
+    | CRÉER L'INTERVENTION
+    |--------------------------------------------------------------------------
+    */
+
     protected function creerIntervention(
         Alerte $alerte,
         Ambulance $ambulance,
         AffectationService $affectation,
         array $calcul
     ): Intervention {
+        /*
+         * Permet d'éviter les notifications
+         * et broadcasts en double lorsqu'une
+         * autre requête a déjà créé l'intervention.
+         */
+        $interventionCreee =
+            false;
+
         try {
-            /*
-            |--------------------------------------------------------------------------
-            | Toute la partie base de données est transactionnelle
-            |--------------------------------------------------------------------------
-            */
+            $intervention =
+                DB::transaction(
+                    function () use (
+                        $alerte,
+                        $ambulance,
+                        $affectation,
+                        $calcul,
+                        &$interventionCreee
+                    ) {
+                        /*
+                         * Verrouiller l'alerte.
+                         */
+                        $alerteVerrouillee =
+                            Alerte::query()
+                                ->lockForUpdate()
+                                ->findOrFail(
+                                    $alerte->id
+                                );
 
-            $intervention = DB::transaction(
-                function () use (
-                    $alerte,
-                    $ambulance,
-                    $affectation,
-                    $calcul
-                ) {
-                    /*
-                    |--------------------------------------------------------------------------
-                    | 1. Verrouiller l'alerte
-                    |--------------------------------------------------------------------------
-                    */
-
-                    $alerteVerrouillee =
-                        Alerte::query()
-                            ->lockForUpdate()
-                            ->findOrFail(
-                                $alerte->id
+                        if (
+                            $this
+                                ->alerteWorkflowService
+                                ->estFinale(
+                                    $alerteVerrouillee
+                                )
+                        ) {
+                            throw new RuntimeException(
+                                'L’alerte n’est plus disponible pour le dispatch.'
                             );
+                        }
 
-                    /*
-                    |--------------------------------------------------------------------------
-                    | 2. Vérifier que l'alerte n'est pas devenue finale
-                    |--------------------------------------------------------------------------
-                    */
+                        /*
+                         * Vérifier qu'une intervention
+                         * active n'est pas apparue.
+                         */
+                        $interventionExistante =
+                            $alerteVerrouillee
+                                ->interventions()
+                                ->actives()
+                                ->latest(
+                                    'affectee_at'
+                                )
+                                ->first();
 
-                    if (
-                        $this
-                            ->alerteWorkflowService
-                            ->estFinale(
-                                $alerteVerrouillee
-                            )
-                    ) {
-                        throw new RuntimeException(
-                            'L’alerte n’est plus disponible pour le dispatch.'
-                        );
-                    }
+                        if ($interventionExistante) {
+                            return $interventionExistante;
+                        }
 
-                    /*
-                    |--------------------------------------------------------------------------
-                    | 3. Vérifier qu'une intervention active n'est pas apparue
-                    |--------------------------------------------------------------------------
-                    */
+                        /*
+                         * Verrouiller l'ambulance.
+                         */
+                        $ambulanceVerrouillee =
+                            Ambulance::query()
+                                ->lockForUpdate()
+                                ->findOrFail(
+                                    $ambulance->id
+                                );
 
-                    $interventionExistante =
-                        $alerteVerrouillee
-                            ->interventions()
-                            ->actives()
-                            ->latest(
-                                'affectee_at'
-                            )
-                            ->first();
-
-                    if ($interventionExistante) {
-                        return $interventionExistante;
-                    }
-
-                    /*
-                    |--------------------------------------------------------------------------
-                    | 4. Verrouiller l'ambulance
-                    |--------------------------------------------------------------------------
-                    */
-
-                    $ambulanceVerrouillee =
-                        Ambulance::query()
-                            ->lockForUpdate()
-                            ->findOrFail(
-                                $ambulance->id
+                        if (
+                            $ambulanceVerrouillee
+                                ->statut_technique
+                            !== 'operationnelle'
+                        ) {
+                            throw new RuntimeException(
+                                'L’ambulance sélectionnée n’est plus opérationnelle.'
                             );
+                        }
 
-                    /*
-                    |--------------------------------------------------------------------------
-                    | 5. Vérifier le statut technique
-                    |--------------------------------------------------------------------------
-                    */
-
-                    if (
-                        $ambulanceVerrouillee
-                            ->statut_technique
-                        !== 'operationnelle'
-                    ) {
-                        throw new RuntimeException(
-                            'L’ambulance sélectionnée n’est plus opérationnelle.'
-                        );
-                    }
-
-                    /*
-                    |--------------------------------------------------------------------------
-                    | 6. Vérifier la disponibilité
-                    |--------------------------------------------------------------------------
-                    */
-
-                    if (
-                        $ambulanceVerrouillee
-                            ->statut_disponibilite
-                        !== 'disponible'
-                    ) {
-                        throw new RuntimeException(
-                            'L’ambulance sélectionnée n’est plus disponible.'
-                        );
-                    }
-
-                    if (
-                        $ambulanceVerrouillee
-                            ->aUneInterventionActive()
-                    ) {
-                        throw new RuntimeException(
-                            'Cette ambulance possède déjà une intervention active.'
-                        );
-                    }
-
-                    /*
-                    |--------------------------------------------------------------------------
-                    | 7. Verrouiller l'affectation de service
-                    |--------------------------------------------------------------------------
-                    */
-
-                    $affectationVerrouillee =
-                        AffectationService::query()
-                            ->lockForUpdate()
-                            ->findOrFail(
-                                $affectation->id
+                        if (
+                            $ambulanceVerrouillee
+                                ->statut_disponibilite
+                            !== 'disponible'
+                        ) {
+                            throw new RuntimeException(
+                                'L’ambulance sélectionnée n’est plus disponible.'
                             );
+                        }
 
-                    /*
-                    |--------------------------------------------------------------------------
-                    | 8. Vérifier que l'affectation est toujours active
-                    |--------------------------------------------------------------------------
-                    */
-
-                    $affectationEncoreActive =
-                        AffectationService::query()
-                            ->where(
-                                'id',
-                                $affectationVerrouillee->id
-                            )
-                            ->actives()
-                            ->exists();
-
-                    if (!$affectationEncoreActive) {
-                        throw new RuntimeException(
-                            'L’affectation de service n’est plus active.'
-                        );
-                    }
-
-                    /*
-                    |--------------------------------------------------------------------------
-                    | 9. Vérifier la correspondance ambulance / affectation
-                    |--------------------------------------------------------------------------
-                    */
-
-                    if (
-                        (int) $affectationVerrouillee
-                            ->ambulance_id
-                        !==
-                        (int) $ambulanceVerrouillee
-                            ->id
-                    ) {
-                        throw new RuntimeException(
-                            'L’affectation de service ne correspond plus à cette ambulance.'
-                        );
-                    }
-
-                    /*
-                    |--------------------------------------------------------------------------
-                    | 10. Verrouiller l'ambulancier
-                    |--------------------------------------------------------------------------
-                    */
-
-                    $ambulancier =
-                        User::query()
-                            ->lockForUpdate()
-                            ->findOrFail(
-                                $affectationVerrouillee
-                                    ->ambulancier_user_id
+                        if (
+                            $ambulanceVerrouillee
+                                ->aUneInterventionActive()
+                        ) {
+                            throw new RuntimeException(
+                                'Cette ambulance possède déjà une intervention active.'
                             );
+                        }
 
-                    /*
-                    |--------------------------------------------------------------------------
-                    | 11. Vérifier l'ambulancier
-                    |--------------------------------------------------------------------------
-                    */
+                        /*
+                         * Verrouiller l'affectation.
+                         */
+                        $affectationVerrouillee =
+                            AffectationService::query()
+                                ->lockForUpdate()
+                                ->findOrFail(
+                                    $affectation->id
+                                );
 
-                    if (!$ambulancier->is_active) {
-                        throw new RuntimeException(
-                            'L’ambulancier affecté n’est plus actif.'
-                        );
-                    }
+                        $affectationEncoreActive =
+                            AffectationService::query()
+                                ->where(
+                                    'id',
+                                    $affectationVerrouillee->id
+                                )
+                                ->actives()
+                                ->exists();
 
-                    if (!$ambulancier->isAmbulancier()) {
-                        throw new RuntimeException(
-                            'L’utilisateur affecté n’est pas un ambulancier.'
-                        );
-                    }
-
-                    if (
-                        $ambulancier
-                            ->interventions()
-                            ->actives()
-                            ->exists()
-                    ) {
-                        throw new RuntimeException(
-                            'L’ambulancier possède déjà une intervention active.'
-                        );
-                    }
-
-                    /*
-                    |--------------------------------------------------------------------------
-                    | 12. Créer l'intervention
-                    |--------------------------------------------------------------------------
-                    */
-
-                    $maintenant = now();
-
-                    $intervention =
-                        Intervention::create([
-                            'reference' =>
-                                $this->genererReference(),
-
-                            'alerte_id' =>
-                                $alerteVerrouillee->id,
-
-                            'ambulance_id' =>
-                                $ambulanceVerrouillee->id,
-
-                            'ambulancier_user_id' =>
-                                $ambulancier->id,
-
-                            /*
-                             * NULL car l'affectation est automatique.
-                             */
-                            'affectee_par_user_id' =>
-                                null,
-
-                            'mode_affectation' =>
-                                Intervention::MODE_AUTOMATIQUE,
-
-                            'statut' =>
-                                Intervention::STATUT_AFFECTEE,
-
-                            'score_dispatch' =>
-                                $calcul[
-                                    'score_dispatch'
-                                ],
-
-                            'distance_estimee_km' =>
-                                $calcul[
-                                    'distance_estimee_km'
-                                ],
-
-                            'duree_estimee_min' =>
-                                $calcul[
-                                    'duree_estimee_min'
-                                ],
-
-                            'eta_at' =>
-                                $maintenant
-                                    ->copy()
-                                    ->addMinutes(
-                                        (int) ceil(
-                                            $calcul[
-                                                'duree_estimee_min'
-                                            ]
-                                        )
-                                    ),
-
-                            'affectee_at' =>
-                                $maintenant,
-                        ]);
-
-                    /*
-                    |--------------------------------------------------------------------------
-                    | 13. Rendre l'ambulance indisponible
-                    |--------------------------------------------------------------------------
-                    */
-
-                    $ambulanceVerrouillee
-                        ->update([
-                            /*
-                             * V2
-                             */
-                            'statut_disponibilite' =>
-                                'en_intervention',
-
-                            /*
-                             * Compatibilité V1
-                             */
-                            'statut' =>
-                                'en_service',
-                        ]);
-
-                    /*
-                    |--------------------------------------------------------------------------
-                    | 14. Créer l'historique
-                    |--------------------------------------------------------------------------
-                    */
-
-                    $intervention
-                        ->historique()
-                        ->create([
-                            'modifie_par_user_id' =>
-                                null,
-
-                            'ancien_statut' =>
-                                null,
-
-                            'nouveau_statut' =>
-                                Intervention::STATUT_AFFECTEE,
-
-                            'commentaire' =>
-                                'Affectation automatique par le moteur de dispatch.',
-
-                            'created_at' =>
-                                $maintenant,
-                        ]);
-
-                    /*
-                    |--------------------------------------------------------------------------
-                    | 15. Faire passer l'alerte à "affectee"
-                    |--------------------------------------------------------------------------
-                    */
-
-                    $alerteVerrouillee =
-                        $this
-                            ->alerteWorkflowService
-                            ->transitionner(
-                                $alerteVerrouillee,
-                                'affectee'
+                        if (!$affectationEncoreActive) {
+                            throw new RuntimeException(
+                                'L’affectation de service n’est plus active.'
                             );
+                        }
 
-                    /*
-                    |--------------------------------------------------------------------------
-                    | 16. Charger les relations
-                    |--------------------------------------------------------------------------
-                    */
+                        if (
+                            (int)
+                            $affectationVerrouillee
+                                ->ambulance_id
+                            !==
+                            (int)
+                            $ambulanceVerrouillee
+                                ->id
+                        ) {
+                            throw new RuntimeException(
+                                'L’affectation de service ne correspond plus à cette ambulance.'
+                            );
+                        }
 
-                    $intervention->load([
-                        'alerte.demandeur',
-                        'ambulance',
-                        'ambulancier',
-                    ]);
+                        /*
+                         * Verrouiller l'ambulancier.
+                         */
+                        $ambulancier =
+                            User::query()
+                                ->lockForUpdate()
+                                ->findOrFail(
+                                    $affectationVerrouillee
+                                        ->ambulancier_user_id
+                                );
 
-                    /*
-                    |--------------------------------------------------------------------------
-                    | 17. Journal d'audit
-                    |--------------------------------------------------------------------------
-                    */
+                        if (!$ambulancier->is_active) {
+                            throw new RuntimeException(
+                                'L’ambulancier affecté n’est plus actif.'
+                            );
+                        }
 
-                    $this
-                        ->auditService
-                        ->enregistrer(
-                            action:
-                                'dispatch_automatique',
+                        if (!$ambulancier->isAmbulancier()) {
+                            throw new RuntimeException(
+                                'L’utilisateur affecté n’est pas un ambulancier.'
+                            );
+                        }
 
-                            entityType:
-                                'intervention',
+                        if (
+                            $ambulancier
+                                ->interventions()
+                                ->actives()
+                                ->exists()
+                        ) {
+                            throw new RuntimeException(
+                                'L’ambulancier possède déjà une intervention active.'
+                            );
+                        }
 
-                            entityId:
-                                $intervention->id,
+                        /*
+                         * Création.
+                         */
+                        $maintenant =
+                            now();
 
-                            newValues: [
+                        $intervention =
+                            Intervention::create([
+                                'reference' =>
+                                    $this->genererReference(),
+
                                 'alerte_id' =>
                                     $alerteVerrouillee->id,
 
@@ -672,6 +597,15 @@ class DispatchService
 
                                 'ambulancier_user_id' =>
                                     $ambulancier->id,
+
+                                'affectee_par_user_id' =>
+                                    null,
+
+                                'mode_affectation' =>
+                                    Intervention::MODE_AUTOMATIQUE,
+
+                                'statut' =>
+                                    Intervention::STATUT_AFFECTEE,
 
                                 'score_dispatch' =>
                                     $calcul[
@@ -687,34 +621,159 @@ class DispatchService
                                     $calcul[
                                         'duree_estimee_min'
                                     ],
-                            ]
-                        );
 
-                    return $intervention;
-                },
+                                'eta_at' =>
+                                    $maintenant
+                                        ->copy()
+                                        ->addMinutes(
+                                            (int) ceil(
+                                                $calcul[
+                                                    'duree_estimee_min'
+                                                ]
+                                            )
+                                        ),
 
-                attempts: 3
-            );
+                                'affectee_at' =>
+                                    $maintenant,
+                            ]);
+
+                        $interventionCreee =
+                            true;
+
+                        /*
+                         * Ambulance indisponible.
+                         */
+                        $ambulanceVerrouillee->update([
+                            'statut_disponibilite' =>
+                                'en_intervention',
+
+                            /*
+                             * Compatibilité V1.
+                             */
+                            'statut' =>
+                                'en_service',
+                        ]);
+
+                        /*
+                         * Historique.
+                         */
+                        $intervention
+                            ->historique()
+                            ->create([
+                                'modifie_par_user_id' =>
+                                    null,
+
+                                'ancien_statut' =>
+                                    null,
+
+                                'nouveau_statut' =>
+                                    Intervention::STATUT_AFFECTEE,
+
+                                'commentaire' =>
+                                    'Affectation automatique par le moteur de dispatch.',
+
+                                'created_at' =>
+                                    $maintenant,
+                            ]);
+
+                        /*
+                         * Alerte -> affectee.
+                         */
+                        $alerteVerrouillee =
+                            $this
+                                ->alerteWorkflowService
+                                ->transitionner(
+                                    $alerteVerrouillee,
+                                    'affectee'
+                                );
+
+                        /*
+                         * Relations.
+                         */
+                        $intervention->load([
+                            'alerte.demandeur',
+                            'alerte.victimeEtudiant.user',
+                            'ambulance',
+                            'ambulancier',
+                        ]);
+
+                        /*
+                         * Audit.
+                         */
+                        $this
+                            ->auditService
+                            ->enregistrer(
+                                action:
+                                    'dispatch_automatique',
+
+                                entityType:
+                                    'intervention',
+
+                                entityId:
+                                    $intervention->id,
+
+                                newValues: [
+                                    'alerte_id' =>
+                                        $alerteVerrouillee->id,
+
+                                    'ambulance_id' =>
+                                        $ambulanceVerrouillee->id,
+
+                                    'ambulancier_user_id' =>
+                                        $ambulancier->id,
+
+                                    'score_dispatch' =>
+                                        $calcul[
+                                            'score_dispatch'
+                                        ],
+
+                                    'distance_estimee_km' =>
+                                        $calcul[
+                                            'distance_estimee_km'
+                                        ],
+
+                                    'duree_estimee_min' =>
+                                        $calcul[
+                                            'duree_estimee_min'
+                                        ],
+                                ]
+                            );
+
+                        return $intervention;
+                    },
+
+                    attempts: 3
+                );
 
             /*
             |--------------------------------------------------------------------------
-            | Notifications APRÈS validation de la transaction
+            | APRÈS COMMIT
             |--------------------------------------------------------------------------
             */
 
-            $this->envoyerNotifications(
-                $intervention
-            );
+            if ($interventionCreee) {
+                /*
+                 * Notifications persistées.
+                 *
+                 * Une panne du système de notification
+                 * ne doit pas invalider un dispatch
+                 * déjà commit.
+                 */
+                $this->envoyerNotifications(
+                    $intervention
+                );
+
+                /*
+                 * Temps réel.
+                 */
+                $this->diffuserMiseAJour(
+                    $intervention
+                );
+            }
 
             return $intervention;
 
         } catch (QueryException $e) {
-            /*
-            |--------------------------------------------------------------------------
-            | Protection supplémentaire contre les conflits concurrents
-            |--------------------------------------------------------------------------
-            */
-
             throw new RuntimeException(
                 'Le dispatch n’a pas pu être finalisé car une ressource vient probablement d’être affectée à une autre intervention.',
                 previous: $e
@@ -722,15 +781,17 @@ class DispatchService
         }
     }
 
-    /**
-     * Place l'alerte dans l'état "en_dispatch".
-     */
+    /*
+    |--------------------------------------------------------------------------
+    | PASSAGE EN DISPATCH
+    |--------------------------------------------------------------------------
+    */
+
     protected function mettreEnDispatchSiNecessaire(
         Alerte $alerte
     ): Alerte {
-        /*
-         * Déjà en dispatch.
-         */
+        $alerte->refresh();
+
         if (
             $alerte->statut_v2
             === 'en_dispatch'
@@ -738,9 +799,6 @@ class DispatchService
             return $alerte;
         }
 
-        /*
-         * Nouvelle tentative après manque de ressources.
-         */
         if (
             $alerte->statut_v2
             === 'en_attente_ressource'
@@ -753,9 +811,6 @@ class DispatchService
                 );
         }
 
-        /*
-         * Cas normal.
-         */
         if (
             $alerte->statut_v2
             === 'validee'
@@ -768,9 +823,6 @@ class DispatchService
                 );
         }
 
-        /*
-         * L'alerte n'a pas encore été validée.
-         */
         if (
             $alerte->statut_v2
             === 'soumise'
@@ -780,10 +832,6 @@ class DispatchService
             );
         }
 
-        /*
-         * Une alerte déjà affectée / en intervention ne peut pas
-         * déclencher un nouveau dispatch directement.
-         */
         if (
             in_array(
                 $alerte->statut_v2,
@@ -804,51 +852,121 @@ class DispatchService
         );
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | AUCUNE RESSOURCE
+    |--------------------------------------------------------------------------
+    */
+
     /**
-     * Place une alerte en attente lorsqu'aucune ressource
-     * n'est disponible.
+     * @param  array<int>  $ambulancesExclues
      */
     protected function mettreEnAttenteRessource(
-        Alerte $alerte
+        Alerte $alerte,
+        array $ambulancesExclues = []
     ): void {
-        $alerte->refresh();
+        $transitionEffectuee =
+            false;
 
-        if (
-            $alerte->statut_v2
-            !== 'en_dispatch'
-        ) {
+        DB::transaction(
+            function () use (
+                $alerte,
+                $ambulancesExclues,
+                &$transitionEffectuee
+            ) {
+                $alerteVerrouillee =
+                    Alerte::query()
+                        ->lockForUpdate()
+                        ->findOrFail(
+                            $alerte->id
+                        );
+
+                /*
+                 * L'état a peut-être changé entre-temps.
+                 */
+                if (
+                    $alerteVerrouillee->statut_v2
+                    !== 'en_dispatch'
+                ) {
+                    return;
+                }
+
+                /*
+                 * Une intervention a peut-être été créée
+                 * par un autre processus.
+                 */
+                if (
+                    $alerteVerrouillee
+                        ->interventions()
+                        ->actives()
+                        ->exists()
+                ) {
+                    return;
+                }
+
+                $this
+                    ->alerteWorkflowService
+                    ->transitionner(
+                        $alerteVerrouillee,
+                        'en_attente_ressource'
+                    );
+
+                $this
+                    ->auditService
+                    ->enregistrer(
+                        action:
+                            'dispatch_sans_ressource',
+
+                        entityType:
+                            'alerte',
+
+                        entityId:
+                            $alerteVerrouillee->id,
+
+                        newValues: [
+                            'statut_v2' =>
+                                'en_attente_ressource',
+
+                            'ambulances_exclues' =>
+                                array_values(
+                                    $ambulancesExclues
+                                ),
+                        ]
+                    );
+
+                $transitionEffectuee =
+                    true;
+            },
+            attempts: 3
+        );
+
+        if (!$transitionEffectuee) {
             return;
         }
 
-        $this
-            ->alerteWorkflowService
-            ->transitionner(
-                $alerte,
-                'en_attente_ressource'
-            );
+        $alerte->refresh();
 
-        $this
-            ->auditService
-            ->enregistrer(
-                action:
-                    'dispatch_sans_ressource',
+        /*
+         * Notification persistée.
+         */
+        $this->notifierAttenteRessource(
+            $alerte
+        );
 
-                entityType:
-                    'alerte',
-
-                entityId:
-                    $alerte->id,
-
-                newValues: [
-                    'statut_v2' =>
-                        'en_attente_ressource',
-                ]
-            );
+        /*
+         * Temps réel.
+         */
+        $this->diffuserAlerteSansRessource(
+            $alerte
+        );
     }
 
-    /**
-     * Envoie les notifications après la transaction.
-     */
+    /*
+    |--------------------------------------------------------------------------
+    | NOTIFICATIONS D'AFFECTATION
+    |--------------------------------------------------------------------------
+    */
+
     protected function envoyerNotifications(
         Intervention $intervention
     ): void {
@@ -858,47 +976,256 @@ class DispatchService
             'ambulancier',
         ]);
 
-        $this
-            ->notificationService
-            ->notifierAmbulancierAffectation(
-                $intervention
-            );
+        /*
+         * Ambulancier.
+         */
+        if ($intervention->ambulancier) {
+            try {
+                $this
+                    ->notificationService
+                    ->notifierAmbulancierAffectation(
+                        $intervention
+                    );
 
-        $this
-            ->notificationService
-            ->notifierDemandeurAffectation(
-                $intervention->alerte,
-                $intervention
-            );
+            } catch (Throwable $e) {
+                Log::error(
+                    'Notification affectation ambulancier impossible',
+                    [
+                        'intervention_id' =>
+                            $intervention->id,
+
+                        'ambulancier_user_id' =>
+                            $intervention
+                                ->ambulancier_user_id,
+
+                        'error' =>
+                            $e->getMessage(),
+                    ]
+                );
+            }
+        }
+
+        /*
+         * Demandeur.
+         */
+        if (
+            $intervention->alerte
+            && $intervention->alerte->demandeur
+        ) {
+            try {
+                $this
+                    ->notificationService
+                    ->notifierDemandeurAffectation(
+                        $intervention->alerte,
+                        $intervention
+                    );
+
+            } catch (Throwable $e) {
+                Log::error(
+                    'Notification affectation demandeur impossible',
+                    [
+                        'intervention_id' =>
+                            $intervention->id,
+
+                        'alerte_id' =>
+                            $intervention->alerte_id,
+
+                        'error' =>
+                            $e->getMessage(),
+                    ]
+                );
+            }
+        }
     }
 
-    /**
-     * Calcule la distance entre deux coordonnées GPS
-     * avec la formule de Haversine.
-     */
+    /*
+    |--------------------------------------------------------------------------
+    | NOTIFICATION ATTENTE RESSOURCE
+    |--------------------------------------------------------------------------
+    */
+
+    protected function notifierAttenteRessource(
+        Alerte $alerte
+    ): void {
+        try {
+            $alerte->loadMissing(
+                'demandeur'
+            );
+
+            $demandeur =
+                $alerte->demandeur;
+
+            if (!$demandeur) {
+                return;
+            }
+
+            $this
+                ->notificationService
+                ->creer(
+                    user:
+                        $demandeur,
+
+                    titre:
+                        'Recherche d’une ambulance',
+
+                    message:
+                        'Aucune ambulance disponible immédiatement. Votre alerte reste prioritaire et une nouvelle recherche sera nécessaire dès qu’une ressource sera disponible.',
+
+                    type:
+                        'warning',
+
+                    alerte:
+                        $alerte,
+
+                    lien:
+                        '/alertes/'
+                        . $alerte->id,
+
+                    data: [
+                        'statut_v2' =>
+                            'en_attente_ressource',
+                    ]
+                );
+
+        } catch (Throwable $e) {
+            Log::error(
+                'Notification attente ressource impossible',
+                [
+                    'alerte_id' =>
+                        $alerte->id,
+
+                    'error' =>
+                        $e->getMessage(),
+                ]
+            );
+        }
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | TEMPS RÉEL — AFFECTATION
+    |--------------------------------------------------------------------------
+    */
+
+    protected function diffuserMiseAJour(
+        Intervention $intervention
+    ): void {
+        try {
+            $intervention->refresh();
+
+            $intervention->load([
+                'alerte.demandeur',
+                'alerte.victimeEtudiant.user',
+                'ambulance',
+                'ambulancier',
+            ]);
+
+            if (!$intervention->alerte) {
+                return;
+            }
+
+            broadcast(
+                new StatutAlerteChangeEvent(
+                    $intervention
+                        ->alerte
+                        ->refresh(),
+
+                    $intervention
+                )
+            );
+
+        } catch (Throwable $e) {
+            Log::warning(
+                'Broadcast dispatch V2 impossible',
+                [
+                    'intervention_id' =>
+                        $intervention->id,
+
+                    'alerte_id' =>
+                        $intervention->alerte_id,
+
+                    'error' =>
+                        $e->getMessage(),
+                ]
+            );
+        }
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | TEMPS RÉEL — AUCUNE RESSOURCE
+    |--------------------------------------------------------------------------
+    */
+
+    protected function diffuserAlerteSansRessource(
+        Alerte $alerte
+    ): void {
+        try {
+            $alerte->loadMissing([
+                'demandeur',
+                'victimeEtudiant.user',
+            ]);
+
+            /*
+             * Aucune intervention contextuelle ici.
+             *
+             * Cela évite d'envoyer la nouvelle situation
+             * à l'ancien ambulancier ayant refusé.
+             */
+            broadcast(
+                new StatutAlerteChangeEvent(
+                    $alerte
+                )
+            );
+
+        } catch (Throwable $e) {
+            Log::warning(
+                'Broadcast attente ressource impossible',
+                [
+                    'alerte_id' =>
+                        $alerte->id,
+
+                    'error' =>
+                        $e->getMessage(),
+                ]
+            );
+        }
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | DISTANCE
+    |--------------------------------------------------------------------------
+    */
+
     public function calculerDistanceKm(
         float $latitude1,
         float $longitude1,
         float $latitude2,
         float $longitude2
     ): float {
-        $rayonTerre = 6371.0;
+        $rayonTerre =
+            6371.0;
 
-        $lat1 = deg2rad(
-            $latitude1
-        );
+        $lat1 =
+            deg2rad(
+                $latitude1
+            );
 
-        $lon1 = deg2rad(
-            $longitude1
-        );
+        $lon1 =
+            deg2rad(
+                $longitude1
+            );
 
-        $lat2 = deg2rad(
-            $latitude2
-        );
+        $lat2 =
+            deg2rad(
+                $latitude2
+            );
 
-        $lon2 = deg2rad(
-            $longitude2
-        );
+        $lon2 =
+            deg2rad(
+                $longitude2
+            );
 
         $deltaLat =
             $lat2 - $lat1;
@@ -919,22 +1246,22 @@ class DispatchService
                 $deltaLon / 2
             ) ** 2;
 
-        /*
-         * Protection contre les petits dépassements
-         * dus aux calculs flottants.
-         */
-        $a = min(
-            1.0,
-            max(
-                0.0,
-                $a
-            )
-        );
+        $a =
+            min(
+                1.0,
+                max(
+                    0.0,
+                    $a
+                )
+            );
 
-        $c = 2 * atan2(
-            sqrt($a),
-            sqrt(1 - $a)
-        );
+        $c =
+            2
+            *
+            atan2(
+                sqrt($a),
+                sqrt(1 - $a)
+            );
 
         return round(
             $rayonTerre * $c,
@@ -942,17 +1269,21 @@ class DispatchService
         );
     }
 
-    /**
-     * Estime le temps de trajet.
-     */
+    /*
+    |--------------------------------------------------------------------------
+    | DURÉE ESTIMÉE
+    |--------------------------------------------------------------------------
+    */
+
     protected function estimerDureeMinutes(
         float $distanceKm
     ): float {
         /*
          * Première approximation :
-         * vitesse moyenne = 30 km/h.
+         * vitesse moyenne 30 km/h.
          */
-        $vitesseMoyenneKmH = 30.0;
+        $vitesseMoyenneKmH =
+            30.0;
 
         if ($distanceKm <= 0) {
             return 1.0;
@@ -961,19 +1292,22 @@ class DispatchService
         return max(
             1.0,
             round(
-                ($distanceKm / $vitesseMoyenneKmH)
+                (
+                    $distanceKm
+                    / $vitesseMoyenneKmH
+                )
                 * 60,
                 2
             )
         );
     }
 
-    /**
-     * Calcule le score utilisé pour classer les ambulances.
-     *
-     * Plus le score est petit,
-     * meilleure est la ressource.
-     */
+    /*
+    |--------------------------------------------------------------------------
+    | SCORE
+    |--------------------------------------------------------------------------
+    */
+
     protected function calculerScore(
         Ambulance $ambulance,
         float $distanceKm
@@ -986,11 +1320,8 @@ class DispatchService
             $distanceKm * 10;
 
         /*
-        |--------------------------------------------------------------------------
-        | Pénalité GPS
-        |--------------------------------------------------------------------------
-        */
-
+         * GPS absent ou ancien.
+         */
         if (
             !$ambulance
                 ->position_updated_at
@@ -1009,11 +1340,8 @@ class DispatchService
         }
 
         /*
-        |--------------------------------------------------------------------------
-        | Pénalité maintenance proche
-        |--------------------------------------------------------------------------
-        */
-
+         * Maintenance proche.
+         */
         if (
             $ambulance
                 ->prochaine_maintenance
@@ -1034,9 +1362,12 @@ class DispatchService
         );
     }
 
-    /**
-     * Génère une référence unique.
-     */
+    /*
+    |--------------------------------------------------------------------------
+    | RÉFÉRENCE
+    |--------------------------------------------------------------------------
+    */
+
     protected function genererReference(): string
     {
         do {

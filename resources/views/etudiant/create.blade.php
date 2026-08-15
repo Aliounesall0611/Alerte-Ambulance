@@ -1,356 +1,846 @@
-<!-- resources/views/etudiants/create.blade.php -->
 @extends('layouts.app')
 
 @section('title', 'Ajouter un étudiant')
 
 @section('content')
+
 <style>
-    :root {
-        --primary: #FF3B30;
-        --primary-dark: #D63031;
-        --primary-light: #FF6B6B;
+    .student-form-page {
+        animation: studentFade .45s ease both;
     }
 
-    .form-control-custom {
-        border: 2px solid #E2E8F0;
-        border-radius: 12px;
-        padding: 12px 16px;
-        width: 100%;
-        transition: all 0.3s ease;
-        font-size: 0.95rem;
-        background: white;
-    }
-
-    .form-control-custom:focus {
-        border-color: var(--primary);
-        outline: none;
-        box-shadow: 0 0 0 4px rgba(255, 59, 48, 0.1);
-    }
-
-    .form-control-custom.is-invalid {
-        border-color: #EF4444;
-        box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.1);
-    }
-
-    .form-label-custom {
-        font-weight: 600;
-        font-size: 0.9rem;
-        color: #1E293B;
-        margin-bottom: 6px;
-    }
-
-    .form-label-custom .required {
-        color: var(--primary);
-        margin-left: 2px;
-    }
-
-    .btn-primary-custom {
-        background: var(--primary);
-        color: white;
-        border: none;
-        padding: 12px 32px;
-        border-radius: 12px;
-        font-weight: 600;
-        transition: all 0.3s ease;
-    }
-
-    .btn-primary-custom:hover {
-        background: var(--primary-dark);
-        transform: translateY(-2px);
-        box-shadow: 0 8px 25px rgba(255, 59, 48, 0.3);
-        color: white;
-    }
-
-    .btn-secondary-custom {
-        background: #F1F5F9;
-        color: #475569;
-        border: none;
-        padding: 12px 32px;
-        border-radius: 12px;
-        font-weight: 600;
-        transition: all 0.3s ease;
-    }
-
-    .btn-secondary-custom:hover {
-        background: #E2E8F0;
-        transform: translateY(-2px);
-        color: #1E293B;
-    }
-
-    .card-modern {
-        background: white;
-        border: none;
-        border-radius: 16px;
-        box-shadow: 0 2px 12px rgba(0,0,0,0.08);
-        transition: all 0.3s ease;
-        overflow: hidden;
-    }
-
-    .card-modern:hover {
-        box-shadow: 0 8px 30px rgba(0,0,0,0.12);
-    }
-
-    .card-modern .card-header {
-        background: transparent;
-        border-bottom: 1px solid rgba(0,0,0,0.06);
-        padding: 20px 24px;
-        font-weight: 600;
-    }
-
-    .card-modern .card-body {
-        padding: 24px;
-    }
-
-    .fade-in-up {
-        animation: fadeInUp 0.6s ease forwards;
-    }
-
-    @keyframes fadeInUp {
-        from { opacity: 0; transform: translateY(20px); }
-        to { opacity: 1; transform: translateY(0); }
-    }
-
-    @media (max-width: 768px) {
-        .card-modern .card-body {
-            padding: 16px;
+    @keyframes studentFade {
+        from {
+            opacity: 0;
+            transform: translateY(14px);
         }
-        .btn-primary-custom, .btn-secondary-custom {
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .student-form-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        margin-bottom: 22px;
+    }
+
+    .student-form-heading {
+        display: flex;
+        align-items: center;
+        gap: 13px;
+    }
+
+    .student-form-icon {
+        width: 50px;
+        height: 50px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 15px;
+        color: white;
+        background: linear-gradient(
+            135deg,
+            var(--app-primary),
+            var(--app-primary-dark)
+        );
+        font-size: 1.2rem;
+        box-shadow: 0 9px 23px rgba(239,68,68,.2);
+    }
+
+    .student-form-heading h1 {
+        margin: 0;
+        color: var(--app-slate-900);
+        font-size: 1.3rem;
+        font-weight: 900;
+    }
+
+    .student-form-heading p {
+        margin: 4px 0 0;
+        color: var(--app-slate-500);
+        font-size: .72rem;
+    }
+
+    .student-back {
+        min-height: 40px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        padding: 8px 14px;
+        border: 1px solid var(--app-slate-200);
+        border-radius: 11px;
+        background: white;
+        color: var(--app-slate-600);
+        text-decoration: none;
+        font-size: .69rem;
+        font-weight: 850;
+    }
+
+    .student-layout {
+        display: grid;
+        grid-template-columns: minmax(0,1fr) 300px;
+        gap: 20px;
+        align-items: start;
+    }
+
+    .student-column {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+    }
+
+    .student-card {
+        overflow: hidden;
+        border: 1px solid var(--app-slate-100);
+        border-radius: var(--app-radius-lg);
+        background: white;
+        box-shadow: var(--app-shadow-sm);
+    }
+
+    .student-card-header {
+        padding: 15px 19px;
+        border-bottom: 1px solid var(--app-slate-100);
+        background: var(--app-slate-50);
+        color: var(--app-slate-800);
+        font-size: .74rem;
+        font-weight: 900;
+    }
+
+    .student-card-header i {
+        color: var(--app-primary);
+    }
+
+    .student-card-body {
+        padding: 20px;
+    }
+
+    .student-field {
+        margin-bottom: 17px;
+    }
+
+    .student-field:last-child {
+        margin-bottom: 0;
+    }
+
+    .student-label {
+        display: block;
+        margin-bottom: 6px;
+        color: var(--app-slate-700);
+        font-size: .69rem;
+        font-weight: 850;
+    }
+
+    .student-required {
+        color: var(--app-primary);
+    }
+
+    .student-input {
+        width: 100%;
+        min-height: 44px;
+        padding: 9px 12px;
+        border: 1.5px solid var(--app-slate-200);
+        border-radius: 11px;
+        color: var(--app-slate-800);
+        background: white;
+        font-size: .74rem;
+        outline: none;
+        transition: var(--app-transition);
+    }
+
+    textarea.student-input {
+        min-height: 90px;
+        resize: vertical;
+    }
+
+    .student-input:focus {
+        border-color: var(--app-primary);
+        box-shadow: 0 0 0 3px rgba(239,68,68,.08);
+    }
+
+    .student-input.is-invalid {
+        border-color: #ef4444;
+    }
+
+    .student-help {
+        margin-top: 5px;
+        color: var(--app-slate-400);
+        font-size: .59rem;
+        line-height: 1.45;
+    }
+
+    .student-info {
+        display: flex;
+        gap: 9px;
+        padding: 11px;
+        border: 1px solid #dbeafe;
+        border-radius: 11px;
+        background: #eff6ff;
+        color: #1e40af;
+        font-size: .62rem;
+        line-height: 1.5;
+    }
+
+    .student-password {
+        position: relative;
+    }
+
+    .student-password .student-input {
+        padding-right: 44px;
+    }
+
+    .student-password button {
+        position: absolute;
+        right: 11px;
+        top: 50%;
+        transform: translateY(-50%);
+        border: none;
+        background: transparent;
+        color: var(--app-slate-400);
+    }
+
+    .student-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        padding: 16px 19px;
+        border-top: 1px solid var(--app-slate-100);
+        background: var(--app-slate-50);
+    }
+
+    .student-btn {
+        min-height: 41px;
+        display: inline-flex;
+        justify-content: center;
+        align-items: center;
+        gap: 7px;
+        padding: 8px 15px;
+        border-radius: 10px;
+        font-size: .69rem;
+        font-weight: 850;
+    }
+
+    .student-btn.secondary {
+        border: 1px solid var(--app-slate-200);
+        background: white;
+        color: var(--app-slate-600);
+    }
+
+    .student-btn.primary {
+        border: none;
+        color: white;
+        background: linear-gradient(
+            135deg,
+            var(--app-primary),
+            var(--app-primary-dark)
+        );
+    }
+
+    @media(max-width:991px) {
+        .student-layout {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    @media(max-width:767px) {
+        .student-form-header {
+            flex-direction: column;
+            align-items: flex-start;
+        }
+
+        .student-back {
             width: 100%;
-            text-align: center;
+        }
+
+        .student-actions {
+            flex-direction: column-reverse;
+        }
+
+        .student-btn {
+            width: 100%;
         }
     }
 </style>
 
-<div class="fade-in-up">
-    <!-- Header -->
-    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
-        <div>
-            <h2 class="fw-bold mb-0">
-                <i class="bi bi-person-plus-fill me-2" style="color: #FF3B30;"></i>Ajouter un étudiant
-            </h2>
-            <p class="text-muted">Créez un nouveau compte étudiant</p>
+<div class="student-form-page">
+
+    <header class="student-form-header">
+
+        <div class="student-form-heading">
+
+            <div class="student-form-icon">
+                <i class="bi bi-person-plus-fill"></i>
+            </div>
+
+            <div>
+                <h1>Ajouter un étudiant</h1>
+
+                <p>
+                    Création du profil académique et du compte utilisateur.
+                </p>
+            </div>
+
         </div>
-        <a href="{{ route('etudiants.index') }}" class="btn btn-outline-secondary">
-            <i class="bi bi-arrow-left me-1"></i> Retour
+
+        <a
+            href="{{ route('etudiants.index') }}"
+            class="student-back"
+        >
+            <i class="bi bi-arrow-left"></i>
+            Retour
         </a>
-    </div>
 
-    <!-- Formulaire -->
-    <div class="card-modern">
-        <div class="card-header">
-            <i class="bi bi-person-graduate me-2" style="color: #FF3B30;"></i>
-            Informations de l'étudiant
+    </header>
+
+    <form
+        method="POST"
+        action="{{ route('etudiants.store') }}"
+        id="student-create-form"
+    >
+
+        @csrf
+
+        <div class="student-layout">
+
+            <main class="student-column">
+
+                <section class="student-card">
+
+                    <div class="student-card-header">
+                        <i class="bi bi-person-vcard-fill me-2"></i>
+                        Identité
+                    </div>
+
+                    <div class="student-card-body">
+
+                        <div class="row">
+
+                            <div class="col-md-6">
+                                <div class="student-field">
+
+                                    <label class="student-label" for="prenom">
+                                        Prénom
+                                        <span class="student-required">*</span>
+                                    </label>
+
+                                    <input
+                                        type="text"
+                                        id="prenom"
+                                        name="prenom"
+                                        value="{{ old('prenom') }}"
+                                        class="student-input @error('prenom') is-invalid @enderror"
+                                        maxlength="255"
+                                        required
+                                    >
+
+                                    @error('prenom')
+                                        <div class="invalid-feedback d-block">
+                                            {{ $message }}
+                                        </div>
+                                    @enderror
+
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <div class="student-field">
+
+                                    <label class="student-label" for="nom">
+                                        Nom
+                                        <span class="student-required">*</span>
+                                    </label>
+
+                                    <input
+                                        type="text"
+                                        id="nom"
+                                        name="nom"
+                                        value="{{ old('nom') }}"
+                                        class="student-input @error('nom') is-invalid @enderror"
+                                        maxlength="255"
+                                        required
+                                    >
+
+                                    @error('nom')
+                                        <div class="invalid-feedback d-block">
+                                            {{ $message }}
+                                        </div>
+                                    @enderror
+
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <div class="student-field">
+
+                                    <label class="student-label" for="code_permanent">
+                                        Code permanent
+                                        <span class="student-required">*</span>
+                                    </label>
+
+                                    <input
+                                        type="text"
+                                        id="code_permanent"
+                                        name="code_permanent"
+                                        value="{{ old('code_permanent') }}"
+                                        class="student-input @error('code_permanent') is-invalid @enderror"
+                                        maxlength="20"
+                                        autocomplete="off"
+                                        required
+                                    >
+
+                                    <div class="student-help">
+                                        Identifiant académique permanent. Il ne sera pas utilisé comme mot de passe.
+                                    </div>
+
+                                    @error('code_permanent')
+                                        <div class="invalid-feedback d-block">
+                                            {{ $message }}
+                                        </div>
+                                    @enderror
+
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <div class="student-field">
+
+                                    <label class="student-label" for="date_naissance">
+                                        Date de naissance
+                                    </label>
+
+                                    <input
+                                        type="date"
+                                        id="date_naissance"
+                                        name="date_naissance"
+                                        value="{{ old('date_naissance') }}"
+                                        max="{{ now()->format('Y-m-d') }}"
+                                        class="student-input @error('date_naissance') is-invalid @enderror"
+                                    >
+
+                                    @error('date_naissance')
+                                        <div class="invalid-feedback d-block">
+                                            {{ $message }}
+                                        </div>
+                                    @enderror
+
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <div class="student-field">
+
+                                    <label class="student-label" for="lieu_naissance">
+                                        Lieu de naissance
+                                    </label>
+
+                                    <input
+                                        type="text"
+                                        id="lieu_naissance"
+                                        name="lieu_naissance"
+                                        value="{{ old('lieu_naissance') }}"
+                                        class="student-input @error('lieu_naissance') is-invalid @enderror"
+                                        maxlength="255"
+                                    >
+
+                                    @error('lieu_naissance')
+                                        <div class="invalid-feedback d-block">
+                                            {{ $message }}
+                                        </div>
+                                    @enderror
+
+                                </div>
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </section>
+
+
+                <section class="student-card">
+
+                    <div class="student-card-header">
+                        <i class="bi bi-mortarboard-fill me-2"></i>
+                        Informations académiques
+                    </div>
+
+                    <div class="student-card-body">
+
+                        <div class="row">
+
+                            <div class="col-md-6">
+                                <div class="student-field">
+
+                                    <label class="student-label" for="classe">
+                                        Classe
+                                    </label>
+
+                                    <input
+                                        type="text"
+                                        id="classe"
+                                        name="classe"
+                                        list="classes-list"
+                                        value="{{ old('classe') }}"
+                                        maxlength="100"
+                                        class="student-input @error('classe') is-invalid @enderror"
+                                        placeholder="Ex : L1"
+                                    >
+
+                                    <datalist id="classes-list">
+                                        @foreach($classes as $classe)
+                                            <option value="{{ $classe }}">
+                                        @endforeach
+                                    </datalist>
+
+                                    @error('classe')
+                                        <div class="invalid-feedback d-block">
+                                            {{ $message }}
+                                        </div>
+                                    @enderror
+
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <div class="student-field">
+
+                                    <label class="student-label" for="filiere">
+                                        Filière
+                                    </label>
+
+                                    <input
+                                        type="text"
+                                        id="filiere"
+                                        name="filiere"
+                                        list="filieres-list"
+                                        value="{{ old('filiere') }}"
+                                        maxlength="100"
+                                        class="student-input @error('filiere') is-invalid @enderror"
+                                        placeholder="Ex : Informatique"
+                                    >
+
+                                    <datalist id="filieres-list">
+                                        @foreach($filieres as $filiere)
+                                            <option value="{{ $filiere }}">
+                                        @endforeach
+                                    </datalist>
+
+                                    @error('filiere')
+                                        <div class="invalid-feedback d-block">
+                                            {{ $message }}
+                                        </div>
+                                    @enderror
+
+                                </div>
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </section>
+
+
+                <section class="student-card">
+
+                    <div class="student-card-header">
+                        <i class="bi bi-telephone-fill me-2"></i>
+                        Coordonnées
+                    </div>
+
+                    <div class="student-card-body">
+
+                        <div class="row">
+
+                            <div class="col-md-6">
+                                <div class="student-field">
+
+                                    <label class="student-label" for="email">
+                                        Email
+                                        <span class="student-required">*</span>
+                                    </label>
+
+                                    <input
+                                        type="email"
+                                        id="email"
+                                        name="email"
+                                        value="{{ old('email') }}"
+                                        class="student-input @error('email') is-invalid @enderror"
+                                        maxlength="255"
+                                        required
+                                    >
+
+                                    @error('email')
+                                        <div class="invalid-feedback d-block">
+                                            {{ $message }}
+                                        </div>
+                                    @enderror
+
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <div class="student-field">
+
+                                    <label class="student-label" for="telephone">
+                                        Téléphone
+                                    </label>
+
+                                    <input
+                                        type="tel"
+                                        id="telephone"
+                                        name="telephone"
+                                        value="{{ old('telephone') }}"
+                                        class="student-input @error('telephone') is-invalid @enderror"
+                                        maxlength="20"
+                                        placeholder="+221 77 123 45 67"
+                                    >
+
+                                    @error('telephone')
+                                        <div class="invalid-feedback d-block">
+                                            {{ $message }}
+                                        </div>
+                                    @enderror
+
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <div class="student-field">
+
+                                    <label class="student-label" for="contact_urgence">
+                                        Contact d'urgence
+                                    </label>
+
+                                    <input
+                                        type="tel"
+                                        id="contact_urgence"
+                                        name="contact_urgence"
+                                        value="{{ old('contact_urgence') }}"
+                                        class="student-input @error('contact_urgence') is-invalid @enderror"
+                                        maxlength="20"
+                                    >
+
+                                    @error('contact_urgence')
+                                        <div class="invalid-feedback d-block">
+                                            {{ $message }}
+                                        </div>
+                                    @enderror
+
+                                </div>
+                            </div>
+
+                            <div class="col-12">
+                                <div class="student-field">
+
+                                    <label class="student-label" for="adresse">
+                                        Adresse
+                                    </label>
+
+                                    <textarea
+                                        id="adresse"
+                                        name="adresse"
+                                        class="student-input @error('adresse') is-invalid @enderror"
+                                        maxlength="1000"
+                                    >{{ old('adresse') }}</textarea>
+
+                                    @error('adresse')
+                                        <div class="invalid-feedback d-block">
+                                            {{ $message }}
+                                        </div>
+                                    @enderror
+
+                                </div>
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </section>
+
+            </main>
+
+
+            <aside class="student-column">
+
+                <section class="student-card">
+
+                    <div class="student-card-header">
+                        <i class="bi bi-shield-lock-fill me-2"></i>
+                        Compte utilisateur
+                    </div>
+
+                    <div class="student-card-body">
+
+                        <div class="student-info mb-3">
+                            <i class="bi bi-info-circle-fill"></i>
+
+                            <div>
+                                Le compte sera créé avec le rôle
+                                <strong>étudiant</strong> et sera actif immédiatement.
+                            </div>
+                        </div>
+
+                        <div class="student-field">
+
+                            <label class="student-label" for="password">
+                                Mot de passe
+                                <span class="student-required">*</span>
+                            </label>
+
+                            <div class="student-password">
+
+                                <input
+                                    type="password"
+                                    id="password"
+                                    name="password"
+                                    class="student-input @error('password') is-invalid @enderror"
+                                    minlength="8"
+                                    required
+                                >
+
+                                <button
+                                    type="button"
+                                    data-password-target="password"
+                                    tabindex="-1"
+                                >
+                                    <i class="bi bi-eye-fill"></i>
+                                </button>
+
+                            </div>
+
+                            @error('password')
+                                <div class="invalid-feedback d-block">
+                                    {{ $message }}
+                                </div>
+                            @enderror
+
+                        </div>
+
+                        <div class="student-field">
+
+                            <label class="student-label" for="password_confirmation">
+                                Confirmation
+                                <span class="student-required">*</span>
+                            </label>
+
+                            <div class="student-password">
+
+                                <input
+                                    type="password"
+                                    id="password_confirmation"
+                                    name="password_confirmation"
+                                    class="student-input"
+                                    minlength="8"
+                                    required
+                                >
+
+                                <button
+                                    type="button"
+                                    data-password-target="password_confirmation"
+                                    tabindex="-1"
+                                >
+                                    <i class="bi bi-eye-fill"></i>
+                                </button>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </section>
+
+            </aside>
+
         </div>
-        <div class="card-body">
-            @if($errors->any())
-                <div class="alert alert-danger alert-dismissible fade show">
-                    <i class="bi bi-exclamation-circle-fill me-2"></i>
-                    Veuillez corriger les erreurs ci-dessous
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                    <ul class="mt-2 mb-0">
-                        @foreach($errors->all() as $error)
-                            <li>{{ $error }}</li>
-                        @endforeach
-                    </ul>
-                </div>
-            @endif
 
-            <form method="POST" action="{{ route('etudiants.store') }}" id="create-form">
-                @csrf
 
-                <div class="row">
-                    <!-- Prénom -->
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label-custom" for="prenom">
-                            Prénom <span class="required">*</span>
-                        </label>
-                        <input id="prenom" type="text"
-                               class="form-control-custom @error('prenom') is-invalid @enderror"
-                               name="prenom" value="{{ old('prenom') }}"
-                               placeholder="Ex: Jean" required>
-                        @error('prenom')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
+        <section class="student-card mt-4">
 
-                    <!-- Nom -->
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label-custom" for="nom">
-                            Nom <span class="required">*</span>
-                        </label>
-                        <input id="nom" type="text"
-                               class="form-control-custom @error('nom') is-invalid @enderror"
-                               name="nom" value="{{ old('nom') }}"
-                               placeholder="Ex: Dupont" required>
-                        @error('nom')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-                </div>
+            <div class="student-actions">
 
-                <div class="row">
-                    <!-- Email -->
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label-custom" for="email">
-                            Email <span class="required">*</span>
-                        </label>
-                        <input id="email" type="email"
-                               class="form-control-custom @error('email') is-invalid @enderror"
-                               name="email" value="{{ old('email') }}"
-                               placeholder="exemple@udb.edu.sn" required>
-                        @error('email')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
+                <button
+                    type="reset"
+                    class="student-btn secondary"
+                >
+                    <i class="bi bi-arrow-counterclockwise"></i>
+                    Réinitialiser
+                </button>
 
-                    <!-- Code Permanent -->
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label-custom" for="code_permanent">
-                            Code Permanent <span class="required">*</span>
-                        </label>
-                        <input id="code_permanent" type="text"
-                               class="form-control-custom @error('code_permanent') is-invalid @enderror"
-                               name="code_permanent" value="{{ old('code_permanent') }}"
-                               placeholder="Ex: ETU2024001" required>
-                        <small class="text-muted">Le mot de passe initial sera ce code</small>
-                        @error('code_permanent')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-                </div>
+                <button
+                    type="submit"
+                    id="submit-btn"
+                    class="student-btn primary"
+                >
+                    <i class="bi bi-check-lg"></i>
+                    Créer l'étudiant
+                </button>
 
-                <div class="row">
-                    <!-- Téléphone -->
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label-custom" for="telephone">
-                            Téléphone
-                        </label>
-                        <input id="telephone" type="text"
-                               class="form-control-custom @error('telephone') is-invalid @enderror"
-                               name="telephone" value="{{ old('telephone') }}"
-                               placeholder="+221 77 123 4567">
-                        @error('telephone')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
+            </div>
 
-                    <!-- Date de naissance -->
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label-custom" for="date_naissance">
-                            Date de naissance
-                        </label>
-                        <input id="date_naissance" type="date"
-                               class="form-control-custom @error('date_naissance') is-invalid @enderror"
-                               name="date_naissance" value="{{ old('date_naissance') }}">
-                        @error('date_naissance')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-                </div>
+        </section>
 
-                <div class="row">
-                    <!-- Classe -->
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label-custom" for="classe">
-                            Classe
-                        </label>
-                        <select id="classe" name="classe" class="form-control-custom @error('classe') is-invalid @enderror">
-                            <option value="">Sélectionner une classe</option>
-                            <option value="L1" {{ old('classe') == 'L1' ? 'selected' : '' }}>L1</option>
-                            <option value="L2" {{ old('classe') == 'L2' ? 'selected' : '' }}>L2</option>
-                            <option value="L3" {{ old('classe') == 'L3' ? 'selected' : '' }}>L3</option>
-                            <option value="M1" {{ old('classe') == 'M1' ? 'selected' : '' }}>M1</option>
-                            <option value="M2" {{ old('classe') == 'M2' ? 'selected' : '' }}>M2</option>
-                        </select>
-                        @error('classe')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
+    </form>
 
-                    <!-- Filière -->
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label-custom" for="filiere">
-                            Filière
-                        </label>
-                        <select id="filiere" name="filiere" class="form-control-custom @error('filiere') is-invalid @enderror">
-                            <option value="">Sélectionner une filière</option>
-                            <option value="Informatique" {{ old('filiere') == 'Informatique' ? 'selected' : '' }}>Informatique</option>
-                            <option value="Mathématiques" {{ old('filiere') == 'Mathématiques' ? 'selected' : '' }}>Mathématiques</option>
-                            <option value="Physique" {{ old('filiere') == 'Physique' ? 'selected' : '' }}>Physique</option>
-                            <option value="Chimie" {{ old('filiere') == 'Chimie' ? 'selected' : '' }}>Chimie</option>
-                            <option value="Biologie" {{ old('filiere') == 'Biologie' ? 'selected' : '' }}>Biologie</option>
-                        </select>
-                        @error('filiere')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-                </div>
-
-                <div class="row">
-                    <!-- Lieu de naissance -->
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label-custom" for="lieu_naissance">
-                            Lieu de naissance
-                        </label>
-                        <input id="lieu_naissance" type="text"
-                               class="form-control-custom @error('lieu_naissance') is-invalid @enderror"
-                               name="lieu_naissance" value="{{ old('lieu_naissance') }}"
-                               placeholder="Ex: Dakar">
-                        @error('lieu_naissance')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-
-                    <!-- Contact d'urgence -->
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label-custom" for="contact_urgence">
-                            Contact d'urgence
-                        </label>
-                        <input id="contact_urgence" type="text"
-                               class="form-control-custom @error('contact_urgence') is-invalid @enderror"
-                               name="contact_urgence" value="{{ old('contact_urgence') }}"
-                               placeholder="+221 77 000 0000">
-                        @error('contact_urgence')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-                </div>
-
-                <!-- Adresse -->
-                <div class="mb-3">
-                    <label class="form-label-custom" for="adresse">
-                        Adresse
-                    </label>
-                    <textarea id="adresse" name="adresse"
-                              class="form-control-custom @error('adresse') is-invalid @enderror"
-                              rows="3" placeholder="Adresse complète">{{ old('adresse') }}</textarea>
-                    @error('adresse')
-                        <div class="invalid-feedback">{{ $message }}</div>
-                    @enderror
-                </div>
-
-                <!-- Boutons -->
-                <div class="d-flex flex-wrap gap-2 justify-content-end mt-4">
-                    <button type="reset" class="btn-secondary-custom">
-                        <i class="bi bi-arrow-counterclockwise me-1"></i> Réinitialiser
-                    </button>
-                    <button type="submit" class="btn-primary-custom" id="submit-btn">
-                        <i class="bi bi-save me-1"></i> Enregistrer
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
 </div>
 
-@push('scripts')
-<script>
-    // Loading state on submit
-    $('#create-form').on('submit', function() {
-        const btn = $('#submit-btn');
-        btn.html('<i class="bi bi-arrow-repeat bi-spin me-1"></i> Enregistrement...');
-        btn.prop('disabled', true);
-    });
-</script>
-@endpush
 @endsection
+
+
+@push('scripts')
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+
+    document
+        .querySelectorAll('[data-password-target]')
+        .forEach(button => {
+
+            button.addEventListener('click', () => {
+
+                const input =
+                    document.getElementById(
+                        button.dataset.passwordTarget
+                    );
+
+                if (!input) {
+                    return;
+                }
+
+                input.type =
+                    input.type === 'password'
+                        ? 'text'
+                        : 'password';
+
+                const icon =
+                    button.querySelector('i');
+
+                icon?.classList.toggle('bi-eye-fill');
+                icon?.classList.toggle('bi-eye-slash-fill');
+            });
+        });
+
+    const form =
+        document.getElementById('student-create-form');
+
+    const submit =
+        document.getElementById('submit-btn');
+
+    form?.addEventListener('submit', () => {
+
+        submit.disabled = true;
+
+        submit.innerHTML =
+            '<span class="spinner-border spinner-border-sm"></span> Création...';
+    });
+});
+</script>
+
+@endpush

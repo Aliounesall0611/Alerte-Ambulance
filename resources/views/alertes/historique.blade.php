@@ -1,535 +1,2387 @@
 <!-- resources/views/alertes/historique.blade.php -->
 @extends('layouts.app')
 
-@section('title', 'Historique de mes alertes')
+@section('title', 'Historique des alertes')
 
 @section('content')
 <style>
-    .hist-header {
-        margin-bottom: 28px;
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+:root {
+    --history-red: #ef4444;
+    --history-red-dark: #b91c1c;
+    --history-red-soft: rgba(239, 68, 68, .10);
+
+    --history-blue: #3b82f6;
+    --history-purple: #8b5cf6;
+    --history-cyan: #06b6d4;
+    --history-amber: #f59e0b;
+    --history-green: #10b981;
+
+    --history-slate-50: #f8fafc;
+    --history-slate-100: #f1f5f9;
+    --history-slate-200: #e2e8f0;
+    --history-slate-300: #cbd5e1;
+    --history-slate-400: #94a3b8;
+    --history-slate-500: #64748b;
+    --history-slate-600: #475569;
+    --history-slate-700: #334155;
+    --history-slate-800: #1e293b;
+    --history-slate-900: #0f172a;
+
+    --history-radius-xl: 24px;
+    --history-radius-lg: 18px;
+    --history-radius-md: 12px;
+
+    --history-shadow-sm: 0 3px 14px rgba(15, 23, 42, .06);
+    --history-shadow-md: 0 12px 38px rgba(15, 23, 42, .09);
+    --history-shadow-lg: 0 20px 55px rgba(15, 23, 42, .14);
+}
+
+.history-v2,
+.history-v2 * {
+    box-sizing: border-box;
+    font-family: 'Inter', sans-serif;
+}
+
+.history-v2 {
+    padding-bottom: 45px;
+}
+
+@keyframes historyFadeUp {
+    from {
+        opacity: 0;
+        transform: translateY(22px);
     }
 
-    .hist-header h2 {
-        font-weight: 800;
-        font-size: 1.7rem;
-        color: #1a1a2e;
-        margin-bottom: 4px;
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes historyPulse {
+    0%, 100% {
+        opacity: 1;
+        transform: scale(1);
     }
 
-    .hist-header .sub {
-        color: #64748b;
-        font-size: 0.92rem;
+    50% {
+        opacity: .4;
+        transform: scale(.75);
+    }
+}
+
+@keyframes historyFloat {
+    0%, 100% {
+        transform: translateY(0);
     }
 
-    /* ── FILTRE CARD ── */
-    .filter-card {
-        background: white;
-        border-radius: 16px;
-        padding: 20px 24px;
-        box-shadow: 0 2px 16px rgba(0,0,0,0.06);
-        margin-bottom: 24px;
+    50% {
+        transform: translateY(-7px);
+    }
+}
+
+/* =========================================================
+   HERO
+========================================================= */
+
+.history-hero {
+    position: relative;
+    overflow: hidden;
+
+    border-radius: var(--history-radius-xl);
+
+    padding: 34px 38px;
+
+    margin-bottom: 24px;
+
+    color: white;
+
+    background:
+        linear-gradient(
+            135deg,
+            #1e293b 0%,
+            #334155 50%,
+            #0f172a 100%
+        );
+
+    box-shadow:
+        0 16px 46px rgba(15, 23, 42, .24);
+
+    animation:
+        historyFadeUp .45s ease both;
+}
+
+.history-hero::before {
+    content: '';
+
+    position: absolute;
+
+    width: 420px;
+    height: 420px;
+
+    border-radius: 50%;
+
+    right: -130px;
+    top: -190px;
+
+    background:
+        radial-gradient(
+            circle,
+            rgba(239, 68, 68, .30),
+            transparent 70%
+        );
+}
+
+.history-hero::after {
+    content: '';
+
+    position: absolute;
+
+    width: 260px;
+    height: 260px;
+
+    left: 25%;
+    bottom: -190px;
+
+    border-radius: 50%;
+
+    background:
+        radial-gradient(
+            circle,
+            rgba(59,130,246,.20),
+            transparent 70%
+        );
+}
+
+.history-hero-content {
+    position: relative;
+    z-index: 2;
+
+    display: flex;
+
+    justify-content: space-between;
+    align-items: center;
+
+    gap: 20px;
+
+    flex-wrap: wrap;
+}
+
+.history-hero-copy {
+    max-width: 700px;
+}
+
+.history-kicker {
+    display: inline-flex;
+
+    align-items: center;
+
+    gap: 8px;
+
+    margin-bottom: 12px;
+
+    padding: 6px 13px;
+
+    border-radius: 30px;
+
+    background: rgba(255,255,255,.08);
+
+    border:
+        1px solid rgba(255,255,255,.12);
+
+    backdrop-filter: blur(8px);
+
+    font-size: .70rem;
+
+    font-weight: 800;
+
+    letter-spacing: .07em;
+
+    text-transform: uppercase;
+
+    color: rgba(255,255,255,.82);
+}
+
+.history-kicker .dot {
+    width: 7px;
+    height: 7px;
+
+    border-radius: 50%;
+
+    background: #4ade80;
+
+    animation:
+        historyPulse 1.3s infinite;
+}
+
+.history-hero h1 {
+    margin-bottom: 8px;
+
+    font-size:
+        clamp(1.5rem, 3vw, 2.1rem);
+
+    font-weight: 900;
+
+    line-height: 1.2;
+}
+
+.history-hero p {
+    margin: 0;
+
+    color: rgba(255,255,255,.72);
+
+    font-size: .92rem;
+
+    line-height: 1.55;
+}
+
+.history-actions {
+    display: flex;
+
+    align-items: center;
+
+    gap: 10px;
+
+    flex-wrap: wrap;
+}
+
+.history-back,
+.history-create {
+    display: inline-flex;
+
+    align-items: center;
+    justify-content: center;
+
+    gap: 7px;
+
+    padding: 11px 16px;
+
+    border-radius: 13px;
+
+    text-decoration: none;
+
+    font-size: .80rem;
+
+    font-weight: 800;
+
+    transition: .22s ease;
+}
+
+.history-back {
+    color: white;
+
+    background: rgba(255,255,255,.08);
+
+    border:
+        1px solid rgba(255,255,255,.16);
+}
+
+.history-back:hover {
+    color: white;
+    background: rgba(255,255,255,.14);
+}
+
+.history-create {
+    color: white;
+
+    border: none;
+
+    background:
+        linear-gradient(
+            135deg,
+            var(--history-red),
+            var(--history-red-dark)
+        );
+
+    box-shadow:
+        0 8px 20px rgba(239,68,68,.22);
+}
+
+.history-create:hover {
+    color: white;
+
+    transform:
+        translateY(-2px);
+
+    box-shadow:
+        0 12px 25px rgba(239,68,68,.30);
+}
+
+/* =========================================================
+   FILTER
+========================================================= */
+
+.history-filter-card {
+    background: white;
+
+    border-radius:
+        var(--history-radius-lg);
+
+    border:
+        1px solid var(--history-slate-100);
+
+    box-shadow:
+        var(--history-shadow-sm);
+
+    margin-bottom: 22px;
+
+    overflow: hidden;
+
+    animation:
+        historyFadeUp .45s .08s ease both;
+}
+
+.history-filter-head {
+    display: flex;
+
+    justify-content: space-between;
+    align-items: center;
+
+    gap: 10px;
+
+    padding: 16px 20px;
+
+    border-bottom:
+        1px solid var(--history-slate-100);
+}
+
+.history-filter-title {
+    display: flex;
+
+    align-items: center;
+
+    gap: 9px;
+
+    color: var(--history-slate-800);
+
+    font-size: .87rem;
+
+    font-weight: 800;
+}
+
+.history-filter-icon {
+    width: 32px;
+    height: 32px;
+
+    display: inline-flex;
+
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 9px;
+
+    background: var(--history-red-soft);
+
+    color: var(--history-red);
+}
+
+.history-filter-active {
+    display: inline-flex;
+
+    align-items: center;
+
+    gap: 5px;
+
+    padding: 5px 10px;
+
+    border-radius: 20px;
+
+    color: var(--history-red-dark);
+
+    background: var(--history-red-soft);
+
+    font-size: .69rem;
+
+    font-weight: 800;
+}
+
+.history-filter-body {
+    padding: 18px 20px;
+}
+
+.history-label {
+    display: block;
+
+    margin-bottom: 6px;
+
+    color: var(--history-slate-500);
+
+    font-size: .68rem;
+
+    font-weight: 800;
+
+    letter-spacing: .05em;
+
+    text-transform: uppercase;
+}
+
+.history-control {
+    width: 100%;
+
+    padding: 10px 13px;
+
+    border:
+        1.5px solid var(--history-slate-200);
+
+    border-radius:
+        var(--history-radius-md);
+
+    background: white;
+
+    color: var(--history-slate-700);
+
+    font-size: .81rem;
+
+    outline: none;
+
+    transition: .2s ease;
+}
+
+.history-control:focus {
+    border-color:
+        var(--history-red);
+
+    box-shadow:
+        0 0 0 3px rgba(239,68,68,.08);
+}
+
+.history-btn-filter {
+    width: 100%;
+
+    min-height: 41px;
+
+    display: inline-flex;
+
+    align-items: center;
+    justify-content: center;
+
+    gap: 7px;
+
+    border: none;
+
+    border-radius:
+        var(--history-radius-md);
+
+    color: white;
+
+    background:
+        linear-gradient(
+            135deg,
+            var(--history-red),
+            var(--history-red-dark)
+        );
+
+    font-size: .79rem;
+
+    font-weight: 800;
+
+    transition: .2s ease;
+}
+
+.history-btn-filter:hover {
+    transform:
+        translateY(-1px);
+
+    box-shadow:
+        0 8px 18px rgba(239,68,68,.22);
+}
+
+.history-btn-reset {
+    min-height: 41px;
+
+    width: 100%;
+
+    display: inline-flex;
+
+    align-items: center;
+    justify-content: center;
+
+    gap: 6px;
+
+    border-radius:
+        var(--history-radius-md);
+
+    border:
+        1.5px solid var(--history-slate-200);
+
+    color: var(--history-slate-600);
+
+    background: var(--history-slate-50);
+
+    font-size: .79rem;
+
+    font-weight: 700;
+
+    text-decoration: none;
+
+    transition: .2s ease;
+}
+
+.history-btn-reset:hover {
+    color: var(--history-slate-800);
+    background: var(--history-slate-100);
+}
+
+/* =========================================================
+   RESULTS CARD
+========================================================= */
+
+.history-results {
+    overflow: hidden;
+
+    background: white;
+
+    border-radius:
+        var(--history-radius-xl);
+
+    border:
+        1px solid var(--history-slate-100);
+
+    box-shadow:
+        var(--history-shadow-md);
+
+    animation:
+        historyFadeUp .45s .15s ease both;
+}
+
+.history-results-head {
+    display: flex;
+
+    justify-content: space-between;
+    align-items: center;
+
+    gap: 12px;
+
+    padding: 19px 22px;
+
+    border-bottom:
+        1px solid var(--history-slate-100);
+
+    flex-wrap: wrap;
+}
+
+.history-results-title {
+    display: flex;
+
+    align-items: center;
+
+    gap: 10px;
+
+    color: var(--history-slate-800);
+
+    font-size: .90rem;
+
+    font-weight: 800;
+}
+
+.history-results-title .icon {
+    width: 34px;
+    height: 34px;
+
+    display: inline-flex;
+
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 10px;
+
+    background: rgba(59,130,246,.10);
+
+    color: var(--history-blue);
+}
+
+.history-counter {
+    padding: 5px 11px;
+
+    border-radius: 20px;
+
+    color: var(--history-slate-600);
+
+    background: var(--history-slate-100);
+
+    font-size: .70rem;
+
+    font-weight: 800;
+}
+
+/* =========================================================
+   TABLE
+========================================================= */
+
+.history-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.history-table thead th {
+    padding: 11px 15px;
+
+    border-bottom:
+        1px solid var(--history-slate-200);
+
+    background: var(--history-slate-50);
+
+    color: var(--history-slate-400);
+
+    white-space: nowrap;
+
+    font-size: .66rem;
+
+    font-weight: 800;
+
+    text-transform: uppercase;
+
+    letter-spacing: .06em;
+}
+
+.history-table tbody tr {
+    border-bottom:
+        1px solid var(--history-slate-100);
+
+    transition: .17s ease;
+}
+
+.history-table tbody tr:last-child {
+    border-bottom: none;
+}
+
+.history-table tbody tr:hover {
+    background: #fbfcff;
+}
+
+.history-table tbody td {
+    padding: 14px 15px;
+
+    vertical-align: middle;
+
+    color: var(--history-slate-700);
+
+    font-size: .80rem;
+}
+
+.history-ref {
+    display: flex;
+
+    align-items: center;
+
+    gap: 8px;
+}
+
+.history-ref-icon {
+    width: 35px;
+    height: 35px;
+
+    display: flex;
+
+    align-items: center;
+    justify-content: center;
+
+    flex-shrink: 0;
+
+    border-radius: 10px;
+
+    color: white;
+
+    background:
+        linear-gradient(
+            135deg,
+            var(--history-red),
+            var(--history-red-dark)
+        );
+
+    font-size: .69rem;
+
+    font-weight: 900;
+}
+
+.history-ref strong {
+    display: block;
+
+    color: var(--history-slate-800);
+
+    font-size: .75rem;
+}
+
+.history-ref small {
+    color: var(--history-slate-400);
+
+    font-size: .66rem;
+}
+
+.history-description {
+    max-width: 230px;
+
+    color: var(--history-slate-600);
+
+    line-height: 1.42;
+}
+
+.history-location {
+    display: flex;
+
+    gap: 5px;
+
+    align-items: flex-start;
+
+    max-width: 210px;
+
+    color: var(--history-slate-500);
+
+    line-height: 1.4;
+}
+
+.history-location i {
+    color: var(--history-red);
+
+    margin-top: 2px;
+}
+
+/* =========================================================
+   STATUS V2
+========================================================= */
+
+.history-status-stack {
+    display: flex;
+
+    flex-direction: column;
+
+    align-items: flex-start;
+
+    gap: 5px;
+}
+
+.history-status {
+    display: inline-flex;
+
+    align-items: center;
+
+    gap: 6px;
+
+    padding: 5px 10px;
+
+    border-radius: 30px;
+
+    font-size: .65rem;
+
+    font-weight: 800;
+
+    text-transform: uppercase;
+
+    letter-spacing: .04em;
+
+    white-space: nowrap;
+}
+
+.history-status .dot {
+    width: 6px;
+    height: 6px;
+
+    border-radius: 50%;
+}
+
+.hs-soumise {
+    color: #1d4ed8;
+    background: rgba(59,130,246,.11);
+}
+
+.hs-soumise .dot {
+    background: #3b82f6;
+}
+
+.hs-validee {
+    color: #0e7490;
+    background: rgba(6,182,212,.12);
+}
+
+.hs-validee .dot {
+    background: #06b6d4;
+}
+
+.hs-en_dispatch {
+    color: #b45309;
+    background: rgba(245,158,11,.13);
+}
+
+.hs-en_dispatch .dot {
+    background: #f59e0b;
+
+    animation:
+        historyPulse 1s infinite;
+}
+
+.hs-affectee {
+    color: #6d28d9;
+    background: rgba(139,92,246,.12);
+}
+
+.hs-affectee .dot {
+    background: #8b5cf6;
+}
+
+.hs-cloturee {
+    color: #047857;
+    background: rgba(16,185,129,.12);
+}
+
+.hs-cloturee .dot {
+    background: #10b981;
+}
+
+.hs-annulee {
+    color: #b91c1c;
+    background: rgba(239,68,68,.11);
+}
+
+.hs-annulee .dot {
+    background: #ef4444;
+}
+
+.history-intervention-state {
+    display: inline-flex;
+
+    align-items: center;
+
+    gap: 5px;
+
+    font-size: .68rem;
+
+    font-weight: 700;
+
+    color: var(--history-slate-500);
+}
+
+.history-intervention-state i {
+    color: var(--history-red);
+}
+
+.history-intervention-state.active {
+    color: #b45309;
+}
+
+.history-intervention-state.success {
+    color: #047857;
+}
+
+.history-intervention-state.danger {
+    color: #b91c1c;
+}
+
+/* =========================================================
+   URGENCY
+========================================================= */
+
+.history-urgency {
+    display: inline-flex;
+
+    align-items: center;
+
+    gap: 5px;
+
+    padding: 5px 10px;
+
+    border-radius: 30px;
+
+    font-size: .67rem;
+
+    font-weight: 800;
+}
+
+.history-urgency .dot {
+    width: 6px;
+    height: 6px;
+
+    border-radius: 50%;
+}
+
+.hu-normal {
+    color: #475569;
+    background: #f1f5f9;
+}
+
+.hu-normal .dot {
+    background: #94a3b8;
+}
+
+.hu-high {
+    color: #92400e;
+    background: #fef3c7;
+}
+
+.hu-high .dot {
+    background: #f59e0b;
+}
+
+.hu-critical {
+    color: #991b1b;
+    background: #fee2e2;
+}
+
+.hu-critical .dot {
+    background: #ef4444;
+
+    animation:
+        historyPulse 1s infinite;
+}
+
+/* =========================================================
+   VIEW BUTTON
+========================================================= */
+
+.history-view-btn {
+    width: 35px;
+    height: 35px;
+
+    display: inline-flex;
+
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 10px;
+
+    border:
+        1.5px solid rgba(239,68,68,.20);
+
+    color: var(--history-red);
+
+    background: rgba(239,68,68,.05);
+
+    text-decoration: none;
+
+    transition: .2s ease;
+}
+
+.history-view-btn:hover {
+    transform:
+        translateY(-2px);
+
+    color: white;
+
+    background: var(--history-red);
+
+    box-shadow:
+        0 7px 16px rgba(239,68,68,.20);
+}
+
+/* =========================================================
+   EMPTY
+========================================================= */
+
+.history-empty {
+    padding: 65px 20px;
+
+    text-align: center;
+}
+
+.history-empty-icon {
+    width: 92px;
+    height: 92px;
+
+    margin: 0 auto 19px;
+
+    display: flex;
+
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 50%;
+
+    background:
+        linear-gradient(
+            135deg,
+            var(--history-slate-100),
+            var(--history-slate-50)
+        );
+
+    color: var(--history-slate-400);
+
+    font-size: 2.2rem;
+
+    animation:
+        historyFloat 3s ease-in-out infinite;
+}
+
+.history-empty h5 {
+    margin-bottom: 6px;
+
+    color: var(--history-slate-800);
+
+    font-weight: 800;
+}
+
+.history-empty p {
+    color: var(--history-slate-400);
+
+    font-size: .82rem;
+}
+
+/* =========================================================
+   PAGINATION
+========================================================= */
+
+.history-pagination {
+    display: flex;
+
+    justify-content: space-between;
+    align-items: center;
+
+    gap: 15px;
+
+    flex-wrap: wrap;
+
+    padding: 15px 20px;
+
+    background: var(--history-slate-50);
+
+    border-top:
+        1px solid var(--history-slate-100);
+}
+
+.history-page-info {
+    color: var(--history-slate-500);
+
+    font-size: .73rem;
+}
+
+.pagination .page-link {
+    color: var(--history-slate-700);
+
+    border-color: var(--history-slate-200);
+
+    font-size: .78rem;
+}
+
+.pagination .page-item.active .page-link {
+    color: white;
+
+    border-color:
+        var(--history-red);
+
+    background:
+        var(--history-red);
+}
+
+/* =========================================================
+   MOBILE
+========================================================= */
+
+.history-mobile-list {
+    display: none;
+}
+
+.history-mobile-card {
+    padding: 17px;
+
+    border-bottom:
+        1px solid var(--history-slate-100);
+}
+
+.history-mobile-card:last-child {
+    border-bottom: none;
+}
+
+.history-mobile-top {
+    display: flex;
+
+    justify-content: space-between;
+    align-items: flex-start;
+
+    gap: 10px;
+
+    margin-bottom: 10px;
+}
+
+.history-mobile-ref {
+    color: var(--history-slate-800);
+
+    font-size: .78rem;
+
+    font-weight: 800;
+}
+
+.history-mobile-date {
+    margin-top: 3px;
+
+    color: var(--history-slate-400);
+
+    font-size: .67rem;
+}
+
+.history-mobile-description {
+    margin-bottom: 10px;
+
+    color: var(--history-slate-600);
+
+    font-size: .78rem;
+
+    line-height: 1.5;
+}
+
+.history-mobile-location {
+    margin-bottom: 12px;
+
+    display: flex;
+
+    gap: 6px;
+
+    color: var(--history-slate-500);
+
+    font-size: .72rem;
+
+    line-height: 1.4;
+}
+
+.history-mobile-location i {
+    color: var(--history-red);
+}
+
+.history-mobile-meta {
+    display: flex;
+
+    flex-wrap: wrap;
+
+    gap: 7px;
+
+    margin-bottom: 10px;
+}
+
+.history-mobile-bottom {
+    display: flex;
+
+    justify-content: space-between;
+    align-items: center;
+
+    gap: 10px;
+}
+
+/* =========================================================
+   RESPONSIVE
+========================================================= */
+
+@media (max-width: 900px) {
+    .history-hero {
+        padding: 28px 24px;
+    }
+}
+
+@media (max-width: 768px) {
+    .history-desktop-table {
+        display: none;
     }
 
-    .filter-card .form-label {
-        font-size: 0.8rem;
-        font-weight: 600;
-        color: #374151;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        margin-bottom: 6px;
+    .history-mobile-list {
+        display: block;
     }
 
-    .fctl {
-        width: 100%;
-        padding: 10px 14px;
-        border: 2px solid #e2e8f0;
-        border-radius: 10px;
-        font-size: 0.88rem;
-        background: #f8fafc;
-        color: #1a1a2e;
-        font-family: inherit;
-        transition: border-color 0.2s, box-shadow 0.2s;
-    }
-
-    .fctl:focus {
-        border-color: #FF3B30;
-        background: white;
-        outline: none;
-        box-shadow: 0 0 0 3px rgba(255,59,48,0.10);
-    }
-
-    select.fctl {
-        appearance: none;
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
-        background-repeat: no-repeat;
-        background-position: right 12px center;
-        padding-right: 36px;
-        cursor: pointer;
-    }
-
-    .btn-filter {
-        padding: 10px 20px;
-        background: linear-gradient(135deg, #FF3B30, #D63031);
-        color: white;
-        border: none;
-        border-radius: 10px;
-        font-weight: 600;
-        font-size: 0.88rem;
-        cursor: pointer;
-        transition: all 0.25s ease;
-        width: 100%;
-        display: inline-flex;
-        align-items: center;
+    .history-pagination {
         justify-content: center;
-        gap: 6px;
-    }
-
-    .btn-filter:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(255,59,48,0.3); }
-
-    .btn-reset {
-        padding: 10px 20px;
-        background: #f1f5f9;
-        color: #64748b;
-        border: none;
-        border-radius: 10px;
-        font-weight: 600;
-        font-size: 0.88rem;
-        cursor: pointer;
-        transition: all 0.2s;
-        width: 100%;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 6px;
-        text-decoration: none;
-    }
-
-    .btn-reset:hover { background: #e2e8f0; color: #374151; }
-
-    /* ── TABLE ── */
-    .table-card {
-        background: white;
-        border-radius: 18px;
-        box-shadow: 0 2px 20px rgba(0,0,0,0.07);
-        overflow: hidden;
-    }
-
-    .table-card table {
-        margin: 0;
-        width: 100%;
-        border-collapse: collapse;
-    }
-
-    .table-card thead th {
-        background: #f8fafc;
-        padding: 14px 18px;
-        font-size: 0.75rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.06em;
-        color: #64748b;
-        border-bottom: 2px solid #e2e8f0;
-        white-space: nowrap;
-    }
-
-    .table-card tbody tr {
-        border-bottom: 1px solid #f1f5f9;
-        transition: background 0.15s;
-    }
-
-    .table-card tbody tr:last-child { border-bottom: none; }
-    .table-card tbody tr:hover { background: #fafbff; }
-
-    .table-card tbody td {
-        padding: 14px 18px;
-        font-size: 0.88rem;
-        color: #374151;
-        vertical-align: middle;
-    }
-
-    /* ── STATUT BADGES ── */
-    .s-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 4px 12px;
-        border-radius: 20px;
-        font-size: 0.74rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        white-space: nowrap;
-    }
-
-    .s-badge .dot { width: 6px; height: 6px; border-radius: 50%; }
-
-    .s-envoyee   { background: rgba(59,130,246,0.12);  color: #1d4ed8; }
-    .s-envoyee .dot   { background: #3b82f6; }
-    .s-recue     { background: rgba(168,85,247,0.12);  color: #7c3aed; }
-    .s-recue .dot     { background: #a855f7; }
-    .s-en_route  { background: rgba(245,158,11,0.12);  color: #b45309; }
-    .s-en_route .dot  { background: #f59e0b; }
-    .s-arrivee   { background: rgba(16,185,129,0.12);  color: #065f46; }
-    .s-arrivee .dot   { background: #10b981; }
-    .s-terminee  { background: rgba(100,116,139,0.12); color: #475569; }
-    .s-terminee .dot  { background: #64748b; }
-    .s-annulee   { background: rgba(239,68,68,0.12);   color: #991b1b; }
-    .s-annulee .dot   { background: #ef4444; }
-
-    /* ── URGENCE BADGES ── */
-    .u-badge {
-        display: inline-block;
-        padding: 3px 10px;
-        border-radius: 20px;
-        font-size: 0.72rem;
-        font-weight: 700;
-    }
-
-    .u-normale  { background: rgba(100,116,139,0.12); color: #475569; }
-    .u-elevee   { background: rgba(245,158,11,0.15);  color: #b45309; }
-    .u-critique { background: rgba(239,68,68,0.15);   color: #991b1b; }
-
-    /* ── VIDE ── */
-    .empty-state {
         text-align: center;
-        padding: 60px 20px;
-        color: #94a3b8;
     }
 
-    .empty-state .icon {
-        font-size: 3.5rem;
-        margin-bottom: 16px;
-        opacity: 0.4;
+    .history-actions {
+        width: 100%;
     }
 
-    .empty-state h5 {
-        font-weight: 700;
-        color: #475569;
-        margin-bottom: 8px;
+    .history-back,
+    .history-create {
+        flex: 1;
+    }
+}
+
+@media (max-width: 480px) {
+    .history-hero {
+        padding: 24px 19px;
     }
 
-    .empty-state p { font-size: 0.9rem; }
-
-    /* ── PAGINATION ── */
-    .pagination { gap: 4px; }
-    .page-link {
-        border-radius: 8px !important;
-        border: 1px solid #e2e8f0;
-        color: #374151;
-        font-size: 0.85rem;
-        padding: 6px 12px;
+    .history-actions {
+        flex-direction: column;
     }
 
-    .page-item.active .page-link {
-        background: linear-gradient(135deg, #FF3B30, #D63031);
-        border-color: transparent;
-        color: white;
+    .history-back,
+    .history-create {
+        width: 100%;
     }
 
-    /* ── BTN VIEW ── */
-    .btn-view {
-        padding: 6px 14px;
-        background: rgba(255,59,48,0.08);
-        color: #FF3B30;
-        border: 1px solid rgba(255,59,48,0.2);
-        border-radius: 8px;
-        font-size: 0.8rem;
-        font-weight: 600;
-        text-decoration: none;
-        transition: all 0.2s;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
+    .history-filter-body {
+        padding: 15px;
     }
-
-    .btn-view:hover {
-        background: #FF3B30;
-        color: white;
-        border-color: #FF3B30;
-    }
-
-    /* ── BTN NOUVELLE ALERTE ── */
-    .btn-new-alert {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        padding: 10px 22px;
-        background: linear-gradient(135deg, #FF3B30, #D63031);
-        color: white;
-        border-radius: 12px;
-        font-weight: 700;
-        font-size: 0.88rem;
-        text-decoration: none;
-        transition: all 0.25s ease;
-    }
-
-    .btn-new-alert:hover {
-        color: white;
-        transform: translateY(-2px);
-        box-shadow: 0 8px 20px rgba(255,59,48,0.35);
-    }
-
-    /* ── COUNTER ── */
-    .results-count {
-        font-size: 0.82rem;
-        color: #64748b;
-        font-weight: 500;
-    }
-
-    .results-count strong { color: #FF3B30; }
-
-    .fade-in-up {
-        animation: fadeInUp 0.6s ease forwards;
-    }
-
-    @keyframes fadeInUp {
-        from { opacity: 0; transform: translateY(20px); }
-        to { opacity: 1; transform: translateY(0); }
-    }
-
-    @media (max-width: 768px) {
-        .hist-header h2 {
-            font-size: 1.3rem;
-        }
-        .filter-card {
-            padding: 16px;
-        }
-        .btn-filter, .btn-reset {
-            width: 100%;
-        }
-        .table-card thead th {
-            font-size: 0.65rem;
-            padding: 10px 12px;
-        }
-        .table-card tbody td {
-            padding: 10px 12px;
-            font-size: 0.8rem;
-        }
-        .btn-view {
-            padding: 4px 10px;
-            font-size: 0.7rem;
-        }
-    }
+}
 </style>
 
-<div class="fade-in-up">
+@php
+    $user = auth()->user();
 
-    {{-- ── HEADER ── --}}
-    <div class="hist-header d-flex justify-content-between align-items-start flex-wrap gap-3">
-        <div>
-            <h2>
-                <i class="bi bi-clock-history me-2" style="color:#FF3B30;"></i>
-                @if(auth()->user()->role === 'etudiant')
-                    Mes alertes
-                @elseif(auth()->user()->role === 'ambulancier')
-                    Mes interventions
+    $isStudent = $user->isEtudiant();
+    $isAmbulancier = $user->isAmbulancier();
+    $isAdmin = $user->isAdmin();
+
+    $filtersActifs =
+        request()->filled('statut_v2')
+        || request()->filled('niveau_urgence')
+        || request()->filled('date_debut')
+        || request()->filled('date_fin');
+@endphp
+
+<div class="history-v2">
+
+    {{-- =====================================================
+         HERO
+    ====================================================== --}}
+    <section class="history-hero">
+
+        <div class="history-hero-content">
+
+            <div class="history-hero-copy">
+
+                <div class="history-kicker">
+                    <span class="dot"></span>
+
+                    Historique sécurisé
+                </div>
+
+                <h1>
+                    @if($isStudent)
+                        Historique de mes alertes
+                    @elseif($isAmbulancier)
+                        Historique de mes interventions
+                    @else
+                        Historique global
+                    @endif
+                </h1>
+
+                <p>
+                    @if($isStudent)
+                        Retrouvez uniquement vos propres demandes
+                        d'urgence, leur niveau de priorité et
+                        l'évolution des interventions associées.
+                    @elseif($isAmbulancier)
+                        Consultez les alertes sur lesquelles vous
+                        avez été affecté, y compris les interventions
+                        terminées ou refusées.
+                    @else
+                        Consultez et analysez l'historique complet
+                        des alertes enregistrées dans le système.
+                    @endif
+                </p>
+
+            </div>
+
+            <div class="history-actions">
+
+                <a
+                    href="{{ route('alertes.index') }}"
+                    class="history-back"
+                >
+                    <i class="bi bi-arrow-left"></i>
+                    Alertes
+                </a>
+
+                @if($isStudent || $isAdmin)
+
+                    <a
+                        href="{{ route('alertes.create') }}"
+                        class="history-create"
+                    >
+                        <i class="bi bi-exclamation-triangle-fill"></i>
+
+                        Nouvelle alerte
+                    </a>
+
+                @endif
+
+            </div>
+
+        </div>
+
+    </section>
+
+    {{-- =====================================================
+         FILTRES V2
+    ====================================================== --}}
+    <section class="history-filter-card">
+
+        <div class="history-filter-head">
+
+            <div class="history-filter-title">
+
+                <span class="history-filter-icon">
+                    <i class="bi bi-sliders"></i>
+                </span>
+
+                Rechercher dans l'historique
+
+            </div>
+
+            @if($filtersActifs)
+
+                <span class="history-filter-active">
+
+                    <i class="bi bi-funnel-fill"></i>
+
+                    Filtres actifs
+
+                </span>
+
+            @endif
+
+        </div>
+
+        <div class="history-filter-body">
+
+            <form
+                method="GET"
+                action="{{ route('alertes.historique') }}"
+            >
+
+                <div class="row g-3 align-items-end">
+
+                    {{-- STATUT V2 --}}
+                    <div class="col-lg-3 col-md-6">
+
+                        <label
+                            for="statut_v2"
+                            class="history-label"
+                        >
+                            État de l'alerte
+                        </label>
+
+                        <select
+                            id="statut_v2"
+                            name="statut_v2"
+                            class="history-control"
+                        >
+
+                            <option value="">
+                                Tous les états
+                            </option>
+
+                            <option
+                                value="soumise"
+                                @selected(
+                                    request('statut_v2')
+                                    === 'soumise'
+                                )
+                            >
+                                Soumise
+                            </option>
+
+                            <option
+                                value="validee"
+                                @selected(
+                                    request('statut_v2')
+                                    === 'validee'
+                                )
+                            >
+                                Validée
+                            </option>
+
+                            <option
+                                value="en_dispatch"
+                                @selected(
+                                    request('statut_v2')
+                                    === 'en_dispatch'
+                                )
+                            >
+                                Recherche d'ambulance
+                            </option>
+
+                            <option
+                                value="affectee"
+                                @selected(
+                                    request('statut_v2')
+                                    === 'affectee'
+                                )
+                            >
+                                Ambulance affectée
+                            </option>
+
+                            <option
+                                value="cloturee"
+                                @selected(
+                                    request('statut_v2')
+                                    === 'cloturee'
+                                )
+                            >
+                                Clôturée
+                            </option>
+
+                            <option
+                                value="annulee"
+                                @selected(
+                                    request('statut_v2')
+                                    === 'annulee'
+                                )
+                            >
+                                Annulée
+                            </option>
+
+                        </select>
+
+                    </div>
+
+                    {{-- URGENCE --}}
+                    <div class="col-lg-2 col-md-6">
+
+                        <label
+                            for="niveau_urgence"
+                            class="history-label"
+                        >
+                            Urgence
+                        </label>
+
+                        <select
+                            id="niveau_urgence"
+                            name="niveau_urgence"
+                            class="history-control"
+                        >
+
+                            <option value="">
+                                Tous
+                            </option>
+
+                            <option
+                                value="normale"
+                                @selected(
+                                    request('niveau_urgence')
+                                    === 'normale'
+                                )
+                            >
+                                Normale
+                            </option>
+
+                            <option
+                                value="elevee"
+                                @selected(
+                                    request('niveau_urgence')
+                                    === 'elevee'
+                                )
+                            >
+                                Élevée
+                            </option>
+
+                            <option
+                                value="critique"
+                                @selected(
+                                    request('niveau_urgence')
+                                    === 'critique'
+                                )
+                            >
+                                Critique
+                            </option>
+
+                        </select>
+
+                    </div>
+
+                    {{-- DATE DEBUT --}}
+                    <div class="col-lg-2 col-md-6">
+
+                        <label
+                            for="date_debut"
+                            class="history-label"
+                        >
+                            Date début
+                        </label>
+
+                        <input
+                            type="date"
+                            id="date_debut"
+                            name="date_debut"
+                            value="{{ request('date_debut') }}"
+                            class="history-control"
+                        >
+
+                    </div>
+
+                    {{-- DATE FIN --}}
+                    <div class="col-lg-2 col-md-6">
+
+                        <label
+                            for="date_fin"
+                            class="history-label"
+                        >
+                            Date fin
+                        </label>
+
+                        <input
+                            type="date"
+                            id="date_fin"
+                            name="date_fin"
+                            value="{{ request('date_fin') }}"
+                            class="history-control"
+                        >
+
+                    </div>
+
+                    {{-- ACTIONS --}}
+                    <div class="col-lg-3">
+
+                        <div class="row g-2">
+
+                            <div class="col-7">
+
+                                <button
+                                    type="submit"
+                                    class="history-btn-filter"
+                                >
+                                    <i class="bi bi-search"></i>
+
+                                    Rechercher
+                                </button>
+
+                            </div>
+
+                            <div class="col-5">
+
+                                <a
+                                    href="{{ route('alertes.historique') }}"
+                                    class="history-btn-reset"
+                                >
+                                    <i class="bi bi-arrow-counterclockwise"></i>
+
+                                    Reset
+                                </a>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </form>
+
+        </div>
+
+    </section>
+
+    {{-- =====================================================
+         HISTORIQUE
+    ====================================================== --}}
+    <section class="history-results">
+
+        <div class="history-results-head">
+
+            <div class="history-results-title">
+
+                <span class="icon">
+                    <i class="bi bi-clock-history"></i>
+                </span>
+
+                @if($isStudent)
+                    Mes demandes
+                @elseif($isAmbulancier)
+                    Mes interventions passées
                 @else
                     Toutes les alertes
                 @endif
-            </h2>
-            <p class="sub">
-                @if(auth()->user()->role === 'etudiant')
-                    Historique de vos demandes d'urgence personnelles
-                @elseif(auth()->user()->role === 'ambulancier')
-                    Toutes les urgences que vous avez prises en charge
-                @else
-                    Vue globale de toutes les alertes du système
-                @endif
-            </p>
-        </div>
-        @if(auth()->user()->role === 'etudiant')
-            <a href="{{ route('alertes.create') }}" class="btn-new-alert">
-                <i class="bi bi-exclamation-triangle-fill"></i> Nouvelle alerte
-            </a>
-        @endif
-    </div>
 
-    {{-- ── FILTRES ── --}}
-    <div class="filter-card">
-        <form method="GET" action="{{ route('alertes.historique') }}" id="filter-form">
-            <div class="row g-3 align-items-end">
-                <div class="col-sm-4">
-                    <label class="form-label">Statut</label>
-                    <select name="statut" class="fctl">
-                        <option value="">Tous les statuts</option>
-                        <option value="envoyee"  {{ request('statut') == 'envoyee'  ? 'selected' : '' }}>Envoyée</option>
-                        <option value="recue"    {{ request('statut') == 'recue'    ? 'selected' : '' }}>Reçue</option>
-                        <option value="en_route" {{ request('statut') == 'en_route' ? 'selected' : '' }}>En route</option>
-                        <option value="arrivee"  {{ request('statut') == 'arrivee'  ? 'selected' : '' }}>Arrivée</option>
-                        <option value="terminee" {{ request('statut') == 'terminee' ? 'selected' : '' }}>Terminée</option>
-                        <option value="annulee"  {{ request('statut') == 'annulee'  ? 'selected' : '' }}>Annulée</option>
-                    </select>
-                </div>
-                <div class="col-sm-3">
-                    <label class="form-label">Niveau d'urgence</label>
-                    <select name="niveau_urgence" class="fctl">
-                        <option value="">Tous</option>
-                        <option value="normale"  {{ request('niveau_urgence') == 'normale'  ? 'selected' : '' }}>Normale</option>
-                        <option value="elevee"   {{ request('niveau_urgence') == 'elevee'   ? 'selected' : '' }}>Élevée</option>
-                        <option value="critique" {{ request('niveau_urgence') == 'critique' ? 'selected' : '' }}>Critique</option>
-                    </select>
-                </div>
-                <div class="col-sm-2">
-                    <button type="submit" class="btn-filter">
-                        <i class="bi bi-funnel-fill me-1"></i> Filtrer
-                    </button>
-                </div>
-                <div class="col-sm-2">
-                    <a href="{{ route('alertes.historique') }}" class="btn-reset text-center d-block" style="text-decoration:none;">
-                        <i class="bi bi-arrow-counterclockwise me-1"></i> Réinitialiser
-                    </a>
-                </div>
             </div>
-        </form>
-    </div>
 
-    {{-- ── TABLE ── --}}
-    <div class="table-card">
-        {{-- Compteur --}}
-        <div class="d-flex justify-content-between align-items-center px-4 py-3 border-bottom">
-            <span class="results-count">
-                <strong>{{ $alertes->total() }}</strong> alerte{{ $alertes->total() > 1 ? 's' : '' }} trouvée{{ $alertes->total() > 1 ? 's' : '' }}
+            <span class="history-counter">
+
+                {{ $alertes->total() }}
+
+                résultat{{ $alertes->total() > 1 ? 's' : '' }}
+
             </span>
-            @if(request('statut') || request('niveau_urgence'))
-                <span class="badge" style="background:rgba(255,59,48,0.12);color:#FF3B30;font-size:0.75rem;padding:5px 12px;border-radius:20px;">
-                    <i class="bi bi-funnel-fill me-1"></i> Filtres actifs
-                </span>
-            @endif
+
         </div>
 
-        <div class="table-responsive">
-            <table>
-                <thead>
-                    <tr>
-                        <th>#</th>
-                        @if(auth()->user()->role === 'administrateur')
-                            <th>Étudiant</th>
-                        @endif
-                        <th>Description</th>
-                        <th>Localisation</th>
-                        <th>Statut</th>
-                        <th>Urgence</th>
-                        <th>Date</th>
-                        <th class="text-center">Détail</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse($alertes as $alerte)
-                        @php
-                            $statusClass = match($alerte->statut) {
-                                'envoyee'  => 's-envoyee',
-                                'recue'    => 's-recue',
-                                'en_route' => 's-en_route',
-                                'arrivee'  => 's-arrivee',
-                                'terminee' => 's-terminee',
-                                'annulee'  => 's-annulee',
-                                default    => 's-terminee',
-                            };
-                            $statusLabel = match($alerte->statut) {
-                                'envoyee'  => 'Envoyée',
-                                'recue'    => 'Reçue',
-                                'en_route' => 'En route',
-                                'arrivee'  => 'Arrivée',
-                                'terminee' => 'Terminée',
-                                'annulee'  => 'Annulée',
-                                default    => $alerte->statut,
-                            };
-                            $urgClass = match($alerte->niveau_urgence) {
-                                'normale'  => 'u-normale',
-                                'elevee'   => 'u-elevee',
-                                'critique' => 'u-critique',
-                                default    => 'u-normale',
-                            };
-                            $urgLabel = match($alerte->niveau_urgence) {
-                                'normale'  => 'Normale',
-                                'elevee'   => 'Élevée',
-                                'critique' => 'Critique',
-                                default    => $alerte->niveau_urgence,
-                            };
-                        @endphp
-                        <tr>
-                            <td><strong style="color:#FF3B30;">#{{ $alerte->id }}</strong></td>
+        @if($alertes->count() > 0)
 
-                            @if(auth()->user()->role === 'administrateur')
-                                <td>
-                                    <strong>{{ $alerte->etudiant?->prenom }} {{ $alerte->etudiant?->nom }}</strong>
-                                    <br>
-                                    <small class="text-muted">{{ $alerte->etudiant?->code_permanent }}</small>
-                                </td>
+            {{-- =================================================
+                 DESKTOP
+            ================================================== --}}
+            <div class="history-desktop-table table-responsive">
+
+                <table
+                    class="history-table"
+                    style="min-width: 1050px;"
+                >
+
+                    <thead>
+
+                        <tr>
+
+                            <th>Alerte</th>
+
+                            @if($isAdmin)
+                                <th>Victime</th>
                             @endif
 
-                            <td>
-                                <span title="{{ $alerte->description_etat }}">
-                                    {{ Str::limit($alerte->description_etat, 55) }}
-                                </span>
-                            </td>
+                            <th>Description</th>
 
-                            <td>
-                                <i class="bi bi-geo-alt-fill text-muted me-1"></i>
-                                {{ Str::limit($alerte->localisation, 30) }}
-                            </td>
+                            <th>Localisation</th>
 
-                            <td>
-                                <span class="s-badge {{ $statusClass }}">
-                                    <span class="dot"></span>
-                                    {{ $statusLabel }}
-                                </span>
-                            </td>
+                            <th>État</th>
 
-                            <td>
-                                <span class="u-badge {{ $urgClass }}">{{ $urgLabel }}</span>
-                            </td>
+                            <th>Urgence</th>
 
-                            <td>
-                                <div style="font-size:0.83rem;font-weight:600;">
-                                    {{ $alerte->date_heure?->format('d/m/Y') }}
-                                </div>
-                                <small class="text-muted">
-                                    {{ $alerte->date_heure?->format('H:i') }}
-                                </small>
-                            </td>
+                            <th>Date</th>
 
-                            <td class="text-center">
-                                <a href="{{ route('alertes.show', $alerte->id) }}" class="btn-view">
-                                    <i class="bi bi-eye-fill"></i> Voir
-                                </a>
-                            </td>
+                            <th class="text-center">
+                                Détail
+                            </th>
+
                         </tr>
-                    @empty
+
+                    </thead>
+
+                    <tbody>
+
+                    @foreach($alertes as $alerte)
+
+                        @php
+                            /*
+                             * -----------------------------------------
+                             * Dernière intervention / intervention active
+                             * -----------------------------------------
+                             */
+
+                            $interventionActive =
+                                $alerte->interventions
+                                    ->first(
+                                        fn ($intervention) =>
+                                            $intervention->estActive()
+                                    );
+
+                            $derniereIntervention =
+                                $alerte->interventions->first();
+
+                            $intervention =
+                                $interventionActive
+                                ?? $derniereIntervention;
+
+                            /*
+                             * -----------------------------------------
+                             * Statut alerte V2
+                             * -----------------------------------------
+                             */
+
+                            $statutV2 =
+                                $alerte->statut_v2
+                                ?? 'soumise';
+
+                            $statutLabel =
+                                match($statutV2) {
+                                    'soumise' =>
+                                        'Soumise',
+
+                                    'validee' =>
+                                        'Validée',
+
+                                    'en_dispatch' =>
+                                        'Recherche ambulance',
+
+                                    'affectee' =>
+                                        'Ambulance affectée',
+
+                                    'cloturee' =>
+                                        'Clôturée',
+
+                                    'annulee' =>
+                                        'Annulée',
+
+                                    default =>
+                                        ucfirst(
+                                            str_replace(
+                                                '_',
+                                                ' ',
+                                                $statutV2
+                                            )
+                                        ),
+                                };
+
+                            /*
+                             * -----------------------------------------
+                             * Statut intervention
+                             * -----------------------------------------
+                             */
+
+                            $interventionLabel = null;
+                            $interventionCss = '';
+
+                            if ($intervention) {
+
+                                $interventionLabel =
+                                    $intervention->statut_label;
+
+                                $interventionCss =
+                                    match($intervention->statut) {
+
+                                        'affectee',
+                                        'acceptee',
+                                        'en_route',
+                                        'sur_place',
+                                        'prise_en_charge',
+                                        'en_transport'
+                                            => 'active',
+
+                                        'terminee'
+                                            => 'success',
+
+                                        'refusee',
+                                        'annulee'
+                                            => 'danger',
+
+                                        default
+                                            => '',
+                                    };
+                            }
+
+                            /*
+                             * -----------------------------------------
+                             * Urgence
+                             * -----------------------------------------
+                             */
+
+                            $niveau =
+                                $alerte->niveau_evalue
+                                ?? $alerte->niveau_signale
+                                ?? $alerte->niveau_urgence
+                                ?? 'normale';
+
+                            $urgenceCss =
+                                match($niveau) {
+                                    'critique' =>
+                                        'hu-critical',
+
+                                    'elevee' =>
+                                        'hu-high',
+
+                                    default =>
+                                        'hu-normal',
+                                };
+
+                            $urgenceLabel =
+                                match($niveau) {
+                                    'critique' =>
+                                        'Critique',
+
+                                    'elevee' =>
+                                        'Élevée',
+
+                                    default =>
+                                        'Normale',
+                                };
+
+                            /*
+                             * -----------------------------------------
+                             * Victime
+                             * -----------------------------------------
+                             */
+
+                            $victime =
+                                $alerte->victimeEtudiant
+                                ?? $alerte->etudiant;
+
+                            $victimeNom =
+                                trim(
+                                    (
+                                        $alerte->victime_prenom
+                                        ?? $victime?->prenom
+                                        ?? ''
+                                    )
+                                    . ' '
+                                    . (
+                                        $alerte->victime_nom
+                                        ?? $victime?->nom
+                                        ?? ''
+                                    )
+                                );
+                        @endphp
+
                         <tr>
-                            <td colspan="{{ auth()->user()->role === 'administrateur' ? 8 : 7 }}">
-                                <div class="empty-state">
-                                    <div class="icon">
-                                        <i class="bi bi-inbox-fill"></i>
-                                    </div>
-                                    <h5>Aucune alerte trouvée</h5>
-                                    <p>
-                                        @if(auth()->user()->role === 'etudiant')
-                                            Vous n'avez pas encore émis d'alerte.
-                                        @else
-                                            Aucune alerte ne correspond aux critères sélectionnés.
-                                        @endif
-                                    </p>
-                                    @if(auth()->user()->role === 'etudiant')
-                                        <a href="{{ route('alertes.create') }}" class="btn-new-alert mt-2" style="display:inline-flex;">
-                                            <i class="bi bi-exclamation-triangle-fill"></i> Déclencher une alerte
-                                        </a>
-                                    @endif
-                                </div>
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-    </div>
 
-    {{-- ── PAGINATION ── --}}
-    @if($alertes->hasPages())
-        <div class="d-flex justify-content-center mt-4">
-            {{ $alertes->appends(request()->query())->links() }}
-        </div>
-    @endif
+                            {{-- ALERTE --}}
+                            <td>
+
+                                <div class="history-ref">
+
+                                    <div class="history-ref-icon">
+                                        #{{ $alerte->id }}
+                                    </div>
+
+                                    <div>
+
+                                        <strong>
+                                            {{
+                                                $alerte->reference
+                                                ?? 'ALT-' . $alerte->id
+                                            }}
+                                        </strong>
+
+                                        <small>
+                                            {{
+                                                optional(
+                                                    $alerte->date_heure
+                                                )->format('H:i')
+                                            }}
+                                        </small>
+
+                                    </div>
+
+                                </div>
+
+                            </td>
+
+                            {{-- VICTIME ADMIN --}}
+                            @if($isAdmin)
+
+                                <td>
+
+                                    <strong
+                                        style="
+                                            color:
+                                                var(--history-slate-800);
+                                            font-size: .78rem;
+                                        "
+                                    >
+                                        {{
+                                            $victimeNom
+                                            ?: 'Non renseignée'
+                                        }}
+                                    </strong>
+
+                                    @if($victime?->code_permanent)
+
+                                        <div
+                                            style="
+                                                color:
+                                                    var(--history-slate-400);
+                                                font-size: .67rem;
+                                                margin-top: 2px;
+                                            "
+                                        >
+                                            {{
+                                                $victime->code_permanent
+                                            }}
+                                        </div>
+
+                                    @endif
+
+                                </td>
+
+                            @endif
+
+                            {{-- DESCRIPTION --}}
+                            <td>
+
+                                <div class="history-description">
+
+                                    {{
+                                        \Illuminate\Support\Str::limit(
+                                            $alerte->description_etat,
+                                            65
+                                        )
+                                    }}
+
+                                </div>
+
+                            </td>
+
+                            {{-- LOCALISATION --}}
+                            <td>
+
+                                <div class="history-location">
+
+                                    <i class="bi bi-geo-alt-fill"></i>
+
+                                    <span>
+                                        {{
+                                            \Illuminate\Support\Str::limit(
+                                                $alerte->localisation,
+                                                38
+                                            )
+                                        }}
+                                    </span>
+
+                                </div>
+
+                            </td>
+
+                            {{-- ETAT --}}
+                            <td>
+
+                                <div class="history-status-stack">
+
+                                    <span
+                                        class="
+                                            history-status
+                                            hs-{{ $statutV2 }}
+                                        "
+                                    >
+
+                                        <span class="dot"></span>
+
+                                        {{ $statutLabel }}
+
+                                    </span>
+
+                                    @if($intervention)
+
+                                        <span
+                                            class="
+                                                history-intervention-state
+                                                {{ $interventionCss }}
+                                            "
+                                        >
+
+                                            <i class="bi bi-truck"></i>
+
+                                            {{ $interventionLabel }}
+
+                                        </span>
+
+                                    @elseif(
+                                        in_array(
+                                            $statutV2,
+                                            [
+                                                'validee',
+                                                'en_dispatch',
+                                            ],
+                                            true
+                                        )
+                                    )
+
+                                        <span
+                                            class="
+                                                history-intervention-state
+                                                active
+                                            "
+                                        >
+
+                                            <i class="bi bi-search"></i>
+
+                                            Dispatch
+
+                                        </span>
+
+                                    @endif
+
+                                </div>
+
+                            </td>
+
+                            {{-- URGENCE --}}
+                            <td>
+
+                                <span
+                                    class="
+                                        history-urgency
+                                        {{ $urgenceCss }}
+                                    "
+                                >
+
+                                    <span class="dot"></span>
+
+                                    {{ $urgenceLabel }}
+
+                                </span>
+
+                            </td>
+
+                            {{-- DATE --}}
+                            <td>
+
+                                <div
+                                    style="
+                                        font-size: .76rem;
+                                        font-weight: 700;
+                                        color:
+                                            var(--history-slate-700);
+                                    "
+                                >
+                                    {{
+                                        optional(
+                                            $alerte->date_heure
+                                        )->format('d/m/Y')
+                                    }}
+                                </div>
+
+                                <div
+                                    style="
+                                        font-size: .67rem;
+                                        color:
+                                            var(--history-slate-400);
+                                    "
+                                >
+                                    {{
+                                        optional(
+                                            $alerte->date_heure
+                                        )->format('H:i')
+                                    }}
+                                </div>
+
+                            </td>
+
+                            {{-- ACTION --}}
+                            <td class="text-center">
+
+                                <a
+                                    href="{{
+                                        route(
+                                            'alertes.show',
+                                            $alerte->id
+                                        )
+                                    }}"
+                                    class="history-view-btn"
+                                    title="Voir l'alerte"
+                                >
+                                    <i class="bi bi-eye-fill"></i>
+                                </a>
+
+                            </td>
+
+                        </tr>
+
+                    @endforeach
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+            {{-- =================================================
+                 MOBILE
+            ================================================== --}}
+            <div class="history-mobile-list">
+
+                @foreach($alertes as $alerte)
+
+                    @php
+                        $interventionActive =
+                            $alerte->interventions
+                                ->first(
+                                    fn ($intervention) =>
+                                        $intervention->estActive()
+                                );
+
+                        $derniereIntervention =
+                            $alerte->interventions->first();
+
+                        $intervention =
+                            $interventionActive
+                            ?? $derniereIntervention;
+
+                        $statutV2 =
+                            $alerte->statut_v2
+                            ?? 'soumise';
+
+                        $statutLabel =
+                            match($statutV2) {
+                                'soumise' =>
+                                    'Soumise',
+
+                                'validee' =>
+                                    'Validée',
+
+                                'en_dispatch' =>
+                                    'Recherche ambulance',
+
+                                'affectee' =>
+                                    'Ambulance affectée',
+
+                                'cloturee' =>
+                                    'Clôturée',
+
+                                'annulee' =>
+                                    'Annulée',
+
+                                default =>
+                                    ucfirst(
+                                        str_replace(
+                                            '_',
+                                            ' ',
+                                            $statutV2
+                                        )
+                                    ),
+                            };
+
+                        $niveau =
+                            $alerte->niveau_evalue
+                            ?? $alerte->niveau_signale
+                            ?? $alerte->niveau_urgence
+                            ?? 'normale';
+
+                        $urgenceCss =
+                            match($niveau) {
+                                'critique' =>
+                                    'hu-critical',
+
+                                'elevee' =>
+                                    'hu-high',
+
+                                default =>
+                                    'hu-normal',
+                            };
+
+                        $urgenceLabel =
+                            match($niveau) {
+                                'critique' =>
+                                    'Critique',
+
+                                'elevee' =>
+                                    'Élevée',
+
+                                default =>
+                                    'Normale',
+                            };
+                    @endphp
+
+                    <article class="history-mobile-card">
+
+                        <div class="history-mobile-top">
+
+                            <div>
+
+                                <div class="history-mobile-ref">
+
+                                    {{
+                                        $alerte->reference
+                                        ?? '#'
+                                            . $alerte->id
+                                    }}
+
+                                </div>
+
+                                <div class="history-mobile-date">
+
+                                    {{
+                                        optional(
+                                            $alerte->date_heure
+                                        )->format(
+                                            'd/m/Y H:i'
+                                        )
+                                    }}
+
+                                </div>
+
+                            </div>
+
+                            <a
+                                href="{{
+                                    route(
+                                        'alertes.show',
+                                        $alerte->id
+                                    )
+                                }}"
+                                class="history-view-btn"
+                            >
+                                <i class="bi bi-eye-fill"></i>
+                            </a>
+
+                        </div>
+
+                        <div class="history-mobile-description">
+
+                            {{
+                                \Illuminate\Support\Str::limit(
+                                    $alerte->description_etat,
+                                    110
+                                )
+                            }}
+
+                        </div>
+
+                        <div class="history-mobile-location">
+
+                            <i class="bi bi-geo-alt-fill"></i>
+
+                            <span>
+                                {{
+                                    \Illuminate\Support\Str::limit(
+                                        $alerte->localisation,
+                                        65
+                                    )
+                                }}
+                            </span>
+
+                        </div>
+
+                        <div class="history-mobile-meta">
+
+                            <span
+                                class="
+                                    history-status
+                                    hs-{{ $statutV2 }}
+                                "
+                            >
+
+                                <span class="dot"></span>
+
+                                {{ $statutLabel }}
+
+                            </span>
+
+                            <span
+                                class="
+                                    history-urgency
+                                    {{ $urgenceCss }}
+                                "
+                            >
+
+                                <span class="dot"></span>
+
+                                {{ $urgenceLabel }}
+
+                            </span>
+
+                        </div>
+
+                        <div class="history-mobile-bottom">
+
+                            <div>
+
+                                @if($intervention)
+
+                                    <span
+                                        class="
+                                            history-intervention-state
+                                        "
+                                    >
+
+                                        <i class="bi bi-truck"></i>
+
+                                        {{
+                                            $intervention
+                                                ->statut_label
+                                        }}
+
+                                    </span>
+
+                                @elseif(
+                                    in_array(
+                                        $statutV2,
+                                        [
+                                            'validee',
+                                            'en_dispatch',
+                                        ],
+                                        true
+                                    )
+                                )
+
+                                    <span
+                                        class="
+                                            history-intervention-state
+                                            active
+                                        "
+                                    >
+                                        <i class="bi bi-search"></i>
+
+                                        Dispatch en cours
+                                    </span>
+
+                                @endif
+
+                            </div>
+
+                        </div>
+
+                    </article>
+
+                @endforeach
+
+            </div>
+
+            {{-- =================================================
+                 PAGINATION
+            ================================================== --}}
+            <div class="history-pagination">
+
+                <div class="history-page-info">
+
+                    Affichage de
+
+                    <strong>
+                        {{ $alertes->firstItem() ?? 0 }}
+                    </strong>
+
+                    à
+
+                    <strong>
+                        {{ $alertes->lastItem() ?? 0 }}
+                    </strong>
+
+                    sur
+
+                    <strong>
+                        {{ $alertes->total() }}
+                    </strong>
+
+                    résultat(s)
+
+                </div>
+
+                <div>
+                    {{
+                        $alertes
+                            ->appends(
+                                request()->query()
+                            )
+                            ->links(
+                                'pagination::bootstrap-5'
+                            )
+                    }}
+                </div>
+
+            </div>
+
+        @else
+
+            {{-- =================================================
+                 VIDE
+            ================================================== --}}
+            <div class="history-empty">
+
+                <div class="history-empty-icon">
+                    <i class="bi bi-clock-history"></i>
+                </div>
+
+                <h5>
+                    Aucun historique trouvé
+                </h5>
+
+                <p>
+                    @if($isStudent)
+
+                        Aucune de vos alertes ne correspond
+                        actuellement aux critères sélectionnés.
+
+                    @elseif($isAmbulancier)
+
+                        Aucune intervention passée ne correspond
+                        aux critères sélectionnés.
+
+                    @else
+
+                        Aucun résultat ne correspond aux filtres.
+
+                    @endif
+                </p>
+
+                @if($isStudent)
+
+                    <a
+                        href="{{ route('alertes.create') }}"
+                        class="history-create mt-2"
+                    >
+                        <i class="bi bi-exclamation-triangle-fill"></i>
+
+                        Déclencher une alerte
+                    </a>
+
+                @endif
+
+            </div>
+
+        @endif
+
+    </section>
 
 </div>
 @endsection

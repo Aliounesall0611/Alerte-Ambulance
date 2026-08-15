@@ -2,311 +2,2114 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AffectationService;
 use App\Models\Ambulance;
+use App\Models\Intervention;
 use App\Models\LogSysteme;
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+use RuntimeException;
+use Throwable;
 
 class AmbulanceController extends Controller
 {
-    /**
-     * Afficher la liste des ambulances (VUE WEB)
-     */
+    /*
+    |--------------------------------------------------------------------------
+    | LISTE DES AMBULANCES
+    |--------------------------------------------------------------------------
+    */
+
     public function index(Request $request)
-    {
-        $query = Ambulance::with(['chauffeur']);
+{
+    $user =
+        $request->user();
 
-        // Filtres
-        if ($request->has('statut')) {
-            $query->where('statut', $request->statut);
-        }
+    /*
+    |--------------------------------------------------------------------------
+    | REQUÊTE PRINCIPALE
+    |--------------------------------------------------------------------------
+    */
 
-        if ($request->has('search')) {
-            $query->where(function($q) use ($request) {
-                $q->where('immatriculation', 'LIKE', "%{$request->search}%")
-                  ->orWhere('marque', 'LIKE', "%{$request->search}%")
-                  ->orWhere('modele', 'LIKE', "%{$request->search}%");
-            });
-        }
+    $query =
+        Ambulance::query()
+            ->with([
+                /*
+                 * Compatibilité V1 temporaire.
+                 */
+                'chauffeur',
 
-        $ambulances = $query->orderBy('created_at', 'desc')->paginate(15);
+                /*
+                 * Affectation de service active V2.
+                 *
+                 * On ne charge plus tout l'historique
+                 * inutilement pour la liste.
+                 */
+                'affectationsService' => function ($query) {
+                    $query
+                        ->actives()
+                        ->with('ambulancier')
+                        ->latest('debut_service');
+                },
 
-        // Statistiques pour la vue
-        $stats = [
-            'total' => Ambulance::count(),
-            'disponibles' => Ambulance::disponible()->count(),
-            'en_service' => Ambulance::enService()->count(),
-            'hors_service' => Ambulance::where('statut', 'hors_service')->count(),
-            'maintenance' => Ambulance::where('statut', 'en_maintenance')->count(),
-        ];
+                /*
+                 * Quelques interventions récentes.
+                 *
+                 * Utile pour les informations opérationnelles
+                 * sans charger tout l'historique.
+                 */
+                'interventions' => function ($query) {
+                    $query
+                        ->with([
+                            'alerte',
+                            'ambulancier',
+                        ])
+                        ->latest('affectee_at')
+                        ->limit(5);
+                },
+            ]);
 
-        return view('ambulances.index', compact('ambulances', 'stats'));
+    /*
+    |--------------------------------------------------------------------------
+    | VISIBILITÉ
+    |--------------------------------------------------------------------------
+    |
+    | Administrateur :
+    |     accès à tout le parc.
+    |
+    | Ambulancier :
+    |     uniquement les ambulances avec lesquelles
+    |     il possède ou a possédé une affectation.
+    |
+    | Autres rôles :
+    |     accès refusé.
+    |
+    */
+
+    if ($user->isAmbulancier()) {
+
+        $query->whereHas(
+            'affectationsService',
+            function ($query) use ($user) {
+                $query->where(
+                    'ambulancier_user_id',
+                    $user->id
+                );
+            }
+        );
+
+    } elseif (!$user->isAdmin()) {
+
+        abort(
+            403,
+            'Vous n’avez pas accès à la gestion des ambulances.'
+        );
     }
 
-    /**
-     * Ambulances disponibles (API)
+    /*
+    |--------------------------------------------------------------------------
+    | FILTRES V2
+    |--------------------------------------------------------------------------
+    */
+
+    if ($request->filled('statut_technique')) {
+
+        $query->where(
+            'statut_technique',
+            $request->input(
+                'statut_technique'
+            )
+        );
+    }
+
+    if ($request->filled('statut_disponibilite')) {
+
+        $query->where(
+            'statut_disponibilite',
+            $request->input(
+                'statut_disponibilite'
+            )
+        );
+    }
+
+    /*
+     * Compatibilité V1 temporaire.
+     *
+     * À supprimer une fois toutes les anciennes vues
+     * et API complètement migrées.
      */
-    public function disponibles()
+    if ($request->filled('statut')) {
+
+        $query->where(
+            'statut',
+            $request->input(
+                'statut'
+            )
+        );
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | RECHERCHE
+    |--------------------------------------------------------------------------
+    */
+
+    if ($request->filled('search')) {
+
+        $search =
+            trim(
+                (string) $request->input(
+                    'search'
+                )
+            );
+
+        if ($search !== '') {
+
+            $query->where(
+                function ($query) use ($search) {
+
+                    $query
+                        ->where(
+                            'immatriculation',
+                            'ILIKE',
+                            '%' . $search . '%'
+                        )
+                        ->orWhere(
+                            'marque',
+                            'ILIKE',
+                            '%' . $search . '%'
+                        )
+                        ->orWhere(
+                            'modele',
+                            'ILIKE',
+                            '%' . $search . '%'
+                        );
+                }
+            );
+        }
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | MAINTENANCE À VENIR
+    |--------------------------------------------------------------------------
+    */
+
+    if (
+        $request->boolean(
+            'maintenance_requise'
+        )
+    ) {
+
+        $query->maintenanceRequise();
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | PAGINATION
+    |--------------------------------------------------------------------------
+    */
+
+    $ambulances =
+        $query
+            ->orderByDesc('created_at')
+            ->paginate(15)
+            ->withQueryString();
+
+    /*
+    |--------------------------------------------------------------------------
+    | REQUÊTE DE BASE POUR LES STATISTIQUES
+    |--------------------------------------------------------------------------
+    |
+    | Les statistiques respectent exactement
+    | la visibilité métier de l'utilisateur.
+    |
+    */
+
+    $statsQuery =
+        Ambulance::query();
+
+    if ($user->isAmbulancier()) {
+
+        $statsQuery->whereHas(
+            'affectationsService',
+            function ($query) use ($user) {
+
+                $query->where(
+                    'ambulancier_user_id',
+                    $user->id
+                );
+            }
+        );
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | STATISTIQUES V2
+    |--------------------------------------------------------------------------
+    */
+
+    $stats = [
+
+        'total' =>
+            (clone $statsQuery)
+                ->count(),
+
+        'operationnelles' =>
+            (clone $statsQuery)
+                ->where(
+                    'statut_technique',
+                    'operationnelle'
+                )
+                ->count(),
+
+        /*
+         * Disponible signifie :
+         *
+         * - techniquement opérationnelle ;
+         * - statut_disponibilite = disponible.
+         *
+         * On utilise donc directement le scope métier.
+         */
+        'disponibles' =>
+            (clone $statsQuery)
+                ->disponible()
+                ->count(),
+
+        'en_intervention' =>
+            (clone $statsQuery)
+                ->where(
+                    'statut_disponibilite',
+                    'en_intervention'
+                )
+                ->count(),
+
+        'indisponibles' =>
+            (clone $statsQuery)
+                ->where(
+                    'statut_disponibilite',
+                    'indisponible'
+                )
+                ->count(),
+
+        'maintenance' =>
+            (clone $statsQuery)
+                ->where(
+                    'statut_technique',
+                    'maintenance'
+                )
+                ->count(),
+
+        'hors_service' =>
+            (clone $statsQuery)
+                ->where(
+                    'statut_technique',
+                    'hors_service'
+                )
+                ->count(),
+
+        'maintenance_requise' =>
+            (clone $statsQuery)
+                ->maintenanceRequise()
+                ->count(),
+    ];
+
+    /*
+    |--------------------------------------------------------------------------
+    | VUE
+    |--------------------------------------------------------------------------
+    */
+
+    return view(
+        'ambulances.index',
+        compact(
+            'ambulances',
+            'stats'
+        )
+    );
+}
+    /*
+    |--------------------------------------------------------------------------
+    | AMBULANCES DISPONIBLES
+    |--------------------------------------------------------------------------
+    */
+
+    public function disponibles(Request $request)
     {
-        $ambulances = Ambulance::disponible()
-                              ->with(['chauffeur'])
-                              ->get();
+        $user =
+            $request->user();
+
+        if (
+            !$user->isAdmin()
+            && !$user->isAmbulancier()
+        ) {
+            return response()->json([
+                'success' =>
+                    false,
+
+                'message' =>
+                    'Accès non autorisé.',
+            ], 403);
+        }
+
+        $ambulances =
+            Ambulance::query()
+                ->disponible()
+                ->with([
+                    'affectationsService' => function ($query) {
+                        $query
+                            ->with('ambulancier')
+                            ->actives()
+                            ->latest('debut_service');
+                    },
+                ])
+                ->whereNotNull('latitude')
+                ->whereNotNull('longitude')
+                ->orderBy('immatriculation')
+                ->get();
 
         return response()->json([
-            'success' => true,
-            'data' => $ambulances
+            'success' =>
+                true,
+
+            'data' =>
+                $ambulances,
         ]);
     }
 
-    /**
-     * Formulaire de création (VUE WEB)
-     */
-    public function create()
+    /*
+    |--------------------------------------------------------------------------
+    | FORMULAIRE DE CRÉATION
+    |--------------------------------------------------------------------------
+    */
+
+    public function create(Request $request)
     {
-        $chauffeurs = User::ambulanciers()->actifs()->get();
-        return view('ambulances.create', compact('chauffeurs'));
+        $user =
+            $request->user();
+
+        if (!$user->isAdmin()) {
+            abort(
+                403,
+                'Seul un administrateur peut créer une ambulance.'
+            );
+        }
+
+        /*
+         * chauffeur_id est encore affichable pour compatibilité V1,
+         * mais la vraie affectation métier V2 passe par AffectationService.
+         */
+        $chauffeurs =
+            User::query()
+                ->where(
+                    'role',
+                    'ambulancier'
+                )
+                ->where(
+                    'is_active',
+                    true
+                )
+                ->orderBy('name')
+                ->get();
+
+        return view(
+            'ambulances.create',
+            compact(
+                'chauffeurs'
+            )
+        );
     }
 
-    /**
-     * Créer une ambulance (VUE WEB - Redirection)
-     */
+    /*
+    |--------------------------------------------------------------------------
+    | CRÉER UNE AMBULANCE
+    |--------------------------------------------------------------------------
+    */
+
     public function store(Request $request)
     {
-        $validator = Validator::make($request->all(), [
-            'immatriculation' => 'required|string|max:20|unique:ambulances',
-            'marque' => 'required|string|max:100',
-            'modele' => 'required|string|max:100',
-            'annee_fabrication' => 'nullable|integer|min:1900|max:' . date('Y'),
-            'capacite' => 'nullable|integer|min:1',
-            'equipements' => 'nullable|array',
-            'chauffeur_id' => 'nullable|exists:users,id'
-        ]);
+        $user =
+            $request->user();
+
+        if (!$user->isAdmin()) {
+            return $this->errorResponse(
+                $request,
+                'Seul un administrateur peut créer une ambulance.',
+                403
+            );
+        }
+
+        $validator =
+            Validator::make(
+                $request->all(),
+                [
+                    'immatriculation' => [
+                        'required',
+                        'string',
+                        'max:30',
+                        'unique:ambulances,immatriculation',
+                    ],
+
+                    'marque' => [
+                        'required',
+                        'string',
+                        'max:100',
+                    ],
+
+                    'modele' => [
+                        'required',
+                        'string',
+                        'max:100',
+                    ],
+
+                    'annee_fabrication' => [
+                        'nullable',
+                        'integer',
+                        'min:1900',
+                        'max:' . now()->year,
+                    ],
+
+                    'kilometrage' => [
+                        'nullable',
+                        'integer',
+                        'min:0',
+                    ],
+
+                    'capacite' => [
+                        'nullable',
+                        'integer',
+                        'min:1',
+                        'max:50',
+                    ],
+
+                    /*
+                     * Compatibilité V1.
+                     */
+                    'equipements' => [
+                        'nullable',
+                        'array',
+                    ],
+
+                    'chauffeur_id' => [
+                        'nullable',
+                        'integer',
+                        'exists:users,id',
+                    ],
+
+                    /*
+                     * V2.
+                     */
+                    'statut_technique' => [
+                        'nullable',
+                        Rule::in(
+                            Ambulance::STATUTS_TECHNIQUES
+                        ),
+                    ],
+
+                    'statut_disponibilite' => [
+                        'nullable',
+                        Rule::in(
+                            Ambulance::STATUTS_DISPONIBILITE
+                        ),
+                    ],
+
+                    'derniere_maintenance' => [
+                        'nullable',
+                        'date',
+                    ],
+
+                    'prochaine_maintenance' => [
+                        'nullable',
+                        'date',
+                        'after_or_equal:derniere_maintenance',
+                    ],
+
+                    'latitude' => [
+                        'nullable',
+                        'numeric',
+                        'between:-90,90',
+                    ],
+
+                    'longitude' => [
+                        'nullable',
+                        'numeric',
+                        'between:-180,180',
+                    ],
+                ]
+            );
 
         if ($validator->fails()) {
-            return back()
-                ->withErrors($validator)
-                ->withInput();
+            return $this->validationErrorResponse(
+                $request,
+                $validator->errors()
+            );
         }
 
         try {
-            if ($request->has('chauffeur_id') && $request->chauffeur_id) {
-                $chauffeur = User::find($request->chauffeur_id);
-                if (!$chauffeur || !$chauffeur->isAmbulancier()) {
-                    return back()
-                        ->withErrors(['chauffeur_id' => 'L\'utilisateur sélectionné n\'est pas un ambulancier'])
-                        ->withInput();
+            $validated =
+                $validator->validated();
+
+            /*
+             * Vérifier chauffeur V1.
+             */
+            if (
+                !empty(
+                    $validated['chauffeur_id']
+                )
+            ) {
+                $chauffeur =
+                    User::find(
+                        $validated['chauffeur_id']
+                    );
+
+                if (
+                    !$chauffeur
+                    || !$chauffeur->isAmbulancier()
+                    || !$chauffeur->is_active
+                ) {
+                    return $this->errorResponse(
+                        $request,
+                        'Le chauffeur sélectionné doit être un ambulancier actif.',
+                        422,
+                        'chauffeur_id'
+                    );
                 }
             }
 
-            $ambulance = Ambulance::create($request->all());
+            $ambulance =
+                DB::transaction(
+                    function () use (
+                        $validated
+                    ) {
+                        /*
+                         * Valeurs V2 par défaut.
+                         */
+                        $statutTechnique =
+                            $validated[
+                                'statut_technique'
+                            ]
+                            ?? 'operationnelle';
 
-            LogSysteme::enregistrer(
-                'create_ambulance',
-                'ambulances',
-                ['ambulance_id' => $ambulance->id]
+                        $statutDisponibilite =
+                            $validated[
+                                'statut_disponibilite'
+                            ]
+                            ?? 'disponible';
+
+                        /*
+                         * Une ambulance non opérationnelle
+                         * ne doit jamais être disponible.
+                         */
+                        if (
+                            $statutTechnique
+                            !== 'operationnelle'
+                        ) {
+                            $statutDisponibilite =
+                                'indisponible';
+                        }
+
+                        $ambulance =
+                            Ambulance::create([
+                                'immatriculation' =>
+                                    strtoupper(
+                                        trim(
+                                            $validated[
+                                                'immatriculation'
+                                            ]
+                                        )
+                                    ),
+
+                                'marque' =>
+                                    trim(
+                                        $validated[
+                                            'marque'
+                                        ]
+                                    ),
+
+                                'modele' =>
+                                    trim(
+                                        $validated[
+                                            'modele'
+                                        ]
+                                    ),
+
+                                'annee_fabrication' =>
+                                    $validated[
+                                        'annee_fabrication'
+                                    ]
+                                    ?? null,
+
+                                'kilometrage' =>
+                                    $validated[
+                                        'kilometrage'
+                                    ]
+                                    ?? 0,
+
+                                'capacite' =>
+                                    $validated[
+                                        'capacite'
+                                    ]
+                                    ?? 6,
+
+                                'equipements' =>
+                                    $validated[
+                                        'equipements'
+                                    ]
+                                    ?? null,
+
+                                /*
+                                 * Compatibilité V1.
+                                 */
+                                'chauffeur_id' =>
+                                    $validated[
+                                        'chauffeur_id'
+                                    ]
+                                    ?? null,
+
+                                /*
+                                 * V2.
+                                 */
+                                'statut_technique' =>
+                                    $statutTechnique,
+
+                                'statut_disponibilite' =>
+                                    $statutDisponibilite,
+
+                                /*
+                                 * Synchronisation V1.
+                                 */
+                                'statut' =>
+                                    $this
+                                        ->convertirStatutV2VersV1(
+                                            $statutTechnique,
+                                            $statutDisponibilite
+                                        ),
+
+                                'derniere_maintenance' =>
+                                    $validated[
+                                        'derniere_maintenance'
+                                    ]
+                                    ?? null,
+
+                                'prochaine_maintenance' =>
+                                    $validated[
+                                        'prochaine_maintenance'
+                                    ]
+                                    ?? null,
+
+                                'latitude' =>
+                                    $validated[
+                                        'latitude'
+                                    ]
+                                    ?? null,
+
+                                'longitude' =>
+                                    $validated[
+                                        'longitude'
+                                    ]
+                                    ?? null,
+
+                                'position_updated_at' =>
+                                    isset(
+                                        $validated['latitude'],
+                                        $validated['longitude']
+                                    )
+                                        ? now()
+                                        : null,
+                            ]);
+
+                        LogSysteme::enregistrer(
+                            'create_ambulance',
+                            'ambulances',
+                            [
+                                'ambulance_id' =>
+                                    $ambulance->id,
+
+                                'statut_technique' =>
+                                    $ambulance
+                                        ->statut_technique,
+
+                                'statut_disponibilite' =>
+                                    $ambulance
+                                        ->statut_disponibilite,
+                            ]
+                        );
+
+                        return $ambulance;
+                    },
+                    attempts: 3
+                );
+
+            if (
+                $request->expectsJson()
+                || $request->is('api/*')
+            ) {
+                return response()->json([
+                    'success' =>
+                        true,
+
+                    'message' =>
+                        'Ambulance créée avec succès.',
+
+                    'data' =>
+                        $ambulance,
+                ], 201);
+            }
+
+            return redirect()
+                ->route(
+                    'ambulances.index'
+                )
+                ->with(
+                    'success',
+                    'Ambulance '
+                    . $ambulance->immatriculation
+                    . ' créée avec succès.'
+                );
+
+        } catch (Throwable $e) {
+            Log::error(
+                'Création ambulance impossible',
+                [
+                    'user_id' =>
+                        $user->id,
+
+                    'error' =>
+                        $e->getMessage(),
+                ]
             );
 
-            return redirect()
-                ->route('ambulances.index')
-                ->with('success', '✅ Ambulance ' . $ambulance->immatriculation . ' créée avec succès !');
-
-        } catch (\Exception $e) {
-            return back()
-                ->withErrors(['error' => 'Erreur lors de la création: ' . $e->getMessage()])
-                ->withInput();
+            return $this->errorResponse(
+                $request,
+                'Erreur lors de la création de l’ambulance : '
+                . $e->getMessage(),
+                500
+            );
         }
     }
 
-    /**
-     * Afficher une ambulance (VUE WEB)
-     */
-    public function show($id)
-    {
-        $ambulance = Ambulance::with(['chauffeur', 'alertes' => function($query) {
-            $query->latest()->limit(10);
-        }])->findOrFail($id);
+    /*
+    |--------------------------------------------------------------------------
+    | AFFICHER UNE AMBULANCE
+    |--------------------------------------------------------------------------
+    */
 
-        return view('ambulances.show', compact('ambulance'));
+   public function show($id)
+{
+    $user =
+        request()->user();
+
+    $query =
+        Ambulance::query()
+            ->with([
+                /*
+                 * Compatibilité V1.
+                 */
+                'chauffeur',
+
+                /*
+                 * Équipements normalisés V2.
+                 */
+                'equipementsV2',
+
+                /*
+                 * Affectations de service.
+                 */
+                'affectationsService' => function ($query) {
+                    $query
+                        ->with(
+                            'ambulancier'
+                        )
+                        ->latest(
+                            'debut_service'
+                        );
+                },
+
+                /*
+                 * Interventions récentes.
+                 */
+                'interventions' => function ($query) {
+                    $query
+                        ->with([
+                            'alerte',
+                            'ambulancier',
+                        ])
+                        ->latest(
+                            'affectee_at'
+                        )
+                        ->latest(
+                            'id'
+                        )
+                        ->limit(10);
+                },
+            ]);
+
+    /*
+    |--------------------------------------------------------------------------
+    | VISIBILITÉ
+    |--------------------------------------------------------------------------
+    */
+
+    if ($user->isAmbulancier()) {
+
+        $query->whereHas(
+            'affectationsService',
+            function ($query) use ($user) {
+
+                $query->where(
+                    'ambulancier_user_id',
+                    $user->id
+                );
+            }
+        );
+
+    } elseif (!$user->isAdmin()) {
+
+        abort(
+            403,
+            'Vous n’avez pas accès à cette ambulance.'
+        );
     }
 
-    /**
-     * Formulaire d'édition (VUE WEB)
-     */
-    public function edit($id)
-    {
-        $ambulance = Ambulance::with('chauffeur')->findOrFail($id);
-        $chauffeurs = User::ambulanciers()->actifs()->get();
-        return view('ambulances.edit', compact('ambulance', 'chauffeurs'));
-    }
+    /*
+    |--------------------------------------------------------------------------
+    | AMBULANCE
+    |--------------------------------------------------------------------------
+    */
 
-    /**
-     * Mettre à jour une ambulance (VUE WEB - Redirection)
-     */
-    public function update(Request $request, $id)
-    {
-        $ambulance = Ambulance::find($id);
+    $ambulance =
+        $query->findOrFail(
+            $id
+        );
 
-        if (!$ambulance) {
-            return redirect()
-                ->route('ambulances.index')
-                ->with('error', 'Ambulance non trouvée');
+    return view(
+        'ambulances.show',
+        compact(
+            'ambulance'
+        )
+    );
+}
+
+    /*
+    |--------------------------------------------------------------------------
+    | FORMULAIRE D'ÉDITION
+    |--------------------------------------------------------------------------
+    */
+
+    public function edit(
+        Request $request,
+        $id
+    ) {
+        if (!$request->user()->isAdmin()) {
+            abort(
+                403,
+                'Seul un administrateur peut modifier une ambulance.'
+            );
         }
 
-        $validator = Validator::make($request->all(), [
-            'immatriculation' => 'sometimes|string|max:20|unique:ambulances,immatriculation,' . $id,
-            'marque' => 'sometimes|string|max:100',
-            'modele' => 'sometimes|string|max:100',
-            'annee_fabrication' => 'nullable|integer|min:1900|max:' . date('Y'),
-            'capacite' => 'nullable|integer|min:1',
-            'equipements' => 'nullable|array',
-            'chauffeur_id' => 'nullable|exists:users,id'
-        ]);
+        $ambulance =
+            Ambulance::query()
+                ->with([
+                    'chauffeur',
+                    'affectationsService.ambulancier',
+                ])
+                ->findOrFail(
+                    $id
+                );
+
+        $chauffeurs =
+            User::query()
+                ->where(
+                    'role',
+                    'ambulancier'
+                )
+                ->where(
+                    'is_active',
+                    true
+                )
+                ->orderBy('name')
+                ->get();
+
+        return view(
+            'ambulances.edit',
+            compact(
+                'ambulance',
+                'chauffeurs'
+            )
+        );
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | METTRE À JOUR UNE AMBULANCE
+    |--------------------------------------------------------------------------
+    */
+
+    public function update(
+        Request $request,
+        $id
+    ) {
+        $user =
+            $request->user();
+
+        if (!$user->isAdmin()) {
+            return $this->errorResponse(
+                $request,
+                'Seul un administrateur peut modifier une ambulance.',
+                403
+            );
+        }
+
+        $ambulance =
+            Ambulance::findOrFail(
+                $id
+            );
+
+        $validator =
+            Validator::make(
+                $request->all(),
+                [
+                    'immatriculation' => [
+                        'sometimes',
+                        'required',
+                        'string',
+                        'max:30',
+                        Rule::unique(
+                            'ambulances',
+                            'immatriculation'
+                        )->ignore(
+                            $ambulance->id
+                        ),
+                    ],
+
+                    'marque' => [
+                        'sometimes',
+                        'required',
+                        'string',
+                        'max:100',
+                    ],
+
+                    'modele' => [
+                        'sometimes',
+                        'required',
+                        'string',
+                        'max:100',
+                    ],
+
+                    'annee_fabrication' => [
+                        'nullable',
+                        'integer',
+                        'min:1900',
+                        'max:' . now()->year,
+                    ],
+
+                    'kilometrage' => [
+                        'nullable',
+                        'integer',
+                        'min:0',
+                    ],
+
+                    'capacite' => [
+                        'nullable',
+                        'integer',
+                        'min:1',
+                        'max:50',
+                    ],
+
+                    'equipements' => [
+                        'nullable',
+                        'array',
+                    ],
+
+                    /*
+                     * Compatibilité V1.
+                     */
+                    'chauffeur_id' => [
+                        'nullable',
+                        'integer',
+                        'exists:users,id',
+                    ],
+
+                    /*
+                     * V2.
+                     */
+                    'statut_technique' => [
+                        'sometimes',
+                        Rule::in(
+                            Ambulance::STATUTS_TECHNIQUES
+                        ),
+                    ],
+
+                    'statut_disponibilite' => [
+                        'sometimes',
+                        Rule::in(
+                            Ambulance::STATUTS_DISPONIBILITE
+                        ),
+                    ],
+
+                    'derniere_maintenance' => [
+                        'nullable',
+                        'date',
+                    ],
+
+                    'prochaine_maintenance' => [
+                        'nullable',
+                        'date',
+                    ],
+
+                    'latitude' => [
+                        'nullable',
+                        'numeric',
+                        'between:-90,90',
+                    ],
+
+                    'longitude' => [
+                        'nullable',
+                        'numeric',
+                        'between:-180,180',
+                    ],
+                ]
+            );
 
         if ($validator->fails()) {
-            return back()
-                ->withErrors($validator)
-                ->withInput();
+            return $this->validationErrorResponse(
+                $request,
+                $validator->errors()
+            );
         }
 
         try {
-            if ($request->has('chauffeur_id') && $request->chauffeur_id) {
-                $chauffeur = User::find($request->chauffeur_id);
-                if (!$chauffeur || !$chauffeur->isAmbulancier()) {
-                    return back()
-                        ->withErrors(['chauffeur_id' => 'L\'utilisateur sélectionné n\'est pas un ambulancier'])
-                        ->withInput();
+            $validated =
+                $validator->validated();
+
+            /*
+             * Chauffeur V1.
+             */
+            if (
+                array_key_exists(
+                    'chauffeur_id',
+                    $validated
+                )
+                && $validated['chauffeur_id']
+            ) {
+                $chauffeur =
+                    User::find(
+                        $validated['chauffeur_id']
+                    );
+
+                if (
+                    !$chauffeur
+                    || !$chauffeur->isAmbulancier()
+                    || !$chauffeur->is_active
+                ) {
+                    return $this->errorResponse(
+                        $request,
+                        'Le chauffeur sélectionné doit être un ambulancier actif.',
+                        422,
+                        'chauffeur_id'
+                    );
                 }
             }
 
-            $ambulance->update($request->all());
+            $ancienEtat =
+                $ambulance->only([
+                    'immatriculation',
+                    'marque',
+                    'modele',
+                    'statut',
+                    'statut_technique',
+                    'statut_disponibilite',
+                    'chauffeur_id',
+                    'kilometrage',
+                    'capacite',
+                    'latitude',
+                    'longitude',
+                ]);
 
-            LogSysteme::enregistrer(
-                'update_ambulance',
-                'ambulances',
-                ['ambulance_id' => $ambulance->id]
-            );
+            $ambulance =
+                DB::transaction(
+                    function () use (
+                        $ambulance,
+                        $validated,
+                        $ancienEtat
+                    ) {
+                        $ambulance =
+                            Ambulance::query()
+                                ->lockForUpdate()
+                                ->findOrFail(
+                                    $ambulance->id
+                                );
+
+                        /*
+                         * Une ambulance en intervention ne peut pas
+                         * être rendue artificiellement disponible
+                         * par le formulaire administratif.
+                         */
+                        $interventionActive =
+                            $ambulance
+                                ->interventions()
+                                ->actives()
+                                ->exists();
+
+                        $statutTechnique =
+                            $validated[
+                                'statut_technique'
+                            ]
+                            ?? $ambulance
+                                ->statut_technique;
+
+                        $statutDisponibilite =
+                            $validated[
+                                'statut_disponibilite'
+                            ]
+                            ?? $ambulance
+                                ->statut_disponibilite;
+
+                        /*
+                         * Non opérationnelle =
+                         * jamais disponible.
+                         */
+                        if (
+                            $statutTechnique
+                            !== 'operationnelle'
+                        ) {
+                            $statutDisponibilite =
+                                'indisponible';
+                        }
+
+                        /*
+                         * Intervention active =
+                         * en_intervention obligatoire.
+                         */
+                        if ($interventionActive) {
+                            $statutDisponibilite =
+                                'en_intervention';
+                        }
+
+                        $data =
+                            $validated;
+
+                        $data[
+                            'statut_technique'
+                        ] =
+                            $statutTechnique;
+
+                        $data[
+                            'statut_disponibilite'
+                        ] =
+                            $statutDisponibilite;
+
+                        /*
+                         * Synchronisation V1.
+                         */
+                        $data['statut'] =
+                            $this
+                                ->convertirStatutV2VersV1(
+                                    $statutTechnique,
+                                    $statutDisponibilite
+                                );
+
+                        if (
+                            isset(
+                                $validated['immatriculation']
+                            )
+                        ) {
+                            $data[
+                                'immatriculation'
+                            ] =
+                                strtoupper(
+                                    trim(
+                                        $validated[
+                                            'immatriculation'
+                                        ]
+                                    )
+                                );
+                        }
+
+                        if (
+                            array_key_exists(
+                                'latitude',
+                                $validated
+                            )
+                            ||
+                            array_key_exists(
+                                'longitude',
+                                $validated
+                            )
+                        ) {
+                            if (
+                                $data['latitude']
+                                    ?? $ambulance->latitude
+                            ) {
+                                /*
+                                 * Le timestamp est surtout pertinent
+                                 * lorsqu'une position exploitable existe.
+                                 */
+                                if (
+                                    (
+                                        $data['latitude']
+                                        ?? $ambulance->latitude
+                                    ) !== null
+                                    &&
+                                    (
+                                        $data['longitude']
+                                        ?? $ambulance->longitude
+                                    ) !== null
+                                ) {
+                                    $data[
+                                        'position_updated_at'
+                                    ] =
+                                        now();
+                                }
+                            }
+                        }
+
+                        $ambulance->update(
+                            $data
+                        );
+
+                        LogSysteme::enregistrer(
+                            'update_ambulance',
+                            'ambulances',
+                            [
+                                'ambulance_id' =>
+                                    $ambulance->id,
+
+                                'ancien_etat' =>
+                                    $ancienEtat,
+
+                                'nouvel_etat' =>
+                                    $ambulance
+                                        ->fresh()
+                                        ->only([
+                                            'immatriculation',
+                                            'marque',
+                                            'modele',
+                                            'statut',
+                                            'statut_technique',
+                                            'statut_disponibilite',
+                                            'chauffeur_id',
+                                            'kilometrage',
+                                            'capacite',
+                                            'latitude',
+                                            'longitude',
+                                        ]),
+                            ]
+                        );
+
+                        return $ambulance
+                            ->refresh();
+                    },
+                    attempts: 3
+                );
+
+            if (
+                $request->expectsJson()
+                || $request->is('api/*')
+            ) {
+                return response()->json([
+                    'success' =>
+                        true,
+
+                    'message' =>
+                        'Ambulance mise à jour avec succès.',
+
+                    'data' =>
+                        $ambulance,
+                ]);
+            }
 
             return redirect()
-                ->route('ambulances.index')
-                ->with('success', '✅ Ambulance ' . $ambulance->immatriculation . ' mise à jour avec succès !');
+                ->route(
+                    'ambulances.index'
+                )
+                ->with(
+                    'success',
+                    'Ambulance '
+                    . $ambulance->immatriculation
+                    . ' mise à jour avec succès.'
+                );
 
-        } catch (\Exception $e) {
-            return back()
-                ->withErrors(['error' => 'Erreur lors de la mise à jour: ' . $e->getMessage()])
-                ->withInput();
+        } catch (Throwable $e) {
+            Log::error(
+                'Mise à jour ambulance impossible',
+                [
+                    'ambulance_id' =>
+                        $ambulance->id,
+
+                    'user_id' =>
+                        $user->id,
+
+                    'error' =>
+                        $e->getMessage(),
+                ]
+            );
+
+            return $this->errorResponse(
+                $request,
+                'Erreur lors de la mise à jour : '
+                . $e->getMessage(),
+                500
+            );
         }
     }
 
-    /**
-     * Mettre à jour le statut d'une ambulance (API)
-     */
-    public function updateStatut(Request $request, $id)
-    {
-        // Gardé en API pour les appels AJAX
-        $ambulance = Ambulance::find($id);
+    /*
+    |--------------------------------------------------------------------------
+    | METTRE À JOUR L'ÉTAT D'UNE AMBULANCE
+    |--------------------------------------------------------------------------
+    |
+    | Remplace progressivement l'ancien updateStatut().
+    |
+    | La source principale est :
+    |
+    | statut_technique
+    | statut_disponibilite
+    |
+    */
+
+    public function updateStatut(
+        Request $request,
+        $id
+    ) {
+        $user =
+            $request->user();
+
+        if (!$user->isAdmin()) {
+            return response()->json([
+                'success' =>
+                    false,
+
+                'message' =>
+                    'Seul un administrateur peut modifier l’état d’une ambulance.',
+            ], 403);
+        }
+
+        $ambulance =
+            Ambulance::find(
+                $id
+            );
 
         if (!$ambulance) {
             return response()->json([
-                'success' => false,
-                'message' => 'Ambulance non trouvée'
+                'success' =>
+                    false,
+
+                'message' =>
+                    'Ambulance non trouvée.',
             ], 404);
         }
 
-        $validator = Validator::make($request->all(), [
-            'statut' => 'required|in:disponible,en_service,hors_service,en_maintenance'
-        ]);
+        /*
+         * On accepte temporairement l'ancien paramètre "statut"
+         * afin de ne pas casser les anciennes vues AJAX.
+         */
+        $validator =
+            Validator::make(
+                $request->all(),
+                [
+                    'statut_technique' => [
+                        'nullable',
+                        Rule::in(
+                            Ambulance::STATUTS_TECHNIQUES
+                        ),
+                    ],
+
+                    'statut_disponibilite' => [
+                        'nullable',
+                        Rule::in(
+                            Ambulance::STATUTS_DISPONIBILITE
+                        ),
+                    ],
+
+                    'statut' => [
+                        'nullable',
+                        Rule::in([
+                            'disponible',
+                            'en_service',
+                            'hors_service',
+                            'en_maintenance',
+                        ]),
+                    ],
+                ]
+            );
 
         if ($validator->fails()) {
             return response()->json([
-                'success' => false,
-                'errors' => $validator->errors()
+                'success' =>
+                    false,
+
+                'message' =>
+                    'Validation échouée.',
+
+                'errors' =>
+                    $validator->errors(),
+            ], 422);
+        }
+
+        if (
+            !$request->filled('statut_technique')
+            && !$request->filled(
+                'statut_disponibilite'
+            )
+            && !$request->filled('statut')
+        ) {
+            return response()->json([
+                'success' =>
+                    false,
+
+                'message' =>
+                    'Aucun statut à modifier.',
             ], 422);
         }
 
         try {
-            $ancienStatut = $ambulance->statut;
-            $ambulance->statut = $request->statut;
-            $ambulance->save();
+            $ambulance =
+                DB::transaction(
+                    function () use (
+                        $ambulance,
+                        $request
+                    ) {
+                        $ambulance =
+                            Ambulance::query()
+                                ->lockForUpdate()
+                                ->findOrFail(
+                                    $ambulance->id
+                                );
 
-            LogSysteme::enregistrer(
-                'update_ambulance_statut',
-                'ambulances',
+                        $ancienEtat = [
+                            'statut' =>
+                                $ambulance->statut,
+
+                            'statut_technique' =>
+                                $ambulance
+                                    ->statut_technique,
+
+                            'statut_disponibilite' =>
+                                $ambulance
+                                    ->statut_disponibilite,
+                        ];
+
+                        $statutTechnique =
+                            $request->input(
+                                'statut_technique',
+                                $ambulance
+                                    ->statut_technique
+                            );
+
+                        $statutDisponibilite =
+                            $request->input(
+                                'statut_disponibilite',
+                                $ambulance
+                                    ->statut_disponibilite
+                            );
+
+                        /*
+                         * Compatibilité V1.
+                         */
+                        if (
+                            $request->filled('statut')
+                            &&
+                            !$request->filled(
+                                'statut_technique'
+                            )
+                            &&
+                            !$request->filled(
+                                'statut_disponibilite'
+                            )
+                        ) {
+                            [
+                                $statutTechnique,
+                                $statutDisponibilite
+                            ] =
+                                $this
+                                    ->convertirStatutV1VersV2(
+                                        $request->statut
+                                    );
+                        }
+
+                        /*
+                         * Une ambulance non opérationnelle
+                         * ne peut pas être disponible.
+                         */
+                        if (
+                            $statutTechnique
+                            !== 'operationnelle'
+                        ) {
+                            $statutDisponibilite =
+                                'indisponible';
+                        }
+
+                        /*
+                         * Si une intervention est active,
+                         * sa disponibilité métier reste
+                         * "en_intervention".
+                         */
+                        if (
+                            $ambulance
+                                ->interventions()
+                                ->actives()
+                                ->exists()
+                        ) {
+                            if (
+                                $statutTechnique
+                                !== 'operationnelle'
+                            ) {
+                                throw new RuntimeException(
+                                    'Impossible de mettre cette ambulance en maintenance ou hors service pendant une intervention active.'
+                                );
+                            }
+
+                            $statutDisponibilite =
+                                'en_intervention';
+                        }
+
+                        $ambulance->update([
+                            'statut_technique' =>
+                                $statutTechnique,
+
+                            'statut_disponibilite' =>
+                                $statutDisponibilite,
+
+                            /*
+                             * Compatibilité V1.
+                             */
+                            'statut' =>
+                                $this
+                                    ->convertirStatutV2VersV1(
+                                        $statutTechnique,
+                                        $statutDisponibilite
+                                    ),
+                        ]);
+
+                        LogSysteme::enregistrer(
+                            'update_ambulance_statut',
+                            'ambulances',
+                            [
+                                'ambulance_id' =>
+                                    $ambulance->id,
+
+                                'ancien_etat' =>
+                                    $ancienEtat,
+
+                                'nouvel_etat' => [
+                                    'statut' =>
+                                        $ambulance->statut,
+
+                                    'statut_technique' =>
+                                        $ambulance
+                                            ->statut_technique,
+
+                                    'statut_disponibilite' =>
+                                        $ambulance
+                                            ->statut_disponibilite,
+                                ],
+                            ]
+                        );
+
+                        return $ambulance
+                            ->refresh();
+                    },
+                    attempts: 3
+                );
+
+            return response()->json([
+                'success' =>
+                    true,
+
+                'message' =>
+                    'État de l’ambulance mis à jour avec succès.',
+
+                'data' =>
+                    $ambulance,
+            ]);
+
+        } catch (Throwable $e) {
+            Log::warning(
+                'Modification état ambulance impossible',
                 [
-                    'ambulance_id' => $ambulance->id,
-                    'ancien_statut' => $ancienStatut,
-                    'nouveau_statut' => $request->statut
+                    'ambulance_id' =>
+                        $ambulance->id,
+
+                    'user_id' =>
+                        $user->id,
+
+                    'error' =>
+                        $e->getMessage(),
                 ]
             );
 
             return response()->json([
-                'success' => true,
-                'message' => 'Statut mis à jour avec succès',
-                'data' => $ambulance
-            ]);
+                'success' =>
+                    false,
 
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Erreur lors de la mise à jour du statut: ' . $e->getMessage()
-            ], 500);
+                'message' =>
+                    $e->getMessage(),
+            ], 422);
         }
     }
 
-    /**
-     * Supprimer une ambulance (VUE WEB - Redirection)
-     */
-    public function destroy($id)
-    {
-        $ambulance = Ambulance::find($id);
+    /*
+    |--------------------------------------------------------------------------
+    | SUPPRIMER UNE AMBULANCE
+    |--------------------------------------------------------------------------
+    */
 
-        if (!$ambulance) {
-            return redirect()
-                ->route('ambulances.index')
-                ->with('error', 'Ambulance non trouvée');
+    public function destroy(
+        Request $request,
+        $id
+    ) {
+        $user =
+            $request->user();
+
+        if (!$user->isAdmin()) {
+            return $this->errorResponse(
+                $request,
+                'Seul un administrateur peut supprimer une ambulance.',
+                403
+            );
         }
 
-        try {
-            $immatriculation = $ambulance->immatriculation;
-            $ambulance->delete();
-
-            LogSysteme::enregistrer(
-                'delete_ambulance',
-                'ambulances',
-                ['ambulance_id' => $id]
+        $ambulance =
+            Ambulance::findOrFail(
+                $id
             );
 
-            return redirect()
-                ->route('ambulances.index')
-                ->with('success', '🗑️ Ambulance ' . $immatriculation . ' supprimée avec succès');
+        try {
+            /*
+             * Une ambulance engagée ne doit jamais
+             * être supprimée.
+             */
+            if (
+                $ambulance
+                    ->interventions()
+                    ->actives()
+                    ->exists()
+            ) {
+                throw new RuntimeException(
+                    'Impossible de supprimer une ambulance ayant une intervention active.'
+                );
+            }
 
-        } catch (\Exception $e) {
+            /*
+             * Vérifier une affectation de service active.
+             */
+            if (
+                $ambulance
+                    ->affectationsService()
+                    ->actives()
+                    ->exists()
+            ) {
+                throw new RuntimeException(
+                    'Impossible de supprimer une ambulance ayant une affectation de service active.'
+                );
+            }
+
+            $immatriculation =
+                $ambulance->immatriculation;
+
+            $ambulanceId =
+                $ambulance->id;
+
+            DB::transaction(
+                function () use (
+                    $ambulance,
+                    $ambulanceId
+                ) {
+                    $ambulance->delete();
+
+                    LogSysteme::enregistrer(
+                        'delete_ambulance',
+                        'ambulances',
+                        [
+                            'ambulance_id' =>
+                                $ambulanceId,
+                        ]
+                    );
+                },
+                attempts: 3
+            );
+
+            if (
+                $request->expectsJson()
+                || $request->is('api/*')
+            ) {
+                return response()->json([
+                    'success' =>
+                        true,
+
+                    'message' =>
+                        'Ambulance supprimée avec succès.',
+                ]);
+            }
+
             return redirect()
-                ->route('ambulances.index')
-                ->with('error', 'Erreur lors de la suppression: ' . $e->getMessage());
+                ->route(
+                    'ambulances.index'
+                )
+                ->with(
+                    'success',
+                    'Ambulance '
+                    . $immatriculation
+                    . ' supprimée avec succès.'
+                );
+
+        } catch (Throwable $e) {
+            Log::warning(
+                'Suppression ambulance impossible',
+                [
+                    'ambulance_id' =>
+                        $ambulance->id,
+
+                    'user_id' =>
+                        $user->id,
+
+                    'error' =>
+                        $e->getMessage(),
+                ]
+            );
+
+            return $this->errorResponse(
+                $request,
+                $e->getMessage(),
+                422
+            );
         }
     }
 
-    /**
-     * Statistiques des ambulances (API)
-     */
-    public function statistiques()
-    {
+    /*
+    |--------------------------------------------------------------------------
+    | STATISTIQUES
+    |--------------------------------------------------------------------------
+    */
+
+    public function statistiques(
+        Request $request
+    ) {
+        $user =
+            $request->user();
+
+        if (
+            !$user->isAdmin()
+            && !$user->isAmbulancier()
+        ) {
+            return response()->json([
+                'success' =>
+                    false,
+
+                'message' =>
+                    'Accès non autorisé.',
+            ], 403);
+        }
+
+        $query =
+            Ambulance::query();
+
+        /*
+         * Un ambulancier voit seulement les véhicules
+         * liés à ses affectations.
+         */
+        if ($user->isAmbulancier()) {
+            $query->whereHas(
+                'affectationsService',
+                function ($query) use ($user) {
+                    $query->where(
+                        'ambulancier_user_id',
+                        $user->id
+                    );
+                }
+            );
+        }
+
         $stats = [
-            'total' => Ambulance::count(),
-            'disponibles' => Ambulance::disponible()->count(),
-            'en_service' => Ambulance::enService()->count(),
-            'par_statut' => Ambulance::select('statut', DB::raw('count(*) as total'))
-                                ->groupBy('statut')
-                                ->get(),
-            'avec_chauffeur' => Ambulance::avecChauffeur()->count(),
-            'sans_chauffeur' => Ambulance::whereNull('chauffeur_id')->count()
+            'total' =>
+                (clone $query)
+                    ->count(),
+
+            'operationnelles' =>
+                (clone $query)
+                    ->where(
+                        'statut_technique',
+                        'operationnelle'
+                    )
+                    ->count(),
+
+            'maintenance' =>
+                (clone $query)
+                    ->where(
+                        'statut_technique',
+                        'maintenance'
+                    )
+                    ->count(),
+
+            'hors_service' =>
+                (clone $query)
+                    ->where(
+                        'statut_technique',
+                        'hors_service'
+                    )
+                    ->count(),
+
+            'disponibles' =>
+                (clone $query)
+                    ->disponible()
+                    ->count(),
+
+            'en_intervention' =>
+                (clone $query)
+                    ->where(
+                        'statut_disponibilite',
+                        'en_intervention'
+                    )
+                    ->count(),
+
+            'indisponibles' =>
+                (clone $query)
+                    ->where(
+                        'statut_disponibilite',
+                        'indisponible'
+                    )
+                    ->count(),
+
+            'maintenance_requise' =>
+                (clone $query)
+                    ->maintenanceRequise()
+                    ->count(),
+
+            /*
+             * Répartition V2.
+             */
+            'par_statut_technique' =>
+                (clone $query)
+                    ->select(
+                        'statut_technique',
+                        DB::raw(
+                            'COUNT(*) AS total'
+                        )
+                    )
+                    ->groupBy(
+                        'statut_technique'
+                    )
+                    ->get(),
+
+            'par_statut_disponibilite' =>
+                (clone $query)
+                    ->select(
+                        'statut_disponibilite',
+                        DB::raw(
+                            'COUNT(*) AS total'
+                        )
+                    )
+                    ->groupBy(
+                        'statut_disponibilite'
+                    )
+                    ->get(),
         ];
 
         return response()->json([
-            'success' => true,
-            'data' => $stats
+            'success' =>
+                true,
+
+            'data' =>
+                $stats,
         ]);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | HELPERS — AUTORISATION
+    |--------------------------------------------------------------------------
+    */
+
+    private function autoriserVoirAmbulance(
+        User $user,
+        Ambulance $ambulance
+    ): void {
+        if ($user->isAdmin()) {
+            return;
+        }
+
+        if ($user->isAmbulancier()) {
+            $autorise =
+                $ambulance
+                    ->affectationsService()
+                    ->where(
+                        'ambulancier_user_id',
+                        $user->id
+                    )
+                    ->exists();
+
+            if ($autorise) {
+                return;
+            }
+        }
+
+        abort(
+            403,
+            'Vous n’avez pas accès à cette ambulance.'
+        );
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | HELPERS — COMPATIBILITÉ V1 / V2
+    |--------------------------------------------------------------------------
+    */
+
+    private function convertirStatutV2VersV1(
+        string $statutTechnique,
+        string $statutDisponibilite
+    ): string {
+        /*
+         * Technique prioritaire.
+         */
+        if (
+            $statutTechnique
+            === 'maintenance'
+        ) {
+            return 'en_maintenance';
+        }
+
+        if (
+            $statutTechnique
+            === 'hors_service'
+        ) {
+            return 'hors_service';
+        }
+
+        /*
+         * Disponibilité.
+         */
+        return match (
+            $statutDisponibilite
+        ) {
+            'disponible' =>
+                'disponible',
+
+            'en_intervention' =>
+                'en_service',
+
+            'indisponible' =>
+                'hors_service',
+
+            default =>
+                'hors_service',
+        };
+    }
+
+    private function convertirStatutV1VersV2(
+        string $statut
+    ): array {
+        return match ($statut) {
+            'disponible' => [
+                'operationnelle',
+                'disponible',
+            ],
+
+            'en_service' => [
+                'operationnelle',
+                'en_intervention',
+            ],
+
+            'en_maintenance' => [
+                'maintenance',
+                'indisponible',
+            ],
+
+            'hors_service' => [
+                'hors_service',
+                'indisponible',
+            ],
+
+            default => [
+                'operationnelle',
+                'indisponible',
+            ],
+        };
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | HELPERS — RÉPONSES
+    |--------------------------------------------------------------------------
+    */
+
+    private function errorResponse(
+        Request $request,
+        string $message,
+        int $status = 422,
+        ?string $field = null
+    ) {
+        if (
+            $request->expectsJson()
+            || $request->is('api/*')
+        ) {
+            $response = [
+                'success' =>
+                    false,
+
+                'message' =>
+                    $message,
+            ];
+
+            if ($field) {
+                $response['errors'] = [
+                    $field => [
+                        $message,
+                    ],
+                ];
+            }
+
+            return response()->json(
+                $response,
+                $status
+            );
+        }
+
+        if ($field) {
+            return back()
+                ->withErrors([
+                    $field =>
+                        $message,
+                ])
+                ->withInput();
+        }
+
+        return back()
+            ->withErrors([
+                'error' =>
+                    $message,
+            ])
+            ->withInput();
+    }
+
+    private function validationErrorResponse(
+        Request $request,
+        $errors
+    ) {
+        if (
+            $request->expectsJson()
+            || $request->is('api/*')
+        ) {
+            return response()->json([
+                'success' =>
+                    false,
+
+                'message' =>
+                    'Validation échouée.',
+
+                'errors' =>
+                    $errors,
+            ], 422);
+        }
+
+        return back()
+            ->withErrors(
+                $errors
+            )
+            ->withInput();
     }
 }

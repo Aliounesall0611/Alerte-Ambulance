@@ -21,107 +21,206 @@ class NotificationService
         ?array $data = null
     ): Notification {
         return Notification::create([
-            'user_id' => $user->id,
+            'user_id' =>
+                $user->id,
 
-            'alerte_id' => $alerte?->id,
+            'alerte_id' =>
+                $alerte?->id,
 
-            'intervention_id' => $intervention?->id,
+            'intervention_id' =>
+                $intervention?->id,
 
-            'titre' => $titre,
+            'titre' =>
+                $titre,
 
-            'message' => $message,
+            'message' =>
+                $message,
 
-            'data' => $data,
+            'data' =>
+                $data,
 
-            'type' => $type,
+            'type' =>
+                $type,
 
-            'canal' => $canal,
+            'canal' =>
+                $canal,
 
-            'statut_envoi' => $canal === 'in_app'
-                ? 'envoye'
-                : 'en_attente',
+            'statut_envoi' =>
+                $canal === 'in_app'
+                    ? 'envoye'
+                    : 'en_attente',
 
-            'lien' => $lien,
+            'lien' =>
+                $lien,
 
-            'is_read' => false,
+            'is_read' =>
+                false,
 
-            'sent_at' => $canal === 'in_app'
-                ? now()
-                : null,
+            'sent_at' =>
+                $canal === 'in_app'
+                    ? now()
+                    : null,
         ]);
     }
+
 
     public function notifierDemandeurAffectation(
         Alerte $alerte,
         Intervention $intervention
     ): ?Notification {
-        $demandeur = $alerte->demandeur;
+        $demandeur =
+            $alerte->demandeur;
 
         if (!$demandeur) {
             return null;
         }
 
         return $this->creer(
-            user: $demandeur,
-            titre: 'Ambulance affectée',
-            message: sprintf(
-                'Une ambulance a été affectée à votre alerte %s.',
-                $alerte->reference
-            ),
-            type: 'success',
-            alerte: $alerte,
-            intervention: $intervention,
-            lien: '/alertes/' . $alerte->id,
+            user:
+                $demandeur,
+
+            titre:
+                'Ambulance affectée',
+
+            message:
+                sprintf(
+                    'Une ambulance a été affectée à votre alerte %s.',
+                    $alerte->reference
+                ),
+
+            type:
+                'success',
+
+            alerte:
+                $alerte,
+
+            intervention:
+                $intervention,
+
+            lien:
+                route(
+                    'alertes.show',
+                    $alerte->id,
+                    false
+                ),
+
             data: [
-                'ambulance_id' => $intervention->ambulance_id,
-                'ambulancier_user_id' => $intervention->ambulancier_user_id,
-                'eta_at' => $intervention->eta_at?->toISOString(),
+                'ambulance_id' =>
+                    $intervention->ambulance_id,
+
+                'ambulancier_user_id' =>
+                    $intervention->ambulancier_user_id,
+
+                'eta_at' =>
+                    $intervention
+                        ->eta_at
+                        ?->toISOString(),
             ]
         );
     }
+
 
     public function notifierAmbulancierAffectation(
         Intervention $intervention
-    ): Notification {
-        $ambulancier = $intervention->ambulancier;
+    ): ?Notification {
+        $ambulancier =
+            $intervention->ambulancier;
+
+        if (!$ambulancier) {
+            return null;
+        }
 
         return $this->creer(
-            user: $ambulancier,
-            titre: 'Nouvelle intervention',
-            message: sprintf(
-                'Vous avez été affecté à l’intervention %s.',
-                $intervention->reference
-            ),
-            type: 'danger',
-            intervention: $intervention,
-            alerte: $intervention->alerte,
-            lien: '/interventions/' . $intervention->id,
+            user:
+                $ambulancier,
+
+            titre:
+                'Nouvelle intervention',
+
+            message:
+                sprintf(
+                    'Vous avez été affecté à l’intervention %s.',
+                    $intervention->reference
+                ),
+
+            type:
+                'danger',
+
+            intervention:
+                $intervention,
+
+            alerte:
+                $intervention->alerte,
+
+            lien:
+                route(
+                    'alertes.show',
+                    $intervention->alerte_id,
+                    false
+                ),
+
             data: [
-                'intervention_id' => $intervention->id,
-                'alerte_id' => $intervention->alerte_id,
+                'intervention_id' =>
+                    $intervention->id,
+
+                'alerte_id' =>
+                    $intervention->alerte_id,
+
+                'ambulance_id' =>
+                    $intervention->ambulance_id,
             ]
         );
     }
+
 
     public function notifierStatutIntervention(
         Intervention $intervention,
         string $message,
         string $type = 'info'
     ): ?Notification {
-        $alerte = $intervention->alerte;
+        $alerte =
+            $intervention->alerte;
 
         if (!$alerte?->demandeur) {
             return null;
         }
 
         return $this->creer(
-            user: $alerte->demandeur,
-            titre: 'Mise à jour de l’intervention',
-            message: $message,
-            type: $type,
-            alerte: $alerte,
-            intervention: $intervention,
-            lien: '/alertes/' . $alerte->id
+            user:
+                $alerte->demandeur,
+
+            titre:
+                'Mise à jour de l’intervention',
+
+            message:
+                $message,
+
+            type:
+                $type,
+
+            alerte:
+                $alerte,
+
+            intervention:
+                $intervention,
+
+            lien:
+                route(
+                    'alertes.show',
+                    $alerte->id,
+                    false
+                ),
+
+            data: [
+                'intervention_id' =>
+                    $intervention->id,
+
+                'statut' =>
+                    $intervention->statut,
+
+                'statut_label' =>
+                    $intervention->statut_label,
+            ]
         );
     }
 }

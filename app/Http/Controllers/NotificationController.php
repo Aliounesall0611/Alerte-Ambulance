@@ -1,151 +1,275 @@
 <?php
-// app/Http/Controllers/Web/NotificationController.php
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Controller;
 use App\Models\Notification;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class NotificationController extends Controller
 {
-    /**
-     * Afficher toutes les notifications
-     */
-    public function index()
-    {
-        $notifications = Notification::where('user_id', auth()->id())
-            ->orderBy('created_at', 'desc')
-            ->paginate(20);
+    /*
+    |--------------------------------------------------------------------------
+    | LISTE DES NOTIFICATIONS
+    |--------------------------------------------------------------------------
+    */
 
-        // Compter les non lues
-        $unreadCount = Notification::where('user_id', auth()->id())
-            ->where('is_read', false)
+    public function index(Request $request): View
+    {
+        $user = $request->user();
+
+        $notifications = Notification::query()
+            ->where(
+                'user_id',
+                $user->id
+            )
+            ->latest('created_at')
+            ->paginate(20)
+            ->withQueryString();
+
+        $unreadCount = Notification::query()
+            ->where(
+                'user_id',
+                $user->id
+            )
+            ->nonLues()
             ->count();
 
-        return view('partials.notification', compact('notifications', 'unreadCount'));
+        return view(
+            'notifications.index',
+            compact(
+                'notifications',
+                'unreadCount'
+            )
+        );
     }
 
-    /**
-     * Marquer une notification comme lue
-     */
-    public function markAsRead($id)
-    {
-        $notification = Notification::where('user_id', auth()->id())
+
+    /*
+    |--------------------------------------------------------------------------
+    | MARQUER UNE NOTIFICATION COMME LUE
+    |--------------------------------------------------------------------------
+    */
+
+    public function markAsRead(
+        Request $request,
+        int $id
+    ): JsonResponse|RedirectResponse {
+        $notification = Notification::query()
+            ->where(
+                'user_id',
+                $request->user()->id
+            )
             ->findOrFail($id);
 
         $notification->marquerCommeLue();
 
-        if (request()->ajax()) {
+        if (
+            $request->expectsJson()
+            || $request->ajax()
+        ) {
             return response()->json([
                 'success' => true,
-                'message' => 'Notification marquée comme lue'
+
+                'message' =>
+                    'Notification marquée comme lue.',
+
+                'data' => [
+                    'id' =>
+                        $notification->id,
+
+                    'is_read' =>
+                        true,
+
+                    'read_at' =>
+                        $notification
+                            ->read_at
+                            ?->toISOString(),
+                ],
             ]);
         }
 
-        return back()->with('success', 'Notification marquée comme lue');
+        return back()->with(
+            'success',
+            'Notification marquée comme lue.'
+        );
     }
 
-    /**
-     * Marquer toutes les notifications comme lues
-     */
-    public function markAllAsRead()
-    {
-        Notification::where('user_id', auth()->id())
-            ->where('is_read', false)
+
+    /*
+    |--------------------------------------------------------------------------
+    | MARQUER TOUTES COMME LUES
+    |--------------------------------------------------------------------------
+    */
+
+    public function markAllAsRead(
+        Request $request
+    ): JsonResponse|RedirectResponse {
+        $now = now();
+
+        $updated = Notification::query()
+            ->where(
+                'user_id',
+                $request->user()->id
+            )
+            ->nonLues()
             ->update([
-                'is_read' => true,
-                'read_at' => now()
+                'is_read' =>
+                    true,
+
+                'read_at' =>
+                    $now,
             ]);
 
-        if (request()->ajax()) {
+        if (
+            $request->expectsJson()
+            || $request->ajax()
+        ) {
             return response()->json([
-                'success' => true,
-                'message' => 'Toutes les notifications ont été marquées comme lues'
+                'success' =>
+                    true,
+
+                'message' =>
+                    $updated > 0
+                        ? 'Toutes les notifications ont été marquées comme lues.'
+                        : 'Aucune notification non lue.',
+
+                'updated' =>
+                    $updated,
+
+                'count' =>
+                    0,
             ]);
         }
 
-        return back()->with('success', 'Toutes les notifications ont été marquées comme lues');
+        return back()->with(
+            'success',
+            $updated > 0
+                ? 'Toutes les notifications ont été marquées comme lues.'
+                : 'Aucune notification non lue.'
+        );
     }
 
-    /**
-     * Obtenir le nombre de notifications non lues (API)
-     */
-    public function unreadCount()
-    {
-        $count = Notification::where('user_id', auth()->id())
-            ->where('is_read', false)
+
+    /*
+    |--------------------------------------------------------------------------
+    | COMPTEUR NON LUES
+    |--------------------------------------------------------------------------
+    */
+
+    public function unreadCount(
+        Request $request
+    ): JsonResponse {
+        $count = Notification::query()
+            ->where(
+                'user_id',
+                $request->user()->id
+            )
+            ->nonLues()
             ->count();
 
         return response()->json([
-            'success' => true,
-            'count' => $count
+            'success' =>
+                true,
+
+            'count' =>
+                $count,
         ]);
     }
 
-    /**
-     * Supprimer une notification
-     */
-    public function destroy($id)
-    {
-        $notification = Notification::where('user_id', auth()->id())
+
+    /*
+    |--------------------------------------------------------------------------
+    | SUPPRIMER UNE NOTIFICATION
+    |--------------------------------------------------------------------------
+    */
+
+    public function destroy(
+        Request $request,
+        int $id
+    ): JsonResponse|RedirectResponse {
+        $notification = Notification::query()
+            ->where(
+                'user_id',
+                $request->user()->id
+            )
             ->findOrFail($id);
 
         $notification->delete();
 
-        if (request()->ajax()) {
+        $unreadCount = Notification::query()
+            ->where(
+                'user_id',
+                $request->user()->id
+            )
+            ->nonLues()
+            ->count();
+
+        if (
+            $request->expectsJson()
+            || $request->ajax()
+        ) {
             return response()->json([
-                'success' => true,
-                'message' => 'Notification supprimée'
+                'success' =>
+                    true,
+
+                'message' =>
+                    'Notification supprimée.',
+
+                'count' =>
+                    $unreadCount,
             ]);
         }
 
-        return back()->with('success', 'Notification supprimée');
+        return back()->with(
+            'success',
+            'Notification supprimée.'
+        );
     }
 
-    /**
-     * Supprimer toutes les notifications lues
-     */
-    public function clearRead()
-    {
-        Notification::where('user_id', auth()->id())
-            ->where('is_read', true)
+
+    /*
+    |--------------------------------------------------------------------------
+    | SUPPRIMER LES NOTIFICATIONS LUES
+    |--------------------------------------------------------------------------
+    */
+
+    public function clearRead(
+        Request $request
+    ): JsonResponse|RedirectResponse {
+        $deleted = Notification::query()
+            ->where(
+                'user_id',
+                $request->user()->id
+            )
+            ->lues()
             ->delete();
 
-        if (request()->ajax()) {
+        if (
+            $request->expectsJson()
+            || $request->ajax()
+        ) {
             return response()->json([
-                'success' => true,
-                'message' => 'Notifications lues supprimées'
+                'success' =>
+                    true,
+
+                'message' =>
+                    $deleted > 0
+                        ? 'Notifications lues supprimées.'
+                        : 'Aucune notification lue à supprimer.',
+
+                'deleted' =>
+                    $deleted,
             ]);
         }
 
-        return back()->with('success', 'Notifications lues supprimées');
-    }
-
-    /**
-     * Créer une notification (pour les administrateurs)
-     */
-    public function store(Request $request)
-    {
-        $request->validate([
-            'user_id' => 'required|exists:users,id',
-            'titre' => 'required|string|max:255',
-            'message' => 'required|string',
-            'type' => 'required|in:info,warning,danger,success',
-            'lien' => 'nullable|string|max:255'
-        ]);
-
-        $notification = Notification::create([
-            'user_id' => $request->user_id,
-            'alerte_id' => $request->alerte_id,
-            'titre' => $request->titre,
-            'message' => $request->message,
-            'type' => $request->type,
-            'lien' => $request->lien,
-            'is_read' => false
-        ]);
-
-        return redirect()->route('notifications.index')
-            ->with('success', 'Notification envoyée');
+        return back()->with(
+            'success',
+            $deleted > 0
+                ? 'Notifications lues supprimées.'
+                : 'Aucune notification lue à supprimer.'
+        );
     }
 }

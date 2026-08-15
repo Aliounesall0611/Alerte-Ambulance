@@ -10,6 +10,41 @@ class Notification extends Model
 {
     use HasFactory;
 
+    /*
+    |--------------------------------------------------------------------------
+    | TYPES
+    |--------------------------------------------------------------------------
+    */
+
+    public const TYPE_INFO = 'info';
+    public const TYPE_WARNING = 'warning';
+    public const TYPE_DANGER = 'danger';
+    public const TYPE_SUCCESS = 'success';
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | CANAUX
+    |--------------------------------------------------------------------------
+    */
+
+    public const CANAL_IN_APP = 'in_app';
+    public const CANAL_EMAIL = 'email';
+    public const CANAL_SMS = 'sms';
+    public const CANAL_PUSH = 'push';
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | STATUTS D'ENVOI
+    |--------------------------------------------------------------------------
+    */
+
+    public const STATUT_EN_ATTENTE = 'en_attente';
+    public const STATUT_ENVOYE = 'envoye';
+    public const STATUT_ECHEC = 'echec';
+
+
     protected $fillable = [
         'user_id',
         'alerte_id',
@@ -32,6 +67,7 @@ class Notification extends Model
         'failed_at',
     ];
 
+
     protected function casts(): array
     {
         return [
@@ -45,15 +81,28 @@ class Notification extends Model
         ];
     }
 
+
+    /*
+    |--------------------------------------------------------------------------
+    | RELATIONS
+    |--------------------------------------------------------------------------
+    */
+
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(
+            User::class
+        );
     }
+
 
     public function alerte(): BelongsTo
     {
-        return $this->belongsTo(Alerte::class);
+        return $this->belongsTo(
+            Alerte::class
+        );
     }
+
 
     public function intervention(): BelongsTo
     {
@@ -61,6 +110,13 @@ class Notification extends Model
             Intervention::class
         );
     }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | SCOPES
+    |--------------------------------------------------------------------------
+    */
 
     public function scopeNonLues($query)
     {
@@ -70,6 +126,7 @@ class Notification extends Model
         );
     }
 
+
     public function scopeLues($query)
     {
         return $query->where(
@@ -77,6 +134,7 @@ class Notification extends Model
             true
         );
     }
+
 
     public function scopeCanal(
         $query,
@@ -88,6 +146,7 @@ class Notification extends Model
         );
     }
 
+
     public function scopeType(
         $query,
         string $type
@@ -98,42 +157,65 @@ class Notification extends Model
         );
     }
 
+
+    /*
+    |--------------------------------------------------------------------------
+    | ACTIONS MÉTIER
+    |--------------------------------------------------------------------------
+    */
+
     public function marquerCommeLue(): bool
     {
         if ($this->is_read) {
             return true;
         }
 
-        $this->is_read = true;
-        $this->read_at = now();
+        $this->forceFill([
+            'is_read' => true,
+            'read_at' => now(),
+        ]);
 
         return $this->save();
     }
+
 
     public function marquerEnvoyee(): bool
     {
-        $this->statut_envoi = 'envoye';
-        $this->sent_at = now();
-        $this->failed_at = null;
+        $this->forceFill([
+            'statut_envoi' => self::STATUT_ENVOYE,
+            'sent_at' => now(),
+            'failed_at' => null,
+        ]);
 
         return $this->save();
     }
+
 
     public function marquerEchec(): bool
     {
-        $this->statut_envoi = 'echec';
-        $this->failed_at = now();
+        $this->forceFill([
+            'statut_envoi' => self::STATUT_ECHEC,
+            'failed_at' => now(),
+        ]);
 
         return $this->save();
     }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | ACCESSORS
+    |--------------------------------------------------------------------------
+    */
 
     public function getTypeColorAttribute(): string
     {
         return match ($this->type) {
-            'info' => 'primary',
-            'warning' => 'warning',
-            'danger' => 'danger',
-            'success' => 'success',
+            self::TYPE_INFO => 'primary',
+            self::TYPE_WARNING => 'warning',
+            self::TYPE_DANGER => 'danger',
+            self::TYPE_SUCCESS => 'success',
+
             default => 'secondary',
         };
     }

@@ -1,417 +1,787 @@
-<!-- resources/views/ambulanciers/edit.blade.php -->
+{{-- resources/views/ambulanciers/edit.blade.php --}}
+
 @extends('layouts.app')
 
-@section('title', 'Modifier un ambulancier')
+@section('title', 'Modifier ' . $ambulancier->name)
 
 @section('content')
+
+@php
+    $initials =
+        collect(
+            preg_split(
+                '/\s+/',
+                trim($ambulancier->name)
+            )
+        )
+        ->filter()
+        ->take(2)
+        ->map(
+            fn ($part) =>
+                mb_strtoupper(
+                    mb_substr($part, 0, 1)
+                )
+        )
+        ->implode('');
+@endphp
+
 <style>
-    :root {
-        --primary: #FF3B30;
-        --primary-dark: #D63031;
+    .amb-edit-page {
+        animation: ambEditFade .45s ease both;
     }
 
-    .form-control-custom {
-        border: 2px solid #E2E8F0;
-        border-radius: 12px;
-        padding: 12px 16px;
-        width: 100%;
-        transition: all 0.3s ease;
-        font-size: 0.95rem;
-        background: white;
+    @keyframes ambEditFade {
+        from {
+            opacity: 0;
+            transform: translateY(14px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
     }
 
-    .form-control-custom:focus {
-        border-color: var(--primary);
-        outline: none;
-        box-shadow: 0 0 0 4px rgba(255, 59, 48, 0.1);
-    }
-
-    .form-control-custom.is-invalid {
-        border-color: #EF4444;
-        box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.1);
-    }
-
-    .form-label-custom {
-        font-weight: 600;
-        font-size: 0.9rem;
-        color: #1E293B;
-        margin-bottom: 6px;
-    }
-
-    .form-label-custom .required {
-        color: var(--primary);
-        margin-left: 2px;
-    }
-
-    .btn-primary-custom {
-        background: var(--primary);
-        color: white;
-        border: none;
-        padding: 12px 32px;
-        border-radius: 12px;
-        font-weight: 600;
-        transition: all 0.3s ease;
-    }
-
-    .btn-primary-custom:hover {
-        background: var(--primary-dark);
-        transform: translateY(-2px);
-        box-shadow: 0 8px 25px rgba(255, 59, 48, 0.3);
-        color: white;
-    }
-
-    .btn-secondary-custom {
-        background: #F1F5F9;
-        color: #475569;
-        border: none;
-        padding: 12px 32px;
-        border-radius: 12px;
-        font-weight: 600;
-        transition: all 0.3s ease;
-    }
-
-    .btn-secondary-custom:hover {
-        background: #E2E8F0;
-        transform: translateY(-2px);
-        color: #1E293B;
-    }
-
-    .btn-danger-custom {
-        background: #EF4444;
-        color: white;
-        border: none;
-        padding: 12px 32px;
-        border-radius: 12px;
-        font-weight: 600;
-        transition: all 0.3s ease;
-    }
-
-    .btn-danger-custom:hover {
-        background: #DC2626;
-        transform: translateY(-2px);
-        box-shadow: 0 8px 25px rgba(239, 68, 68, 0.3);
-        color: white;
-    }
-
-    .card-modern {
-        background: white;
-        border: none;
-        border-radius: 16px;
-        box-shadow: 0 2px 12px rgba(0,0,0,0.08);
-        transition: all 0.3s ease;
-        overflow: hidden;
-    }
-
-    .card-modern:hover {
-        box-shadow: 0 8px 30px rgba(0,0,0,0.12);
-    }
-
-    .card-modern .card-header {
-        background: transparent;
-        border-bottom: 1px solid rgba(0,0,0,0.06);
-        padding: 20px 24px;
-        font-weight: 600;
+    .amb-edit-header {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 8px;
+        gap: 15px;
+        margin-bottom: 21px;
     }
 
-    .card-modern .card-body {
-        padding: 24px;
+    .amb-edit-heading {
+        display: flex;
+        align-items: center;
+        gap: 12px;
     }
 
-    .avatar-edit {
-        width: 60px;
-        height: 60px;
-        border-radius: 50%;
-        background: linear-gradient(135deg, #FF3B30, #D63031);
+    .amb-edit-avatar {
+        width: 50px;
+        height: 50px;
         display: flex;
         align-items: center;
         justify-content: center;
+        border-radius: 15px;
         color: white;
-        font-weight: 700;
-        font-size: 1.5rem;
-        flex-shrink: 0;
+        background: linear-gradient(
+            135deg,
+            var(--app-primary),
+            var(--app-primary-dark)
+        );
+        font-weight: 900;
     }
 
-    .fade-in-up {
-        animation: fadeInUp 0.6s ease forwards;
+    .amb-edit-heading h1 {
+        margin: 0;
+        color: var(--app-slate-900);
+        font-size: 1.25rem;
+        font-weight: 900;
     }
 
-    @keyframes fadeInUp {
-        from { opacity: 0; transform: translateY(20px); }
-        to { opacity: 1; transform: translateY(0); }
+    .amb-edit-heading p {
+        margin: 4px 0 0;
+        color: var(--app-slate-500);
+        font-size: .7rem;
     }
 
-    .badge-status {
-        padding: 6px 14px;
-        border-radius: 20px;
-        font-weight: 600;
-        font-size: 0.75rem;
-    }
-
-    .badge-status.active { background: #D1FAE5; color: #065F46; }
-    .badge-status.inactive { background: #FEE2E2; color: #991B1B; }
-
-    .input-group-custom {
-        position: relative;
+    .amb-edit-nav {
         display: flex;
+        gap: 7px;
+    }
+
+    .amb-edit-nav a {
+        min-height: 40px;
+        display: inline-flex;
         align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 8px 13px;
+        border: 1px solid var(--app-slate-200);
+        border-radius: 10px;
+        color: var(--app-slate-600);
+        background: white;
+        text-decoration: none;
+        font-size: .68rem;
+        font-weight: 800;
     }
 
-    .input-group-custom .form-control-custom {
-        padding-right: 48px;
+    .amb-edit-grid {
+        display: grid;
+        grid-template-columns: minmax(0,1fr) 300px;
+        gap: 20px;
+        align-items: start;
     }
 
-    .input-group-custom .btn-toggle-password {
+    .amb-edit-card {
+        overflow: hidden;
+        border: 1px solid var(--app-slate-100);
+        border-radius: var(--app-radius-lg);
+        background: white;
+        box-shadow: var(--app-shadow-sm);
+    }
+
+    .amb-edit-card + .amb-edit-card {
+        margin-top: 20px;
+    }
+
+    .amb-edit-card-header {
+        padding: 15px 18px;
+        border-bottom: 1px solid var(--app-slate-100);
+        background: var(--app-slate-50);
+        color: var(--app-slate-800);
+        font-size: .73rem;
+        font-weight: 900;
+    }
+
+    .amb-edit-card-body {
+        padding: 19px;
+    }
+
+    .amb-edit-field {
+        margin-bottom: 17px;
+    }
+
+    .amb-edit-field label {
+        display: block;
+        margin-bottom: 6px;
+        color: var(--app-slate-700);
+        font-size: .68rem;
+        font-weight: 850;
+    }
+
+    .amb-edit-input {
+        width: 100%;
+        min-height: 44px;
+        padding: 9px 12px;
+        border: 1.5px solid var(--app-slate-200);
+        border-radius: 11px;
+        color: var(--app-slate-800);
+        background: white;
+        font-size: .73rem;
+        outline: none;
+    }
+
+    .amb-edit-input:focus {
+        border-color: var(--app-primary);
+        box-shadow: 0 0 0 3px rgba(239,68,68,.08);
+    }
+
+    .amb-edit-password {
+        position: relative;
+    }
+
+    .amb-edit-password .amb-edit-input {
+        padding-right: 44px;
+    }
+
+    .amb-edit-password button {
         position: absolute;
-        right: 12px;
+        right: 10px;
         top: 50%;
         transform: translateY(-50%);
-        background: none;
         border: none;
-        color: #94A3B8;
-        padding: 4px;
-        cursor: pointer;
-        transition: color 0.2s;
-        z-index: 10;
+        background: transparent;
+        color: var(--app-slate-400);
     }
 
-    .input-group-custom .btn-toggle-password:hover {
-        color: var(--primary);
+    .amb-edit-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 5px 9px;
+        border-radius: 999px;
+        font-size: .61rem;
+        font-weight: 850;
     }
 
-    @media (max-width: 768px) {
-        .card-modern .card-body {
-            padding: 16px;
+    .amb-edit-status.active {
+        color: #047857;
+        background: #ecfdf5;
+    }
+
+    .amb-edit-status.inactive {
+        color: #b91c1c;
+        background: #fff1f2;
+    }
+
+    .amb-edit-info {
+        display: flex;
+        gap: 9px;
+        padding: 11px;
+        border-radius: 11px;
+        color: #1e40af;
+        background: #eff6ff;
+        border: 1px solid #dbeafe;
+        font-size: .62rem;
+        line-height: 1.5;
+    }
+
+    .amb-edit-side-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 0;
+        border-bottom: 1px solid var(--app-slate-100);
+        font-size: .63rem;
+    }
+
+    .amb-edit-side-row:last-child {
+        border-bottom: none;
+    }
+
+    .amb-edit-side-row span:first-child {
+        color: var(--app-slate-400);
+    }
+
+    .amb-edit-side-row strong {
+        color: var(--app-slate-700);
+        text-align: right;
+    }
+
+    .amb-edit-actions {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 16px 19px;
+        border-top: 1px solid var(--app-slate-100);
+        background: var(--app-slate-50);
+    }
+
+    .amb-edit-actions-right {
+        display: flex;
+        gap: 7px;
+    }
+
+    .amb-edit-btn {
+        min-height: 41px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 8px 14px;
+        border-radius: 10px;
+        font-size: .68rem;
+        font-weight: 850;
+        text-decoration: none;
+    }
+
+    .amb-edit-btn.primary {
+        border: none;
+        color: white;
+        background: linear-gradient(
+            135deg,
+            var(--app-primary),
+            var(--app-primary-dark)
+        );
+    }
+
+    .amb-edit-btn.secondary {
+        border: 1px solid var(--app-slate-200);
+        color: var(--app-slate-600);
+        background: white;
+    }
+
+    .amb-edit-btn.danger {
+        border: 1px solid #fecaca;
+        color: #b91c1c;
+        background: #fff1f2;
+    }
+
+    @media(max-width:991px) {
+        .amb-edit-grid {
+            grid-template-columns: 1fr;
         }
-        .btn-primary-custom, .btn-secondary-custom, .btn-danger-custom {
-            width: 100%;
-            text-align: center;
-        }
-        .d-flex.flex-wrap.gap-2.justify-content-between {
-            flex-direction: column;
-        }
-        .card-modern .card-header {
+    }
+
+    @media(max-width:767px) {
+        .amb-edit-header {
             flex-direction: column;
             align-items: flex-start;
         }
-        .card-modern .card-header .badge-status {
-            align-self: flex-start;
+
+        .amb-edit-nav {
+            width: 100%;
+        }
+
+        .amb-edit-nav a {
+            flex: 1;
+        }
+
+        .amb-edit-actions,
+        .amb-edit-actions-right {
+            flex-direction: column;
+        }
+
+        .amb-edit-btn {
+            width: 100%;
         }
     }
 </style>
 
-<div class="fade-in-up">
-    <!-- Header -->
-    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
-        <div>
-            <h2 class="fw-bold mb-0">
-                <i class="bi bi-pencil-fill me-2" style="color: #FF3B30;"></i>Modifier un ambulancier
-            </h2>
-            <p class="text-muted">Mettez à jour les informations de l'ambulancier</p>
-        </div>
-        <a href="{{ route('ambulanciers.index') }}" class="btn btn-outline-secondary">
-            <i class="bi bi-arrow-left me-1"></i> Retour
-        </a>
-    </div>
+<div class="amb-edit-page">
 
-    <div class="card-modern">
-        <div class="card-header">
-            <div class="d-flex align-items-center gap-3">
-                <div class="avatar-edit">
-                    {{ strtoupper(substr($ambulancier->name, 0, 2)) }}
-                </div>
-                <div>
-                    <h5 class="mb-0">{{ $ambulancier->name }}</h5>
-                    <small class="text-muted">{{ $ambulancier->email }}</small>
-                </div>
+    <header class="amb-edit-header">
+
+        <div class="amb-edit-heading">
+
+            <div class="amb-edit-avatar">
+                {{ $initials ?: 'A' }}
             </div>
-            <span class="badge-status {{ $ambulancier->is_active ? 'active' : 'inactive' }}">
-                <i class="bi bi-{{ $ambulancier->is_active ? 'check-circle-fill' : 'x-circle-fill' }} me-1"></i>
-                {{ $ambulancier->is_active ? 'Actif' : 'Inactif' }}
-            </span>
+
+            <div>
+                <h1>{{ $ambulancier->name }}</h1>
+
+                <p>
+                    Modification du compte ambulancier.
+                </p>
+            </div>
+
         </div>
-        <div class="card-body">
-            @if($errors->any())
-                <div class="alert alert-danger alert-dismissible fade show">
-                    <i class="bi bi-exclamation-circle-fill me-2"></i>
-                    Veuillez corriger les erreurs ci-dessous
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                    <ul class="mt-2 mb-0">
-                        @foreach($errors->all() as $error)
-                            <li>{{ $error }}</li>
-                        @endforeach
-                    </ul>
-                </div>
-            @endif
 
-            <form method="POST" action="{{ route('ambulanciers.update', $ambulancier->id) }}" id="edit-form">
-                @csrf
-                @method('PUT')
+        <div class="amb-edit-nav">
 
-                <div class="row">
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label-custom" for="name">
-                            Nom complet <span class="required">*</span>
-                        </label>
-                        <input id="name" type="text"
-                               class="form-control-custom @error('name') is-invalid @enderror"
-                               name="name" value="{{ old('name', $ambulancier->name) }}"
-                               placeholder="Jean Dupont" required>
-                        @error('name')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
+            <a href="{{ route('ambulanciers.show', $ambulancier->id) }}">
+                <i class="bi bi-eye-fill"></i>
+                Fiche
+            </a>
 
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label-custom" for="email">
-                            Email <span class="required">*</span>
-                        </label>
-                        <input id="email" type="email"
-                               class="form-control-custom @error('email') is-invalid @enderror"
-                               name="email" value="{{ old('email', $ambulancier->email) }}"
-                               placeholder="ambulancier@udb.edu.sn" required>
-                        @error('email')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-                </div>
+            <a href="{{ route('ambulanciers.index') }}">
+                <i class="bi bi-arrow-left"></i>
+                Retour
+            </a>
 
-                <div class="row">
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label-custom" for="telephone">
-                            Téléphone <span class="required">*</span>
-                        </label>
-                        <input id="telephone" type="text"
-                               class="form-control-custom @error('telephone') is-invalid @enderror"
-                               name="telephone" value="{{ old('telephone', $ambulancier->telephone) }}"
-                               placeholder="+221 77 123 4567" required>
-                        @error('telephone')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label-custom" for="adresse">
-                            Adresse
-                        </label>
-                        <input id="adresse" type="text"
-                               class="form-control-custom @error('adresse') is-invalid @enderror"
-                               name="adresse" value="{{ old('adresse', $ambulancier->adresse ?? '') }}"
-                               placeholder="Ex: Dakar, Sicap Liberté">
-                        @error('adresse')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-                </div>
-
-                <hr>
-
-                <h6 class="fw-bold mb-3">
-                    <i class="bi bi-key-fill me-2" style="color: var(--primary);"></i>
-                    Changer le mot de passe (optionnel)
-                </h6>
-                <div class="row">
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label-custom" for="password">Nouveau mot de passe</label>
-                        <div class="input-group-custom">
-                            <input id="password" type="password"
-                                   class="form-control-custom @error('password') is-invalid @enderror"
-                                   name="password" placeholder="••••••••">
-                            <button type="button" class="btn-toggle-password" id="togglePassword" tabindex="-1">
-                                <i class="bi bi-eye-fill"></i>
-                            </button>
-                        </div>
-                        @error('password')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label-custom" for="password_confirmation">Confirmation</label>
-                        <div class="input-group-custom">
-                            <input id="password_confirmation" type="password"
-                                   class="form-control-custom"
-                                   name="password_confirmation" placeholder="••••••••">
-                            <button type="button" class="btn-toggle-password" id="togglePasswordConfirm" tabindex="-1">
-                                <i class="bi bi-eye-fill"></i>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="d-flex flex-wrap gap-2 justify-content-between mt-3">
-                    <button type="button" class="btn-danger-custom" onclick="deleteAmbulancier({{ $ambulancier->id }})">
-                        <i class="bi bi-trash3-fill me-1"></i> Supprimer
-                    </button>
-                    <div class="d-flex flex-wrap gap-2">
-                        <button type="reset" class="btn-secondary-custom">
-                            <i class="bi bi-arrow-counterclockwise me-1"></i> Réinitialiser
-                        </button>
-                        <button type="submit" class="btn-primary-custom" id="submit-btn">
-                            <i class="bi bi-save me-1"></i> Mettre à jour
-                        </button>
-                    </div>
-                </div>
-            </form>
         </div>
-    </div>
+
+    </header>
+
+
+    <form
+        method="POST"
+        action="{{ route('ambulanciers.update', $ambulancier->id) }}"
+        id="ambulancier-edit-form"
+    >
+        @csrf
+        @method('PUT')
+
+        <div class="amb-edit-grid">
+
+            <div>
+
+                <section class="amb-edit-card">
+
+                    <div class="amb-edit-card-header">
+                        <i class="bi bi-person-vcard-fill me-2 text-danger"></i>
+                        Informations personnelles
+                    </div>
+
+                    <div class="amb-edit-card-body">
+
+                        <div class="row">
+
+                            <div class="col-md-6">
+                                <div class="amb-edit-field">
+                                    <label for="name">
+                                        Nom complet *
+                                    </label>
+
+                                    <input
+                                        id="name"
+                                        name="name"
+                                        type="text"
+                                        value="{{ old('name', $ambulancier->name) }}"
+                                        class="amb-edit-input @error('name') is-invalid @enderror"
+                                        required
+                                    >
+
+                                    @error('name')
+                                        <div class="invalid-feedback d-block">
+                                            {{ $message }}
+                                        </div>
+                                    @enderror
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <div class="amb-edit-field">
+                                    <label for="email">
+                                        Email *
+                                    </label>
+
+                                    <input
+                                        id="email"
+                                        name="email"
+                                        type="email"
+                                        value="{{ old('email', $ambulancier->email) }}"
+                                        class="amb-edit-input @error('email') is-invalid @enderror"
+                                        required
+                                    >
+
+                                    @error('email')
+                                        <div class="invalid-feedback d-block">
+                                            {{ $message }}
+                                        </div>
+                                    @enderror
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <div class="amb-edit-field">
+                                    <label for="telephone">
+                                        Téléphone *
+                                    </label>
+
+                                    <input
+                                        id="telephone"
+                                        name="telephone"
+                                        type="tel"
+                                        value="{{ old('telephone', $ambulancier->telephone) }}"
+                                        class="amb-edit-input @error('telephone') is-invalid @enderror"
+                                        required
+                                    >
+
+                                    @error('telephone')
+                                        <div class="invalid-feedback d-block">
+                                            {{ $message }}
+                                        </div>
+                                    @enderror
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <div class="amb-edit-field">
+                                    <label for="adresse">
+                                        Adresse
+                                    </label>
+
+                                    <input
+                                        id="adresse"
+                                        name="adresse"
+                                        type="text"
+                                        value="{{ old('adresse', $ambulancier->adresse) }}"
+                                        class="amb-edit-input @error('adresse') is-invalid @enderror"
+                                    >
+
+                                    @error('adresse')
+                                        <div class="invalid-feedback d-block">
+                                            {{ $message }}
+                                        </div>
+                                    @enderror
+                                </div>
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </section>
+
+
+                <section class="amb-edit-card">
+
+                    <div class="amb-edit-card-header">
+                        <i class="bi bi-key-fill me-2 text-danger"></i>
+                        Mot de passe
+                    </div>
+
+                    <div class="amb-edit-card-body">
+
+                        <div class="amb-edit-info mb-3">
+                            <i class="bi bi-info-circle-fill"></i>
+
+                            Laissez les deux champs vides pour conserver
+                            le mot de passe actuel.
+                        </div>
+
+                        <div class="row">
+
+                            <div class="col-md-6">
+                                <div class="amb-edit-field">
+                                    <label for="password">
+                                        Nouveau mot de passe
+                                    </label>
+
+                                    <div class="amb-edit-password">
+
+                                        <input
+                                            id="password"
+                                            name="password"
+                                            type="password"
+                                            class="amb-edit-input @error('password') is-invalid @enderror"
+                                        >
+
+                                        <button
+                                            type="button"
+                                            data-password-target="password"
+                                            tabindex="-1"
+                                        >
+                                            <i class="bi bi-eye-fill"></i>
+                                        </button>
+
+                                    </div>
+
+                                    @error('password')
+                                        <div class="invalid-feedback d-block">
+                                            {{ $message }}
+                                        </div>
+                                    @enderror
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <div class="amb-edit-field">
+                                    <label for="password_confirmation">
+                                        Confirmation
+                                    </label>
+
+                                    <div class="amb-edit-password">
+
+                                        <input
+                                            id="password_confirmation"
+                                            name="password_confirmation"
+                                            type="password"
+                                            class="amb-edit-input"
+                                        >
+
+                                        <button
+                                            type="button"
+                                            data-password-target="password_confirmation"
+                                            tabindex="-1"
+                                        >
+                                            <i class="bi bi-eye-fill"></i>
+                                        </button>
+
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+
+                    </div>
+
+
+                    <div class="amb-edit-actions">
+
+                        <button
+                            type="button"
+                            id="delete-button"
+                            class="amb-edit-btn danger"
+                        >
+                            <i class="bi bi-trash3-fill"></i>
+                            Supprimer
+                        </button>
+
+                        <div class="amb-edit-actions-right">
+
+                            <a
+                                href="{{ route('ambulanciers.show', $ambulancier->id) }}"
+                                class="amb-edit-btn secondary"
+                            >
+                                Annuler
+                            </a>
+
+                            <button
+                                type="submit"
+                                id="submit-btn"
+                                class="amb-edit-btn primary"
+                            >
+                                <i class="bi bi-check-lg"></i>
+                                Enregistrer
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                </section>
+
+            </div>
+
+
+            <aside>
+
+                <section class="amb-edit-card">
+
+                    <div class="amb-edit-card-header">
+                        <i class="bi bi-activity me-2 text-danger"></i>
+                        État actuel
+                    </div>
+
+                    <div class="amb-edit-card-body">
+
+                        <div class="mb-3">
+                            <span class="amb-edit-status {{
+                                $ambulancier->is_active
+                                    ? 'active'
+                                    : 'inactive'
+                            }}">
+                                <i class="bi bi-{{
+                                    $ambulancier->is_active
+                                        ? 'check-circle-fill'
+                                        : 'x-circle-fill'
+                                }}"></i>
+
+                                {{
+                                    $ambulancier->is_active
+                                        ? 'Compte actif'
+                                        : 'Compte inactif'
+                                }}
+                            </span>
+                        </div>
+
+                        <div class="amb-edit-side-row">
+                            <span>Affectation</span>
+
+                            <strong>
+                                {{
+                                    $affectationActive
+                                        ? 'Service actif'
+                                        : 'Aucune'
+                                }}
+                            </strong>
+                        </div>
+
+                        <div class="amb-edit-side-row">
+                            <span>Ambulance</span>
+
+                            <strong>
+                                {{
+                                    $affectationActive
+                                        ?->ambulance
+                                        ?->immatriculation
+                                    ?? '—'
+                                }}
+                            </strong>
+                        </div>
+
+                        <div class="amb-edit-side-row">
+                            <span>Intervention</span>
+
+                            <strong>
+                                {{
+                                    $interventionActive
+                                        ? 'En cours'
+                                        : 'Aucune'
+                                }}
+                            </strong>
+                        </div>
+
+                    </div>
+
+                </section>
+
+
+                <section class="amb-edit-card">
+
+                    <div class="amb-edit-card-header">
+                        <i class="bi bi-shield-lock-fill me-2 text-danger"></i>
+                        Gestion V2
+                    </div>
+
+                    <div class="amb-edit-card-body">
+
+                        <div class="amb-edit-info">
+                            <i class="bi bi-info-circle-fill"></i>
+
+                            <div>
+                                Le statut actif du compte est géré séparément
+                                via l'action Activer/Désactiver. Une
+                                désactivation est bloquée pendant une
+                                affectation ou une intervention active.
+                            </div>
+                        </div>
+
+                    </div>
+
+                </section>
+
+            </aside>
+
+        </div>
+
+    </form>
+
+
+    <form
+        method="POST"
+        action="{{ route('ambulanciers.destroy', $ambulancier->id) }}"
+        id="delete-form"
+        class="d-none"
+    >
+        @csrf
+        @method('DELETE')
+    </form>
+
 </div>
+
+@endsection
+
 
 @push('scripts')
 <script>
-    // Toggle password visibility
-    document.getElementById('togglePassword')?.addEventListener('click', function() {
-        const input = document.getElementById('password');
-        const icon = this.querySelector('i');
-        if (input.type === 'password') {
-            input.type = 'text';
-            icon.classList.remove('bi-eye-fill');
-            icon.classList.add('bi-eye-slash-fill');
-        } else {
-            input.type = 'password';
-            icon.classList.remove('bi-eye-slash-fill');
-            icon.classList.add('bi-eye-fill');
-        }
+document.addEventListener('DOMContentLoaded', () => {
+
+    document
+        .querySelectorAll('[data-password-target]')
+        .forEach(button => {
+            button.addEventListener('click', () => {
+
+                const input =
+                    document.getElementById(
+                        button.dataset.passwordTarget
+                    );
+
+                if (!input) {
+                    return;
+                }
+
+                input.type =
+                    input.type === 'password'
+                        ? 'text'
+                        : 'password';
+
+                button
+                    .querySelector('i')
+                    ?.classList
+                    .toggle('bi-eye-fill');
+
+                button
+                    .querySelector('i')
+                    ?.classList
+                    .toggle('bi-eye-slash-fill');
+            });
+        });
+
+    const form =
+        document.getElementById('ambulancier-edit-form');
+
+    const submit =
+        document.getElementById('submit-btn');
+
+    form?.addEventListener('submit', () => {
+
+        submit.disabled = true;
+
+        submit.innerHTML =
+            '<span class="spinner-border spinner-border-sm"></span> Mise à jour...';
     });
 
-    document.getElementById('togglePasswordConfirm')?.addEventListener('click', function() {
-        const input = document.getElementById('password_confirmation');
-        const icon = this.querySelector('i');
-        if (input.type === 'password') {
-            input.type = 'text';
-            icon.classList.remove('bi-eye-fill');
-            icon.classList.add('bi-eye-slash-fill');
-        } else {
-            input.type = 'password';
-            icon.classList.remove('bi-eye-slash-fill');
-            icon.classList.add('bi-eye-fill');
-        }
-    });
+    document
+        .getElementById('delete-button')
+        ?.addEventListener('click', () => {
 
-    // Loading state on submit
-    document.getElementById('edit-form')?.addEventListener('submit', function() {
-        const btn = document.getElementById('submit-btn');
-        btn.innerHTML = '<i class="bi bi-arrow-repeat bi-spin me-1"></i> Mise à jour...';
-        btn.disabled = true;
-    });
+            if (
+                !window.confirm(
+                    'Supprimer cet ambulancier ? La suppression sera refusée s’il possède un historique opérationnel.'
+                )
+            ) {
+                return;
+            }
 
-    function deleteAmbulancier(id) {
-        if (confirm('Êtes-vous sûr de vouloir supprimer cet ambulancier ? Cette action est irréversible.')) {
-            const form = document.createElement('form');
-            form.method = 'POST';
-            form.action = `/ambulanciers/${id}`;
-            form.innerHTML = `
-                @csrf
-                @method('DELETE')
-            `;
-            document.body.appendChild(form);
-            form.submit();
-        }
-    }
+            document
+                .getElementById('delete-form')
+                ?.submit();
+        });
+});
 </script>
 @endpush
-@endsection
