@@ -15,7 +15,7 @@ class InterventionService
     public function __construct(
         protected NotificationService $notificationService,
         protected AuditService $auditService,
-        protected DispatchService $dispatchService
+        protected DispatchQueueService $dispatchQueueService
     ) {
     }
 
@@ -74,6 +74,9 @@ class InterventionService
                 $ambulancier,
                 $motif
             ) {
+                /*
+                 * Verrouiller l'intervention.
+                 */
                 $intervention = Intervention::query()
                     ->lockForUpdate()
                     ->findOrFail(
@@ -89,6 +92,10 @@ class InterventionService
                     $ambulancier
                 );
 
+                /*
+                 * Seule une intervention nouvellement affectée
+                 * peut être refusée.
+                 */
                 if (
                     $intervention->statut
                     !== Intervention::STATUT_AFFECTEE
@@ -105,8 +112,11 @@ class InterventionService
                     now();
 
                 /*
-                 * Refuser l'intervention.
-                 */
+                |--------------------------------------------------------------------------
+                | INTERVENTION -> REFUSÉE
+                |--------------------------------------------------------------------------
+                */
+
                 $intervention->update([
                     'statut' =>
                         Intervention::STATUT_REFUSEE,
@@ -119,8 +129,11 @@ class InterventionService
                 ]);
 
                 /*
-                 * Libérer l'ambulance.
-                 */
+                |--------------------------------------------------------------------------
+                | LIBÉRER L'AMBULANCE
+                |--------------------------------------------------------------------------
+                */
+
                 $ambulance =
                     $intervention
                         ->ambulance()
@@ -130,13 +143,13 @@ class InterventionService
                 if ($ambulance) {
                     $ambulance->update([
                         /*
-                         * V2
+                         * V2.
                          */
                         'statut_disponibilite' =>
                             'disponible',
 
                         /*
-                         * Compatibilité V1
+                         * Compatibilité V1.
                          */
                         'statut' =>
                             'disponible',
@@ -144,11 +157,19 @@ class InterventionService
                 }
 
                 /*
-                 * L'alerte n'est PAS annulée.
-                 *
-                 * Elle retourne dans le moteur
-                 * de dispatch.
-                 */
+                |--------------------------------------------------------------------------
+                | ALERTE -> EN ATTENTE DE RESSOURCE
+                |--------------------------------------------------------------------------
+                |
+                | L'ancienne affectation est terminée par le refus.
+                |
+                | On ne redispatche plus directement cette alerte.
+                | Elle retourne dans la file globale afin que la
+                | priorité effective de toutes les alertes soit
+                | prise en compte.
+                |
+                */
+
                 $alerte =
                     $intervention
                         ->alerte()
@@ -158,13 +179,16 @@ class InterventionService
                 if ($alerte) {
                     $alerte->update([
                         'statut_v2' =>
-                            'en_dispatch',
+                            'en_attente_ressource',
                     ]);
                 }
 
                 /*
-                 * Historique.
-                 */
+                |--------------------------------------------------------------------------
+                | HISTORIQUE
+                |--------------------------------------------------------------------------
+                */
+
                 $this->historiser(
                     $intervention,
                     $ambulancier,
@@ -174,20 +198,25 @@ class InterventionService
                 );
 
                 /*
-                 * Notification persistée
-                 * destinée au demandeur.
-                 */
+                |--------------------------------------------------------------------------
+                | NOTIFICATION DEMANDEUR
+                |--------------------------------------------------------------------------
+                */
+
                 $this
                     ->notificationService
                     ->notifierStatutIntervention(
                         $intervention,
-                        'L’ambulancier a refusé l’intervention. Une nouvelle ambulance est recherchée automatiquement.',
+                        'L’ambulancier a refusé l’intervention. Une nouvelle ressource sera recherchée selon la priorité des alertes en attente.',
                         'warning'
                     );
 
                 /*
-                 * Audit.
-                 */
+                |--------------------------------------------------------------------------
+                | AUDIT
+                |--------------------------------------------------------------------------
+                */
+
                 $this
                     ->auditService
                     ->enregistrer(
@@ -234,7 +263,7 @@ class InterventionService
 
         /*
         |--------------------------------------------------------------------------
-        | 3. RÉCUPÉRER L'ALERTE
+        | 3. RÉCUPÉRER L'ALERTE REFUSÉE
         |--------------------------------------------------------------------------
         */
 
@@ -243,71 +272,76 @@ class InterventionService
                 ->alerte()
                 ->first();
 
-        if (!$alerte) {
-            return $interventionRefusee;
-        }
-
         /*
         |--------------------------------------------------------------------------
-        | 4. REDISPATCH
+        | 4. RELANCER LA FILE PRIORITAIRE
         |--------------------------------------------------------------------------
         |
-        | IMPORTANT :
+        | La file décide désormais quelle alerte doit profiter
+        | de la ressource qui vient d'être libérée.
         |
-        | DispatchService est désormais responsable de :
+        | Ordre :
         |
-        | - rechercher une nouvelle ambulance ;
-        | - créer la nouvelle intervention ;
-        | - passer l'alerte à "affectee" ;
-        | - créer les notifications d'affectation ;
-        | - diffuser l'affectation Pusher ;
-        | - gérer le cas "en_attente_ressource" ;
-        | - diffuser également ce cas.
+        | critique
+        |    ↓
+        | elevee
+        |    ↓
+        | normale
         |
-        | InterventionService ne doit donc rien dupliquer ici.
+        | Puis ancienneté.
+        |
+        | Si l'alerte qui vient d'être refusée reste elle-même
+        | la plus prioritaire, l'ambulance ayant refusé est exclue
+        | uniquement pour cette alerte.
         |
         */
 
-        try {
-            $this
-                ->dispatchService
-                ->dispatcher(
-                    $alerte,
+        if ($alerte) {
+            try {
+                $this
+                    ->dispatchQueueService
+                    ->traiter(
+                        alerteAvecAmbulanceExclueId:
+                            $alerte->id,
+
+                        ambulancesExclues: [
+                            $interventionRefusee
+                                ->ambulance_id,
+                        ]
+                    );
+
+            } catch (Throwable $e) {
+                /*
+                 * Le refus a déjà été commit.
+                 *
+                 * Une erreur dans la relance du dispatch
+                 * ne doit jamais annuler le refus.
+                 */
+                Log::error(
+                    'Relance de la file après refus impossible',
                     [
-                        $interventionRefusee
-                            ->ambulance_id,
+                        'intervention_id' =>
+                            $interventionRefusee->id,
+
+                        'alerte_id' =>
+                            $interventionRefusee->alerte_id,
+
+                        'ambulance_id' =>
+                            $interventionRefusee->ambulance_id,
+
+                        'ambulancier_user_id' =>
+                            $ambulancier->id,
+
+                        'error' =>
+                            $e->getMessage(),
                     ]
                 );
-
-        } catch (Throwable $e) {
-            /*
-             * Le refus est déjà enregistré.
-             *
-             * Une erreur technique du moteur de dispatch
-             * ne doit pas faire croire que le refus
-             * n'a pas été pris en compte.
-             */
-            Log::error(
-                'Redispatch après refus impossible',
-                [
-                    'intervention_id' =>
-                        $interventionRefusee->id,
-
-                    'alerte_id' =>
-                        $interventionRefusee->alerte_id,
-
-                    'ambulancier_user_id' =>
-                        $ambulancier->id,
-
-                    'error' =>
-                        $e->getMessage(),
-                ]
-            );
+            }
         }
 
         /*
-         * Le contrat de la méthode reste :
-         * retourner l'intervention qui vient d'être refusée.
+         * Le contrat reste identique :
+         * retourner l'intervention refusée.
          */
         return $interventionRefusee;
     }
@@ -516,11 +550,20 @@ class InterventionService
         Intervention $intervention,
         User $ambulancier
     ): Intervention {
+        /*
+        |--------------------------------------------------------------------------
+        | 1. TERMINER L'INTERVENTION
+        |--------------------------------------------------------------------------
+        */
+
         $interventionTerminee = DB::transaction(
             function () use (
                 $intervention,
                 $ambulancier
             ) {
+                /*
+                 * Verrouiller l'intervention.
+                 */
                 $intervention =
                     Intervention::query()
                         ->lockForUpdate()
@@ -528,11 +571,18 @@ class InterventionService
                             $intervention->id
                         );
 
+                /*
+                 * Seul l'ambulancier affecté peut terminer.
+                 */
                 $this->verifierAmbulancier(
                     $intervention,
                     $ambulancier
                 );
 
+                /*
+                 * États depuis lesquels une fin
+                 * d'intervention est autorisée.
+                 */
                 if (
                     !in_array(
                         $intervention->statut,
@@ -555,6 +605,12 @@ class InterventionService
                 $maintenant =
                     now();
 
+                /*
+                |--------------------------------------------------------------------------
+                | INTERVENTION -> TERMINÉE
+                |--------------------------------------------------------------------------
+                */
+
                 $intervention->update([
                     'statut' =>
                         'terminee',
@@ -564,8 +620,11 @@ class InterventionService
                 ]);
 
                 /*
-                 * Libérer l'ambulance.
-                 */
+                |--------------------------------------------------------------------------
+                | LIBÉRER L'AMBULANCE
+                |--------------------------------------------------------------------------
+                */
+
                 $ambulance =
                     $intervention
                         ->ambulance()
@@ -586,8 +645,11 @@ class InterventionService
                 }
 
                 /*
-                 * Clôturer l'alerte.
-                 */
+                |--------------------------------------------------------------------------
+                | CLÔTURER L'ALERTE
+                |--------------------------------------------------------------------------
+                */
+
                 $alerte =
                     $intervention
                         ->alerte()
@@ -597,7 +659,7 @@ class InterventionService
                 if ($alerte) {
                     $alerte->update([
                         /*
-                         * Compatibilité V1
+                         * Compatibilité V1.
                          */
                         'statut' =>
                             'terminee',
@@ -606,7 +668,7 @@ class InterventionService
                             $maintenant,
 
                         /*
-                         * V2
+                         * V2.
                          */
                         'statut_v2' =>
                             'cloturee',
@@ -616,6 +678,12 @@ class InterventionService
                     ]);
                 }
 
+                /*
+                |--------------------------------------------------------------------------
+                | HISTORIQUE
+                |--------------------------------------------------------------------------
+                */
+
                 $this->historiser(
                     $intervention,
                     $ambulancier,
@@ -624,6 +692,12 @@ class InterventionService
                     'Intervention terminée.'
                 );
 
+                /*
+                |--------------------------------------------------------------------------
+                | NOTIFICATION
+                |--------------------------------------------------------------------------
+                */
+
                 $this
                     ->notificationService
                     ->notifierStatutIntervention(
@@ -631,6 +705,12 @@ class InterventionService
                         'L’intervention est terminée.',
                         'success'
                     );
+
+                /*
+                |--------------------------------------------------------------------------
+                | AUDIT
+                |--------------------------------------------------------------------------
+                */
 
                 $this
                     ->auditService
@@ -663,9 +743,57 @@ class InterventionService
             attempts: 3
         );
 
+        /*
+        |--------------------------------------------------------------------------
+        | 2. TEMPS RÉEL APRÈS COMMIT
+        |--------------------------------------------------------------------------
+        */
+
         $this->diffuserMiseAJour(
             $interventionTerminee
         );
+
+        /*
+        |--------------------------------------------------------------------------
+        | 3. RELANCER LA FILE PRIORITAIRE
+        |--------------------------------------------------------------------------
+        |
+        | L'ambulance vient d'être libérée.
+        |
+        | Une alerte éventuellement en attente peut maintenant
+        | recevoir cette ressource selon sa priorité effective.
+        |
+        */
+
+        try {
+            $this
+                ->dispatchQueueService
+                ->traiter();
+
+        } catch (Throwable $e) {
+            /*
+             * L'intervention est déjà terminée.
+             *
+             * La panne de la relance ne doit jamais remettre
+             * en cause la transaction déjà validée.
+             */
+            Log::error(
+                'Relance de la file après fin d’intervention impossible',
+                [
+                    'intervention_id' =>
+                        $interventionTerminee->id,
+
+                    'alerte_id' =>
+                        $interventionTerminee->alerte_id,
+
+                    'ambulance_id' =>
+                        $interventionTerminee->ambulance_id,
+
+                    'error' =>
+                        $e->getMessage(),
+                ]
+            );
+        }
 
         return $interventionTerminee;
     }
@@ -689,12 +817,21 @@ class InterventionService
                 'Annulation demandée par l’utilisateur.';
         }
 
+        /*
+        |--------------------------------------------------------------------------
+        | 1. ANNULER L'INTERVENTION
+        |--------------------------------------------------------------------------
+        */
+
         $interventionAnnulee = DB::transaction(
             function () use (
                 $intervention,
                 $user,
                 $motif
             ) {
+                /*
+                 * Verrouiller l'intervention.
+                 */
                 $intervention =
                     Intervention::query()
                         ->lockForUpdate()
@@ -714,6 +851,12 @@ class InterventionService
                 $maintenant =
                     now();
 
+                /*
+                |--------------------------------------------------------------------------
+                | INTERVENTION -> ANNULÉE
+                |--------------------------------------------------------------------------
+                */
+
                 $intervention->update([
                     'statut' =>
                         'annulee',
@@ -726,8 +869,11 @@ class InterventionService
                 ]);
 
                 /*
-                 * Libérer l'ambulance.
-                 */
+                |--------------------------------------------------------------------------
+                | LIBÉRER L'AMBULANCE
+                |--------------------------------------------------------------------------
+                */
+
                 $ambulance =
                     $intervention
                         ->ambulance()
@@ -748,8 +894,11 @@ class InterventionService
                 }
 
                 /*
-                 * Annuler l'alerte.
-                 */
+                |--------------------------------------------------------------------------
+                | ANNULER L'ALERTE
+                |--------------------------------------------------------------------------
+                */
+
                 $alerte =
                     $intervention
                         ->alerte()
@@ -775,6 +924,12 @@ class InterventionService
                     ]);
                 }
 
+                /*
+                |--------------------------------------------------------------------------
+                | HISTORIQUE
+                |--------------------------------------------------------------------------
+                */
+
                 $this->historiser(
                     $intervention,
                     $user,
@@ -783,6 +938,12 @@ class InterventionService
                     $motif
                 );
 
+                /*
+                |--------------------------------------------------------------------------
+                | NOTIFICATION
+                |--------------------------------------------------------------------------
+                */
+
                 $this
                     ->notificationService
                     ->notifierStatutIntervention(
@@ -790,6 +951,12 @@ class InterventionService
                         'L’intervention a été annulée.',
                         'warning'
                     );
+
+                /*
+                |--------------------------------------------------------------------------
+                | AUDIT
+                |--------------------------------------------------------------------------
+                */
 
                 $this
                     ->auditService
@@ -825,9 +992,54 @@ class InterventionService
             attempts: 3
         );
 
+        /*
+        |--------------------------------------------------------------------------
+        | 2. TEMPS RÉEL APRÈS COMMIT
+        |--------------------------------------------------------------------------
+        */
+
         $this->diffuserMiseAJour(
             $interventionAnnulee
         );
+
+        /*
+        |--------------------------------------------------------------------------
+        | 3. RELANCER LA FILE PRIORITAIRE
+        |--------------------------------------------------------------------------
+        |
+        | L'annulation a libéré l'ambulance.
+        |
+        | Une autre alerte en attente peut donc recevoir
+        | cette ressource.
+        |
+        */
+
+        try {
+            $this
+                ->dispatchQueueService
+                ->traiter();
+
+        } catch (Throwable $e) {
+            /*
+             * L'annulation est déjà commitée.
+             */
+            Log::error(
+                'Relance de la file après annulation d’intervention impossible',
+                [
+                    'intervention_id' =>
+                        $interventionAnnulee->id,
+
+                    'alerte_id' =>
+                        $interventionAnnulee->alerte_id,
+
+                    'ambulance_id' =>
+                        $interventionAnnulee->ambulance_id,
+
+                    'error' =>
+                        $e->getMessage(),
+                ]
+            );
+        }
 
         return $interventionAnnulee;
     }
@@ -993,7 +1205,9 @@ class InterventionService
         ?string $commentaire = null
     ): void {
         $intervention
-            ->loadMissing('ambulance');
+            ->loadMissing(
+                'ambulance'
+            );
 
         $intervention
             ->historique()

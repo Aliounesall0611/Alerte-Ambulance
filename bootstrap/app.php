@@ -1,8 +1,8 @@
 <?php
 
+use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\NoCache;
 use App\Http\Middleware\RoleMiddleware;
-use App\Providers\FileServiceProvider;
 
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\Application;
@@ -35,6 +35,12 @@ return Application::configure(
             |--------------------------------------------------------------------------
             | API
             |--------------------------------------------------------------------------
+            |
+            | Limite générale appliquée au groupe API.
+            |
+            | - utilisateur authentifié : clé basée sur son id ;
+            | - invité : clé basée sur son adresse IP.
+            |
             */
 
             RateLimiter::for(
@@ -54,6 +60,9 @@ return Application::configure(
             |--------------------------------------------------------------------------
             | CRÉATION / ACTIONS ALERTES
             |--------------------------------------------------------------------------
+            |
+            | Limiteur dédié aux opérations sensibles liées aux alertes.
+            |
             */
 
             RateLimiter::for(
@@ -79,28 +88,27 @@ return Application::configure(
             | - limite globale par IP ;
             | - limite plus stricte par adresse e-mail.
             |
-            | Cela réduit les abus tout en conservant le throttle interne
-            | du PasswordBroker.
-            |--------------------------------------------------------------------------
             */
 
             RateLimiter::for(
                 'password-reset',
                 function (Request $request) {
 
-                    $email = strtolower(
-                        trim(
-                            (string) $request->input(
-                                'email',
-                                ''
+                    $email =
+                        strtolower(
+                            trim(
+                                (string) $request->input(
+                                    'email',
+                                    ''
+                                )
                             )
-                        )
-                    );
+                        );
+
 
                     return [
+
                         /*
-                         * Une IP ne peut pas spammer massivement
-                         * l'endpoint.
+                         * Protection globale par IP.
                          */
                         Limit::perMinute(5)
                             ->by(
@@ -108,12 +116,12 @@ return Application::configure(
                                 . $request->ip()
                             ),
 
+
                         /*
-                         * Une même adresse ne peut pas recevoir
-                         * une succession rapide de demandes.
+                         * Protection par adresse e-mail.
                          *
-                         * On évite de mettre directement l'adresse
-                         * e-mail dans la clé du cache.
+                         * On utilise un hash pour éviter de stocker
+                         * directement l'adresse dans la clé du cache.
                          */
                         Limit::perMinute(2)
                             ->by(
@@ -145,15 +153,16 @@ return Application::configure(
             | TRUSTED PROXIES
             |--------------------------------------------------------------------------
             |
-            | L'application est derrière le proxy HTTPS de l'hébergeur.
+            | L'application peut être hébergée derrière un reverse proxy
+            | ou un proxy HTTPS.
             |
-            | Cela permet notamment à Laravel de reconnaître :
+            | Laravel doit reconnaître correctement :
             |
             | - HTTPS ;
-            | - l'adresse IP d'origine ;
-            | - le host ;
-            | - le port public.
-            |--------------------------------------------------------------------------
+            | - IP d'origine ;
+            | - host public ;
+            | - port public.
+            |
             */
 
             $middleware->trustProxies(
@@ -173,13 +182,11 @@ return Application::configure(
             | TRUSTED HOSTS
             |--------------------------------------------------------------------------
             |
-            | Important notamment pour les URL absolues générées
-            | par Laravel, dont les liens de récupération de mot de passe.
+            | Le domaine principal vient de APP_URL.
             |
-            | Le domaine principal vient automatiquement de APP_URL.
+            | localhost et 127.0.0.1 restent autorisés
+            | pour le développement local.
             |
-            | localhost / 127.0.0.1 restent autorisés pour les tests locaux.
-            |--------------------------------------------------------------------------
             */
 
             $middleware->trustHosts(
@@ -190,12 +197,15 @@ return Application::configure(
                         '^127\.0\.0\.1$',
                     ];
 
-                    $appHost = parse_url(
-                        (string) config(
-                            'app.url'
-                        ),
-                        PHP_URL_HOST
-                    );
+
+                    $appHost =
+                        parse_url(
+                            (string) config(
+                                'app.url'
+                            ),
+                            PHP_URL_HOST
+                        );
+
 
                     if ($appHost) {
                         $hosts[] =
@@ -206,6 +216,7 @@ return Application::configure(
                             )
                             . '$';
                     }
+
 
                     return array_values(
                         array_unique(
@@ -220,7 +231,7 @@ return Application::configure(
 
             /*
             |--------------------------------------------------------------------------
-            | AUTH REDIRECTS
+            | REDIRECTIONS AUTH
             |--------------------------------------------------------------------------
             */
 
@@ -228,6 +239,7 @@ return Application::configure(
                 fn () =>
                     route('login')
             );
+
 
             $middleware->redirectUsersTo(
                 fn () =>
@@ -240,9 +252,9 @@ return Application::configure(
             | API THROTTLING
             |--------------------------------------------------------------------------
             |
-            | Active réellement le limiter nommé "api"
-            | sur le groupe middleware API.
-            |--------------------------------------------------------------------------
+            | Active le limiter nommé "api"
+            | défini plus haut.
+            |
             */
 
             $middleware->throttleApi(
@@ -252,36 +264,61 @@ return Application::configure(
 
             /*
             |--------------------------------------------------------------------------
-            | WEB
+            | GROUPE WEB
             |--------------------------------------------------------------------------
             |
             | IMPORTANT :
             |
-            | On ne redéfinit pas le groupe "web".
+            | On ne redéfinit pas manuellement le groupe "web".
             |
-            | Laravel conserve donc automatiquement :
+            | Laravel conserve automatiquement :
             |
             | - cookies ;
             | - session ;
-            | - erreurs de validation ;
             | - CSRF ;
+            | - erreurs de validation ;
             | - route model binding.
-            |--------------------------------------------------------------------------
+            |
             */
 
 
             /*
             |--------------------------------------------------------------------------
-            | ALIASES
+            | ALIASES PERSONNALISÉS
             |--------------------------------------------------------------------------
             */
 
             $middleware->alias([
+
+                /*
+                 * Vérification des rôles :
+                 *
+                 * role:administrateur
+                 * role:ambulancier
+                 * role:etudiant,administrateur
+                 */
                 'role' =>
                     RoleMiddleware::class,
 
+
+                /*
+                 * Désactive le cache navigateur
+                 * sur certaines pages authentifiées.
+                 */
                 'no.cache' =>
                     NoCache::class,
+
+
+                /*
+                 * Vérifie qu'un compte authentifié
+                 * est toujours actif.
+                 *
+                 * Particulièrement important pour Sanctum :
+                 * un token ancien ne doit plus permettre
+                 * l'accès après désactivation du compte.
+                 */
+                'active.user' =>
+                    EnsureUserIsActive::class,
             ]);
         }
     )
@@ -297,9 +334,6 @@ return Application::configure(
         array_merge(
             require __DIR__ . '/providers.php',
 
-            [
-                FileServiceProvider::class,
-            ]
         )
     )
 
@@ -316,9 +350,10 @@ return Application::configure(
             /*
              * Toutes les routes API retournent du JSON.
              *
-             * Les requêtes AJAX / fetch demandant explicitement
-             * du JSON doivent également recevoir des erreurs JSON.
+             * Les requêtes AJAX/fetch demandant explicitement
+             * du JSON reçoivent également des erreurs JSON.
              */
+
             $exceptions->shouldRenderJsonWhen(
                 fn (
                     Request $request,

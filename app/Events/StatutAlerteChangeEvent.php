@@ -6,11 +6,11 @@ use App\Models\Alerte;
 use App\Models\Intervention;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
-use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
+use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-class StatutAlerteChangeEvent implements ShouldBroadcast
+class StatutAlerteChangeEvent implements ShouldBroadcastNow
 {
     use Dispatchable;
     use InteractsWithSockets;

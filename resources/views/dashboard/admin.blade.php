@@ -55,7 +55,6 @@
         ],
     ];
 
-
     /*
     |--------------------------------------------------------------------------
     | MÉTADONNÉES INTERVENTIONS V2
@@ -170,9 +169,7 @@
             all .25s cubic-bezier(.4, 0, .2, 1);
 
         max-width: 1500px;
-
         margin: 0 auto;
-
         padding-bottom: 55px;
 
         animation:
@@ -221,7 +218,6 @@
 
     .admin-hero {
         position: relative;
-
         overflow: hidden;
 
         margin-bottom: 20px;
@@ -324,7 +320,6 @@
             rgba(255,255,255,.78);
 
         font-size: .66rem;
-
         font-weight: 850;
 
         letter-spacing: .05em;
@@ -373,7 +368,6 @@
             rgba(255,255,255,.63);
 
         font-size: .83rem;
-
         line-height: 1.65;
     }
 
@@ -409,7 +403,6 @@
         color: white;
 
         font-size: .68rem;
-
         font-weight: 900;
     }
 
@@ -460,7 +453,6 @@
         color: white;
 
         font-size: 1.35rem;
-
         font-weight: 900;
     }
 
@@ -503,7 +495,6 @@
         text-decoration: none;
 
         font-size: .64rem;
-
         font-weight: 850;
 
         transition:
@@ -631,7 +622,6 @@
         display: block;
 
         font-size: .67rem;
-
         font-weight: 850;
     }
 
@@ -794,7 +784,6 @@
             var(--admin-slate-400);
 
         font-size: .52rem;
-
         font-weight: 800;
 
         text-transform: uppercase;
@@ -835,7 +824,6 @@
             var(--admin-slate-600);
 
         font-size: .65rem;
-
         font-weight: 850;
     }
 
@@ -918,7 +906,6 @@
             var(--admin-slate-800);
 
         font-size: .76rem;
-
         font-weight: 900;
     }
 
@@ -944,10 +931,14 @@
 
 
     .admin-card-subtitle {
+        margin-top: 3px;
+
         color:
             var(--admin-slate-400);
 
         font-size: .54rem;
+
+        line-height: 1.45;
     }
 
 
@@ -987,7 +978,6 @@
             var(--admin-slate-500);
 
         font-size: .55rem;
-
         font-weight: 800;
     }
 
@@ -999,7 +989,6 @@
             var(--admin-slate-900);
 
         font-size: 1.3rem;
-
         font-weight: 950;
     }
 
@@ -1122,6 +1111,179 @@
 
     /*
     |--------------------------------------------------------------------------
+    | FILE D'ATTENTE PRIORITAIRE
+    |--------------------------------------------------------------------------
+    */
+
+    .admin-queue {
+        margin-bottom: 20px;
+    }
+
+
+    .admin-queue-header-info {
+        display: flex;
+
+        align-items: center;
+
+        gap: 8px;
+
+        flex-wrap: wrap;
+
+        justify-content: flex-end;
+    }
+
+
+    .queue-count {
+        display: inline-flex;
+
+        align-items: center;
+        justify-content: center;
+
+        min-width: 27px;
+        height: 27px;
+
+        padding:
+            0 8px;
+
+        border-radius: 999px;
+
+        color: #c2410c;
+
+        background: #fff7ed;
+
+        font-size: .55rem;
+        font-weight: 950;
+
+        white-space: nowrap;
+    }
+
+
+    .queue-dispatch-count {
+        color: #1d4ed8;
+
+        background: #eff6ff;
+    }
+
+
+    .queue-row {
+        transition:
+            background .2s ease,
+            transform .2s ease;
+    }
+
+
+    .queue-row:hover {
+        background: #fffafa;
+    }
+
+
+    .queue-position {
+        width: 31px;
+        height: 31px;
+
+        display: inline-grid;
+
+        place-items: center;
+
+        border-radius: 9px;
+
+        color:
+            var(--admin-slate-600);
+
+        background:
+            var(--admin-slate-100);
+
+        font-size: .60rem;
+        font-weight: 950;
+    }
+
+
+    .queue-position.critique {
+        color: #991b1b;
+
+        background: #fee2e2;
+    }
+
+
+    .queue-position.elevee {
+        color: #92400e;
+
+        background: #fef3c7;
+    }
+
+
+    .queue-position.normale {
+        color: #475569;
+
+        background: #f1f5f9;
+    }
+
+
+    .queue-alert-reference {
+        display: flex;
+
+        align-items: center;
+
+        gap: 6px;
+
+        flex-wrap: wrap;
+    }
+
+
+    .queue-reevaluated {
+        display: inline-flex;
+
+        align-items: center;
+
+        gap: 4px;
+
+        padding:
+            3px 6px;
+
+        border-radius: 999px;
+
+        color: #6d28d9;
+
+        background: #f5f3ff;
+
+        font-size: .43rem;
+        font-weight: 900;
+
+        white-space: nowrap;
+    }
+
+
+    .queue-location {
+        display: inline-block;
+
+        max-width: 260px;
+    }
+
+
+    .queue-age {
+        display: inline-flex;
+
+        align-items: center;
+
+        gap: 5px;
+
+        color:
+            var(--admin-slate-500);
+
+        font-size: .53rem;
+
+        white-space: nowrap;
+    }
+
+
+    .queue-age i {
+        color:
+            var(--admin-orange);
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
     | CHARTS
     |--------------------------------------------------------------------------
     */
@@ -1189,7 +1351,6 @@
         background: white;
 
         font-size: .52rem;
-
         font-weight: 850;
 
         transition:
@@ -1256,7 +1417,6 @@
             var(--admin-slate-50);
 
         font-size: .51rem;
-
         font-weight: 900;
 
         letter-spacing: .055em;
@@ -1306,7 +1466,6 @@
             var(--admin-slate-900);
 
         font-size: .62rem;
-
         font-weight: 850;
     }
 
@@ -1342,7 +1501,6 @@
         border-radius: 999px;
 
         font-size: .49rem;
-
         font-weight: 900;
 
         white-space: nowrap;
@@ -1470,7 +1628,6 @@
         border-radius: 999px;
 
         font-size: .49rem;
-
         font-weight: 900;
 
         white-space: nowrap;
@@ -1562,7 +1719,6 @@
             var(--admin-green);
 
         font-size: .52rem;
-
         font-weight: 850;
     }
 
@@ -1729,6 +1885,7 @@
     @media (max-width: 650px) {
         .admin-hero-actions {
             width: 100%;
+
             align-items: stretch;
         }
 
@@ -1752,6 +1909,12 @@
             grid-template-columns:
                 repeat(2, 1fr);
         }
+
+        .admin-queue-header-info {
+            width: 100%;
+
+            justify-content: flex-start;
+        }
     }
 
 
@@ -1762,6 +1925,7 @@
 
         .admin-kpi {
             min-height: 128px;
+
             padding: 14px;
         }
 
@@ -1798,11 +1962,8 @@
             <div>
 
                 <div class="admin-live-badge">
-
                     <span class="admin-live-dot"></span>
-
                     Centre de commandement actif
-
                 </div>
 
 
@@ -1812,30 +1973,19 @@
 
 
                 <p class="admin-hero-description">
-
                     Supervisez les alertes, les interventions,
                     les équipes de secours et les ressources
                     opérationnelles depuis un seul espace.
-
                 </p>
 
 
                 <div class="admin-hero-user">
 
                     <div class="admin-avatar">
-
-                        {{ strtoupper(
-                            mb_substr(
-                                $admin->name,
-                                0,
-                                2
-                            )
-                        ) }}
-
+                        {{ strtoupper(mb_substr($admin->name, 0, 2)) }}
                     </div>
 
                     <div>
-
                         <strong>
                             {{ $admin->name }}
                         </strong>
@@ -1843,7 +1993,6 @@
                         <span>
                             Administrateur système
                         </span>
-
                     </div>
 
                 </div>
@@ -1872,7 +2021,6 @@
                         id="refresh-dashboard-button"
                     >
                         <i class="bi bi-arrow-repeat"></i>
-
                         Actualiser
                     </button>
 
@@ -1882,7 +2030,6 @@
                         class="admin-hero-btn primary"
                     >
                         <i class="bi bi-plus-circle-fill"></i>
-
                         Nouvelle alerte
                     </a>
 
@@ -1905,7 +2052,6 @@
             href="{{ route('alertes.index') }}"
             class="admin-quick-link"
         >
-
             <div class="admin-quick-icon">
                 <i class="bi bi-bell-fill"></i>
             </div>
@@ -1914,7 +2060,6 @@
                 <strong>Alertes</strong>
                 <span>Supervision globale</span>
             </div>
-
         </a>
 
 
@@ -1922,7 +2067,6 @@
             href="{{ route('interventions.index') }}"
             class="admin-quick-link"
         >
-
             <div class="admin-quick-icon">
                 <i class="bi bi-activity"></i>
             </div>
@@ -1931,7 +2075,6 @@
                 <strong>Interventions</strong>
                 <span>Suivi opérationnel</span>
             </div>
-
         </a>
 
 
@@ -1939,7 +2082,6 @@
             href="{{ route('ambulances.index') }}"
             class="admin-quick-link"
         >
-
             <div class="admin-quick-icon">
                 <i class="bi bi-truck"></i>
             </div>
@@ -1948,7 +2090,6 @@
                 <strong>Ambulances</strong>
                 <span>Parc de véhicules</span>
             </div>
-
         </a>
 
 
@@ -1956,7 +2097,6 @@
             href="{{ route('ambulanciers.index') }}"
             class="admin-quick-link"
         >
-
             <div class="admin-quick-icon">
                 <i class="bi bi-person-heart"></i>
             </div>
@@ -1965,7 +2105,6 @@
                 <strong>Ambulanciers</strong>
                 <span>Gestion des équipes</span>
             </div>
-
         </a>
 
 
@@ -1973,7 +2112,6 @@
             href="{{ route('etudiants.index') }}"
             class="admin-quick-link"
         >
-
             <div class="admin-quick-icon">
                 <i class="bi bi-people-fill"></i>
             </div>
@@ -1982,7 +2120,6 @@
                 <strong>Étudiants</strong>
                 <span>Utilisateurs étudiants</span>
             </div>
-
         </a>
 
     </nav>
@@ -1993,7 +2130,6 @@
     ========================================================== --}}
 
     <section class="admin-kpi-grid">
-
 
         {{-- TOTAL ALERTES --}}
 
@@ -2040,11 +2176,8 @@
                 </div>
 
                 <div class="admin-kpi-state">
-
                     <span class="dot"></span>
-
                     Temps réel
-
                 </div>
 
             </div>
@@ -2095,7 +2228,7 @@
             </div>
 
             <div class="admin-kpi-caption">
-                Nécessitent une attention immédiate
+                Priorité clinique effective critique
             </div>
 
         </article>
@@ -2146,11 +2279,8 @@
                 </div>
 
                 <div class="admin-kpi-state">
-
                     <span class="dot"></span>
-
                     Disponibles
-
                 </div>
 
             </div>
@@ -2218,11 +2348,8 @@
                 </div>
 
                 <div class="admin-kpi-state">
-
                     <span class="dot"></span>
-
                     Actives
-
                 </div>
 
             </div>
@@ -2240,6 +2367,75 @@
 
             <div class="admin-kpi-caption">
                 Missions opérationnelles en cours
+            </div>
+
+        </article>
+
+
+        {{-- FILE D'ATTENTE --}}
+
+        <article class="admin-kpi">
+
+            <div class="admin-kpi-top">
+
+                <div class="admin-kpi-icon orange">
+                    <i class="bi bi-hourglass-split"></i>
+                </div>
+
+                <div class="admin-kpi-state">
+                    File
+                </div>
+
+            </div>
+
+            <div
+                class="admin-kpi-number"
+                id="kpi-alertes-attente"
+            >
+                {{ $stats['alertes_en_attente_ressource'] ?? 0 }}
+            </div>
+
+            <div class="admin-kpi-label">
+                En attente de ressource
+            </div>
+
+            <div class="admin-kpi-caption">
+                Classées selon leur priorité effective
+            </div>
+
+        </article>
+
+
+        {{-- EN DISPATCH --}}
+
+        <article class="admin-kpi">
+
+            <div class="admin-kpi-top">
+
+                <div class="admin-kpi-icon purple">
+                    <i class="bi bi-radar"></i>
+                </div>
+
+                <div class="admin-kpi-state">
+                    <span class="dot"></span>
+                    Moteur
+                </div>
+
+            </div>
+
+            <div
+                class="admin-kpi-number"
+                id="kpi-alertes-dispatch"
+            >
+                {{ $stats['alertes_en_dispatch'] ?? 0 }}
+            </div>
+
+            <div class="admin-kpi-label">
+                Alertes en dispatch
+            </div>
+
+            <div class="admin-kpi-caption">
+                Réservées par le moteur d'affectation
             </div>
 
         </article>
@@ -2438,14 +2634,10 @@
                 <span>
 
                     @if(($stats['alertes_critiques'] ?? 0) > 0)
-
-                        Vérifiez immédiatement la liste des
-                        alertes critiques ci-dessous.
-
+                        Vérifiez immédiatement les alertes
+                        critiques et la file d'attente priorisée.
                     @else
-
                         Aucune alerte critique active actuellement.
-
                     @endif
 
                 </span>
@@ -2458,13 +2650,265 @@
 
 
     {{-- =========================================================
+         FILE D'ATTENTE PRIORITAIRE
+    ========================================================== --}}
+
+    <section class="admin-card admin-queue">
+
+        <header class="admin-card-header">
+
+            <div>
+
+                <div class="admin-card-title">
+
+                    <span class="admin-card-title-icon">
+                        <i class="bi bi-list-ol"></i>
+                    </span>
+
+                    File d'attente des secours
+
+                </div>
+
+                <div class="admin-card-subtitle">
+                    Ordre réellement utilisé par le moteur :
+                    Critique → Élevée → Normale, puis ancienneté
+                </div>
+
+            </div>
+
+
+            <div class="admin-queue-header-info">
+
+                <span
+                    class="queue-count"
+                    id="queue-waiting-count"
+                    title="Alertes attendant une ressource"
+                >
+                    {{ $stats['alertes_en_attente_ressource'] ?? 0 }}
+                </span>
+
+
+                <span
+                    class="queue-count queue-dispatch-count"
+                    id="queue-dispatch-count"
+                    title="Alertes actuellement réservées par le moteur"
+                >
+                    {{ $stats['alertes_en_dispatch'] ?? 0 }}
+                    en dispatch
+                </span>
+
+            </div>
+
+        </header>
+
+
+        <div class="admin-table-scroll">
+
+            <table class="admin-table">
+
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Alerte</th>
+                        <th>Victime</th>
+                        <th>Priorité</th>
+                        <th>Localisation</th>
+                        <th>Âge de l'alerte</th>
+                        <th></th>
+                    </tr>
+                </thead>
+
+
+                <tbody id="dispatch-queue-table">
+
+                    @forelse($fileAttente as $index => $alerte)
+
+                        @php
+                            $niveau =
+                                $alerte->niveau_evalue
+                                ?? $alerte->niveau_signale
+                                ?? $alerte->niveau_urgence
+                                ?? 'normale';
+
+                            $niveau =
+                                in_array(
+                                    $niveau,
+                                    [
+                                        'normale',
+                                        'elevee',
+                                        'critique',
+                                    ],
+                                    true
+                                )
+                                    ? $niveau
+                                    : 'normale';
+
+                            $niveauLabel =
+                                match($niveau) {
+                                    'critique' => 'Critique',
+                                    'elevee' => 'Élevée',
+                                    default => 'Normale',
+                                };
+
+                            $nomVictime =
+                                trim(
+                                    ($alerte->victime_prenom ?? '')
+                                    . ' '
+                                    . ($alerte->victime_nom ?? '')
+                                );
+
+                            if ($nomVictime === '' && $alerte->etudiant) {
+                                $nomVictime =
+                                    trim(
+                                        ($alerte->etudiant->prenom ?? '')
+                                        . ' '
+                                        . ($alerte->etudiant->nom ?? '')
+                                    );
+                            }
+
+                            if ($nomVictime === '') {
+                                $nomVictime = 'Non renseigné';
+                            }
+                        @endphp
+
+
+                        <tr class="queue-row">
+
+                            <td>
+
+                                <span
+                                    class="queue-position {{ $niveau }}"
+                                >
+                                    {{ $index + 1 }}
+                                </span>
+
+                            </td>
+
+
+                            <td>
+
+                                <div class="queue-alert-reference">
+
+                                    <span class="table-primary-text">
+                                        {{ $alerte->reference ?: '#'.$alerte->id }}
+                                    </span>
+
+
+                                    @if($alerte->niveau_evalue !== null)
+
+                                        <span class="queue-reevaluated">
+                                            <i class="bi bi-arrow-repeat"></i>
+                                            Réévaluée
+                                        </span>
+
+                                    @endif
+
+                                </div>
+
+
+                                @if($alerte->type_urgence)
+
+                                    <span class="table-secondary-text">
+                                        {{ $alerte->type_urgence }}
+                                    </span>
+
+                                @endif
+
+                            </td>
+
+
+                            <td>
+                                {{ $nomVictime }}
+                            </td>
+
+
+                            <td>
+
+                                <span
+                                    class="
+                                        urgency-badge
+                                        urgency-{{ $niveau }}
+                                    "
+                                >
+                                    {{ $niveauLabel }}
+                                </span>
+
+                            </td>
+
+
+                            <td>
+
+                                <span
+                                    class="queue-location"
+                                    title="{{ $alerte->localisation }}"
+                                >
+                                    {{ \Illuminate\Support\Str::limit(
+                                        $alerte->localisation ?: 'Non renseignée',
+                                        38
+                                    ) }}
+                                </span>
+
+                            </td>
+
+
+                            <td>
+
+                                <span class="queue-age">
+
+                                    <i class="bi bi-clock"></i>
+
+                                    {{ $alerte->created_at?->diffForHumans() ?? '—' }}
+
+                                </span>
+
+                            </td>
+
+
+                            <td>
+
+                                <a
+                                    href="{{ route('alertes.show', $alerte->id) }}"
+                                    class="admin-view-button"
+                                    title="Ouvrir l'alerte"
+                                >
+                                    <i class="bi bi-eye-fill"></i>
+                                </a>
+
+                            </td>
+
+                        </tr>
+
+                    @empty
+
+                        <tr>
+
+                            <td
+                                colspan="7"
+                                class="admin-empty"
+                            >
+                                <i class="bi bi-check-circle-fill"></i>
+
+                                Aucune alerte n'attend actuellement de ressource
+                            </td>
+
+                        </tr>
+
+                    @endforelse
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </section>
+
+
+    {{-- =========================================================
          GRAPHIQUES
     ========================================================== --}}
 
     <section class="admin-chart-grid">
-
-
-        {{-- ÉVOLUTION --}}
 
         <div class="admin-card admin-chart-wide">
 
@@ -2531,24 +2975,17 @@
 
         <div class="admin-chart-stack">
 
-
-            {{-- STATUTS --}}
-
             <div class="admin-card">
 
                 <header class="admin-card-header">
 
-                    <div>
+                    <div class="admin-card-title">
 
-                        <div class="admin-card-title">
+                        <span class="admin-card-title-icon">
+                            <i class="bi bi-pie-chart-fill"></i>
+                        </span>
 
-                            <span class="admin-card-title-icon">
-                                <i class="bi bi-pie-chart-fill"></i>
-                            </span>
-
-                            Statuts des alertes
-
-                        </div>
+                        Statuts des alertes
 
                     </div>
 
@@ -2566,23 +3003,17 @@
             </div>
 
 
-            {{-- PARC --}}
-
             <div class="admin-card">
 
                 <header class="admin-card-header">
 
-                    <div>
+                    <div class="admin-card-title">
 
-                        <div class="admin-card-title">
+                        <span class="admin-card-title-icon">
+                            <i class="bi bi-truck"></i>
+                        </span>
 
-                            <span class="admin-card-title-icon">
-                                <i class="bi bi-truck"></i>
-                            </span>
-
-                            État du parc
-
-                        </div>
+                        État du parc
 
                     </div>
 
@@ -2610,7 +3041,6 @@
 
     <section class="admin-table-grid">
 
-
         {{-- ALERTES CRITIQUES --}}
 
         <div class="admin-card">
@@ -2630,7 +3060,7 @@
                     </div>
 
                     <div class="admin-card-subtitle">
-                        Priorités nécessitant une attention immédiate
+                        Toutes les urgences critiques encore actives
                     </div>
 
                 </div>
@@ -2669,18 +3099,27 @@
                                 $student = $alerte->etudiant;
 
                                 $studentName =
-                                    $student
-                                        ? trim(
+                                    trim(
+                                        ($alerte->victime_prenom ?? '')
+                                        . ' '
+                                        . ($alerte->victime_nom ?? '')
+                                    );
+
+                                if ($studentName === '' && $student) {
+                                    $studentName =
+                                        trim(
                                             ($student->prenom ?? '')
-                                            .' '
-                                            .($student->nom ?? '')
-                                        )
-                                        : 'Non renseigné';
+                                            . ' '
+                                            . ($student->nom ?? '')
+                                        );
+                                }
+
+                                if ($studentName === '') {
+                                    $studentName = 'Non renseigné';
+                                }
 
                                 $meta =
-                                    $alerteStatusMeta[
-                                        $alerte->statut_v2
-                                    ]
+                                    $alerteStatusMeta[$alerte->statut_v2]
                                     ?? [
                                         'label' => ucfirst(
                                             str_replace(
@@ -2692,6 +3131,7 @@
                                         'class' => 'status-soumise',
                                     ];
                             @endphp
+
 
                             <tr>
 
@@ -2709,7 +3149,7 @@
 
 
                                 <td>
-                                    {{ $studentName ?: 'Non renseigné' }}
+                                    {{ $studentName }}
                                 </td>
 
 
@@ -2744,10 +3184,7 @@
                                 <td>
 
                                     <a
-                                        href="{{ route(
-                                            'alertes.show',
-                                            $alerte->id
-                                        ) }}"
+                                        href="{{ route('alertes.show', $alerte->id) }}"
                                         class="admin-view-button"
                                         title="Voir l'alerte"
                                     >
@@ -2849,6 +3286,7 @@
                                         ?->ambulancier;
                             @endphp
 
+
                             <tr>
 
                                 <td>
@@ -2858,13 +3296,11 @@
                                     </span>
 
                                     <span class="table-secondary-text">
-
                                         {{ trim(
                                             ($ambulance->marque ?? '')
-                                            .' '
-                                            .($ambulance->modele ?? '')
+                                            . ' '
+                                            . ($ambulance->modele ?? '')
                                         ) ?: 'Véhicule' }}
-
                                     </span>
 
                                 </td>
@@ -2906,10 +3342,7 @@
                                 <td>
 
                                     <a
-                                        href="{{ route(
-                                            'ambulances.show',
-                                            $ambulance->id
-                                        ) }}"
+                                        href="{{ route('ambulances.show', $ambulance->id) }}"
                                         class="admin-view-button"
                                         title="Voir l'ambulance"
                                     >
@@ -3013,9 +3446,7 @@
 
                         @php
                             $meta =
-                                $interventionStatusMeta[
-                                    $intervention->statut
-                                ]
+                                $interventionStatusMeta[$intervention->statut]
                                 ?? [
                                     'label' => ucfirst(
                                         str_replace(
@@ -3027,6 +3458,7 @@
                                     'class' => 'int-affectee',
                                 ];
                         @endphp
+
 
                         <tr>
 
@@ -3042,7 +3474,6 @@
                             <td>
 
                                 <span class="table-primary-text">
-
                                     {{ $intervention->alerte?->reference
                                         ?: (
                                             $intervention->alerte_id
@@ -3050,7 +3481,6 @@
                                                 : '—'
                                         )
                                     }}
-
                                 </span>
 
                             </td>
@@ -3081,13 +3511,7 @@
 
 
                             <td>
-
-                                {{ $intervention
-                                    ->affectee_at
-                                    ?->diffForHumans()
-                                    ?? '—'
-                                }}
-
+                                {{ $intervention->affectee_at?->diffForHumans() ?? '—' }}
                             </td>
 
 
@@ -3096,10 +3520,7 @@
                                 @if($intervention->alerte_id)
 
                                     <a
-                                        href="{{ route(
-                                            'alertes.show',
-                                            $intervention->alerte_id
-                                        ) }}"
+                                        href="{{ route('alertes.show', $intervention->alerte_id) }}"
                                         class="admin-view-button"
                                         title="Voir l'alerte"
                                     >
@@ -3201,18 +3622,27 @@
                             $student = $alerte->etudiant;
 
                             $patient =
-                                $student
-                                    ? trim(
+                                trim(
+                                    ($alerte->victime_prenom ?? '')
+                                    . ' '
+                                    . ($alerte->victime_nom ?? '')
+                                );
+
+                            if ($patient === '' && $student) {
+                                $patient =
+                                    trim(
                                         ($student->prenom ?? '')
-                                        .' '
-                                        .($student->nom ?? '')
-                                    )
-                                    : 'Non renseigné';
+                                        . ' '
+                                        . ($student->nom ?? '')
+                                    );
+                            }
+
+                            if ($patient === '') {
+                                $patient = 'Non renseigné';
+                            }
 
                             $statusMeta =
-                                $alerteStatusMeta[
-                                    $alerte->statut_v2
-                                ]
+                                $alerteStatusMeta[$alerte->statut_v2]
                                 ?? [
                                     'label' =>
                                         ucfirst(
@@ -3229,27 +3659,38 @@
 
                             $level =
                                 $alerte->niveau_evalue
-                                ?: $alerte->niveau_signale
-                                ?: 'normale';
+                                ?? $alerte->niveau_signale
+                                ?? $alerte->niveau_urgence
+                                ?? 'normale';
+
+                            $level =
+                                in_array(
+                                    $level,
+                                    [
+                                        'normale',
+                                        'elevee',
+                                        'critique',
+                                    ],
+                                    true
+                                )
+                                    ? $level
+                                    : 'normale';
                         @endphp
+
 
                         <tr>
 
                             <td>
 
                                 <span class="table-primary-text">
-
-                                    {{ $alerte->reference
-                                        ?: '#'.$alerte->id
-                                    }}
-
+                                    {{ $alerte->reference ?: '#'.$alerte->id }}
                                 </span>
 
                             </td>
 
 
                             <td>
-                                {{ $patient ?: 'Non renseigné' }}
+                                {{ $patient }}
                             </td>
 
 
@@ -3269,18 +3710,7 @@
                                 <span
                                     class="
                                         urgency-badge
-                                        urgency-{{ in_array(
-                                            $level,
-                                            [
-                                                'normale',
-                                                'elevee',
-                                                'critique',
-                                            ],
-                                            true
-                                        )
-                                            ? $level
-                                            : 'normale'
-                                        }}
+                                        urgency-{{ $level }}
                                     "
                                 >
                                     {{ match($level) {
@@ -3308,23 +3738,14 @@
 
 
                             <td>
-
-                                {{ $alerte
-                                    ->date_heure
-                                    ?->diffForHumans()
-                                    ?? '—'
-                                }}
-
+                                {{ $alerte->date_heure?->diffForHumans() ?? '—' }}
                             </td>
 
 
                             <td>
 
                                 <a
-                                    href="{{ route(
-                                        'alertes.show',
-                                        $alerte->id
-                                    ) }}"
+                                    href="{{ route('alertes.show', $alerte->id) }}"
                                     class="admin-view-button"
                                     title="Voir"
                                 >
@@ -3366,19 +3787,14 @@
     <div class="admin-sync">
 
         <div class="admin-sync-state">
-
             <span></span>
-
             Actualisation temps réel activée
-
         </div>
 
 
         <div id="admin-last-sync">
-
             Dernière synchronisation :
             {{ now()->format('H:i:s') }}
-
         </div>
 
     </div>
@@ -3392,7 +3808,6 @@
 
 <script>
 'use strict';
-
 
 document.addEventListener(
     'DOMContentLoaded',
@@ -3435,7 +3850,6 @@ document.addEventListener(
         */
 
         const alertStatusMeta = {
-
             soumise: {
                 label: 'Soumise',
                 className: 'status-soumise'
@@ -3479,7 +3893,6 @@ document.addEventListener(
 
 
         const interventionStatusMeta = {
-
             affectee: {
                 label: 'Affectée',
                 className: 'int-affectee'
@@ -3589,7 +4002,6 @@ document.addEventListener(
 
 
             if (!response.ok) {
-
                 throw new Error(
                     `HTTP ${response.status}`
                 );
@@ -3619,27 +4031,22 @@ document.addEventListener(
 
 
             return String(value)
-
                 .replaceAll(
                     '&',
                     '&amp;'
                 )
-
                 .replaceAll(
                     '<',
                     '&lt;'
                 )
-
                 .replaceAll(
                     '>',
                     '&gt;'
                 )
-
                 .replaceAll(
                     '"',
                     '&quot;'
                 )
-
                 .replaceAll(
                     "'",
                     '&#039;'
@@ -3769,6 +4176,16 @@ document.addEventListener(
             );
 
             setText(
+                'kpi-alertes-attente',
+                alertes.en_attente_ressource
+            );
+
+            setText(
+                'kpi-alertes-dispatch',
+                alertes.en_dispatch
+            );
+
+            setText(
                 'kpi-ambulances-disponibles',
                 ambulances.disponibles
             );
@@ -3818,10 +4235,25 @@ document.addEventListener(
                 alertes.critiques
             );
 
+            setText(
+                'queue-waiting-count',
+                alertes.en_attente_ressource
+            );
 
-            /*
-             * Graphique parc.
-             */
+
+            const dispatchCountElement =
+                document.getElementById(
+                    'queue-dispatch-count'
+                );
+
+            if (dispatchCountElement) {
+                dispatchCountElement.textContent =
+                    integerValue(
+                        alertes.en_dispatch
+                    )
+                    + ' en dispatch';
+            }
+
 
             updateFleetChart(
                 {
@@ -3879,6 +4311,13 @@ document.addEventListener(
             );
 
 
+            renderQueue(
+                response.data
+                    .file_attente
+                || []
+            );
+
+
             renderCriticalAlerts(
                 response.data
                     .alertes_critiques
@@ -3910,7 +4349,9 @@ document.addEventListener(
 
             if (badge) {
                 badge.textContent =
-                    ambulances.length;
+                    Array.isArray(ambulances)
+                        ? ambulances.length
+                        : 0;
             }
 
 
@@ -3958,6 +4399,13 @@ document.addEventListener(
                                 ]
                                 .filter(Boolean)
                                 .join(' ');
+
+
+                            const safeId =
+                                Number.parseInt(
+                                    ambulance.id,
+                                    10
+                                );
 
 
                             return `
@@ -4031,12 +4479,269 @@ document.addEventListener(
                                                 dashboardUrls
                                                     .ambulancesBase
                                             }/${
-                                                Number(
-                                                    ambulance.id
-                                                )
+                                                safeId
                                             }"
                                             class="admin-view-button"
                                             title="Voir"
+                                        >
+                                            <i class="bi bi-eye-fill"></i>
+                                        </a>
+
+                                    </td>
+
+                                </tr>
+                            `;
+                        }
+                    )
+                    .join('');
+        }
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | FILE D'ATTENTE PRIORITAIRE
+        |--------------------------------------------------------------------------
+        */
+
+        function renderQueue(
+            alertes
+        ) {
+            const tbody =
+                document.getElementById(
+                    'dispatch-queue-table'
+                );
+
+            const badge =
+                document.getElementById(
+                    'queue-waiting-count'
+                );
+
+
+            if (badge) {
+                badge.textContent =
+                    Array.isArray(alertes)
+                        ? alertes.length
+                        : 0;
+            }
+
+
+            if (!tbody) {
+                return;
+            }
+
+
+            if (
+                !Array.isArray(alertes)
+                ||
+                alertes.length === 0
+            ) {
+                tbody.innerHTML =
+                    `
+                        <tr>
+
+                            <td
+                                colspan="7"
+                                class="admin-empty"
+                            >
+
+                                <i class="bi bi-check-circle-fill"></i>
+
+                                Aucune alerte n'attend actuellement de ressource
+
+                            </td>
+
+                        </tr>
+                    `;
+
+                return;
+            }
+
+
+            tbody.innerHTML =
+                alertes
+                    .map(
+                        alerte => {
+
+                            const urgency =
+                                getUrgencyMeta(
+                                    alerte.niveau
+                                );
+
+
+                            const position =
+                                integerValue(
+                                    alerte.position
+                                );
+
+
+                            const safeId =
+                                Number.parseInt(
+                                    alerte.id,
+                                    10
+                                );
+
+
+                            const queueClass =
+                                [
+                                    'critique',
+                                    'elevee',
+                                    'normale'
+                                ]
+                                .includes(
+                                    alerte.niveau
+                                )
+                                    ? alerte.niveau
+                                    : 'normale';
+
+
+                            const reevaluation =
+                                alerte.reevaluee
+                                    ? `
+                                        <span class="queue-reevaluated">
+                                            <i class="bi bi-arrow-repeat"></i>
+                                            Réévaluée
+                                        </span>
+                                    `
+                                    : '';
+
+
+                            const alertUrl =
+                                alerte.url
+                                    ? escapeHtml(
+                                        alerte.url
+                                    )
+                                    : (
+                                        dashboardUrls
+                                            .alertsBase
+                                        + '/'
+                                        + safeId
+                                    );
+
+
+                            return `
+                                <tr class="queue-row">
+
+                                    <td>
+
+                                        <span
+                                            class="
+                                                queue-position
+                                                ${queueClass}
+                                            "
+                                        >
+                                            ${position}
+                                        </span>
+
+                                    </td>
+
+
+                                    <td>
+
+                                        <div class="queue-alert-reference">
+
+                                            <span
+                                                class="table-primary-text"
+                                            >
+                                                ${escapeHtml(
+                                                    alerte.reference
+                                                    || '#'
+                                                    + safeId
+                                                )}
+                                            </span>
+
+                                            ${reevaluation}
+
+                                        </div>
+
+
+                                        ${
+                                            alerte.type_urgence
+                                                ? `
+                                                    <span
+                                                        class="table-secondary-text"
+                                                    >
+                                                        ${escapeHtml(
+                                                            alerte.type_urgence
+                                                        )}
+                                                    </span>
+                                                `
+                                                : ''
+                                        }
+
+                                    </td>
+
+
+                                    <td>
+
+                                        ${escapeHtml(
+                                            alerte.patient
+                                            || 'Non renseigné'
+                                        )}
+
+                                    </td>
+
+
+                                    <td>
+
+                                        <span
+                                            class="
+                                                urgency-badge
+                                                ${urgency.className}
+                                            "
+                                        >
+                                            ${escapeHtml(
+                                                urgency.label
+                                            )}
+                                        </span>
+
+                                    </td>
+
+
+                                    <td>
+
+                                        <span
+                                            class="queue-location"
+                                            title="${
+                                                escapeHtml(
+                                                    alerte.localisation
+                                                    || ''
+                                                )
+                                            }"
+                                        >
+                                            ${escapeHtml(
+                                                truncate(
+                                                    alerte.localisation
+                                                    || 'Non renseignée',
+                                                    38
+                                                )
+                                            )}
+                                        </span>
+
+                                    </td>
+
+
+                                    <td>
+
+                                        <span class="queue-age">
+
+                                            <i class="bi bi-clock"></i>
+
+                                            ${escapeHtml(
+                                                alerte.cree_il_y_a
+                                                || '—'
+                                            )}
+
+                                        </span>
+
+                                    </td>
+
+
+                                    <td>
+
+                                        <a
+                                            href="${alertUrl}"
+                                            class="admin-view-button"
+                                            title="Ouvrir l'alerte"
                                         >
                                             <i class="bi bi-eye-fill"></i>
                                         </a>
@@ -4074,7 +4779,9 @@ document.addEventListener(
 
             if (badge) {
                 badge.textContent =
-                    alertes.length;
+                    Array.isArray(alertes)
+                        ? alertes.length
+                        : 0;
             }
 
 
@@ -4121,6 +4828,13 @@ document.addEventListener(
                                 );
 
 
+                            const safeId =
+                                Number.parseInt(
+                                    alerte.id,
+                                    10
+                                );
+
+
                             return `
                                 <tr>
 
@@ -4132,7 +4846,7 @@ document.addEventListener(
                                             ${escapeHtml(
                                                 alerte.reference
                                                 || '#'
-                                                + alerte.id
+                                                + safeId
                                             )}
                                         </span>
 
@@ -4194,9 +4908,7 @@ document.addEventListener(
                                                 dashboardUrls
                                                     .alertsBase
                                             }/${
-                                                Number(
-                                                    alerte.id
-                                                )
+                                                safeId
                                             }"
                                             class="admin-view-button"
                                             title="Voir"
@@ -4300,6 +5012,13 @@ document.addEventListener(
                                 );
 
 
+                            const safeId =
+                                Number.parseInt(
+                                    alerte.id,
+                                    10
+                                );
+
+
                             return `
                                 <tr>
 
@@ -4311,7 +5030,7 @@ document.addEventListener(
                                             ${escapeHtml(
                                                 alerte.reference
                                                 || '#'
-                                                + alerte.id
+                                                + safeId
                                             )}
                                         </span>
 
@@ -4347,7 +5066,9 @@ document.addEventListener(
                                                 ${urgency.className}
                                             "
                                         >
-                                            ${urgency.label}
+                                            ${escapeHtml(
+                                                urgency.label
+                                            )}
                                         </span>
 
                                     </td>
@@ -4386,9 +5107,7 @@ document.addEventListener(
                                                 dashboardUrls
                                                     .alertsBase
                                             }/${
-                                                Number(
-                                                    alerte.id
-                                                )
+                                                safeId
                                             }"
                                             class="admin-view-button"
                                             title="Voir"
@@ -4424,18 +5143,6 @@ document.addEventListener(
                 return;
             }
 
-
-            /*
-             * Compatible avec :
-             *
-             * data: [...]
-             *
-             * ou paginator :
-             *
-             * data: {
-             *     data: [...]
-             * }
-             */
 
             const raw =
                 response.data ?? [];
@@ -4542,6 +5249,13 @@ document.addEventListener(
                                 );
 
 
+                            const safeAlertId =
+                                Number.parseInt(
+                                    alerte.id,
+                                    10
+                                );
+
+
                             return `
                                 <tr>
 
@@ -4632,13 +5346,9 @@ document.addEventListener(
                                                             dashboardUrls
                                                                 .alertsBase
                                                         }/${
-                                                            Number(
-                                                                alerte.id
-                                                            )
+                                                            safeAlertId
                                                         }"
-                                                        class="
-                                                            admin-view-button
-                                                        "
+                                                        class="admin-view-button"
                                                         title="Voir"
                                                     >
                                                         <i
@@ -5558,13 +6268,6 @@ document.addEventListener(
         |--------------------------------------------------------------------------
         | REALTIME
         |--------------------------------------------------------------------------
-        |
-        | La couche Pusher globale de l'application déclenche déjà
-        | l'évènement ambulance:realtime.
-        |
-        | On actualise donc le dashboard sans créer une seconde
-        | connexion Pusher.
-        |
         */
 
         let realtimeTimer =
@@ -5604,10 +6307,6 @@ document.addEventListener(
         |--------------------------------------------------------------------------
         | POLLING DE SÉCURITÉ
         |--------------------------------------------------------------------------
-        |
-        | Pusher reste le mécanisme principal.
-        | Le polling sert uniquement de filet de sécurité.
-        |
         */
 
         setInterval(
@@ -5637,11 +6336,6 @@ document.addEventListener(
             selectedPeriod
         );
 
-
-        /*
-         * Le graphique parc est également construit immédiatement
-         * avec les valeurs rendues côté serveur.
-         */
 
         updateFleetChart({
             disponibles:

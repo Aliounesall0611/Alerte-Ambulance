@@ -1069,8 +1069,7 @@ class DispatchService
                         'Recherche d’une ambulance',
 
                     message:
-                        'Aucune ambulance disponible immédiatement. Votre alerte reste prioritaire et une nouvelle recherche sera nécessaire dès qu’une ressource sera disponible.',
-
+    'Aucune ambulance n’est disponible immédiatement. Votre alerte reste active et sera prise en compte selon sa priorité dès qu’une ressource deviendra disponible.',
                     type:
                         'warning',
 

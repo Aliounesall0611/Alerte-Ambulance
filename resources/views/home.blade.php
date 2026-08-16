@@ -15,10 +15,7 @@
 
     <meta
         name="description"
-        content="
-            Plateforme de gestion des urgences
-            universitaires de l'Université de Bambey.
-        "
+        content="Plateforme de signalement et de coordination des urgences universitaires de l'UADB."
     >
 
     <meta
@@ -28,7 +25,7 @@
 
 
     <title>
-        Urgences UADB — Plateforme de secours universitaire
+        Urgences UADB — Secours universitaire
     </title>
 
 
@@ -78,7 +75,6 @@
             --home-red-soft: #fef2f2;
 
             --home-green: #059669;
-            --home-green-light: #10b981;
             --home-green-soft: #ecfdf5;
 
             --home-blue: #2563eb;
@@ -91,6 +87,7 @@
             --home-orange-soft: #fffbeb;
 
             --home-cyan: #0891b2;
+            --home-cyan-soft: #ecfeff;
 
             --home-slate-950: #020617;
             --home-slate-900: #0f172a;
@@ -107,17 +104,13 @@
 
             --home-white: #ffffff;
 
-            --home-radius-xl: 32px;
-            --home-radius-lg: 22px;
-            --home-radius-md: 15px;
-
             --home-shadow:
                 0 18px 55px
                 rgba(15, 23, 42, .08);
 
             --home-shadow-lg:
                 0 35px 90px
-                rgba(2, 6, 23, .24);
+                rgba(2, 6, 23, .22);
 
             --home-transition:
                 all .28s
@@ -159,20 +152,18 @@
 
         /*
         |--------------------------------------------------------------------------
-        | GLOBAL ANIMATIONS
+        | ANIMATIONS
         |--------------------------------------------------------------------------
         */
 
         @keyframes homeFloat {
             0%,
             100% {
-                transform:
-                    translateY(0);
+                transform: translateY(0);
             }
 
             50% {
-                transform:
-                    translateY(-10px);
+                transform: translateY(-8px);
             }
         }
 
@@ -186,54 +177,20 @@
 
             50% {
                 opacity: .38;
-                transform: scale(.75);
+                transform: scale(.78);
             }
         }
 
 
         @keyframes homeRadar {
             from {
-                opacity: .85;
-
-                transform:
-                    scale(.25);
+                opacity: .75;
+                transform: scale(.25);
             }
 
             to {
                 opacity: 0;
-
-                transform:
-                    scale(1);
-            }
-        }
-
-
-        @keyframes homeGlow {
-            0%,
-            100% {
-                opacity: .35;
-            }
-
-            50% {
-                opacity: .7;
-            }
-        }
-
-
-        @keyframes homeDrive {
-            0% {
-                transform:
-                    translateX(-8px);
-            }
-
-            50% {
-                transform:
-                    translateX(8px);
-            }
-
-            100% {
-                transform:
-                    translateX(-8px);
+                transform: scale(1);
             }
         }
 
@@ -299,7 +256,7 @@
                 9px 0;
 
             background:
-                rgba(2, 6, 23, .94);
+                rgba(2, 6, 23, .95);
 
             box-shadow:
                 0 15px 45px
@@ -308,14 +265,11 @@
 
 
         .brand-v2 {
-            display:
-                inline-flex;
+            display: inline-flex;
 
-            align-items:
-                center;
+            align-items: center;
 
-            gap:
-                11px;
+            gap: 11px;
 
             color: white;
 
@@ -369,8 +323,7 @@
                 1px solid
                 rgba(239, 68, 68, .22);
 
-            border-radius:
-                16px;
+            border-radius: 16px;
         }
 
 
@@ -463,15 +416,10 @@
 
 
         .nav-register:hover {
+            color: white !important;
+
             transform:
                 translateY(-2px);
-
-            background:
-                linear-gradient(
-                    135deg,
-                    #f05252,
-                    #991b1b
-                );
         }
 
 
@@ -516,7 +464,7 @@
             align-items: center;
 
             padding:
-                130px 0 100px;
+                130px 0 105px;
 
             color: white;
 
@@ -528,7 +476,7 @@
                 ),
                 radial-gradient(
                     circle at 88% 15%,
-                    rgba(37, 99, 235, .15),
+                    rgba(37, 99, 235, .14),
                     transparent 24%
                 ),
                 linear-gradient(
@@ -586,7 +534,7 @@
 
             grid-template-columns:
                 minmax(0, 1.02fr)
-                minmax(420px, .98fr);
+                minmax(410px, .98fr);
 
             gap: 70px;
 
@@ -643,7 +591,7 @@
 
 
         .hero-title-v2 {
-            max-width: 690px;
+            max-width: 700px;
 
             margin: 0;
 
@@ -653,7 +601,7 @@
                 clamp(
                     2.55rem,
                     5.7vw,
-                    5.1rem
+                    5.05rem
                 );
 
             font-weight: 950;
@@ -802,7 +750,7 @@
             gap: 7px;
 
             color:
-                rgba(255, 255, 255, .42);
+                rgba(255, 255, 255, .43);
 
             font-size: .57rem;
 
@@ -820,11 +768,11 @@
 
         /*
         |--------------------------------------------------------------------------
-        | COMMAND CENTER PREVIEW
+        | HERO VISUAL — PARCOURS D'UNE ALERTE
         |--------------------------------------------------------------------------
         */
 
-        .command-preview {
+        .alert-preview {
             position: relative;
 
             animation:
@@ -833,32 +781,28 @@
         }
 
 
-        .command-glow {
+        .alert-preview-glow {
             position: absolute;
 
             inset:
-                10% 3% -4%;
+                8% 5% -5%;
 
             border-radius: 50%;
 
             background:
-                rgba(220, 38, 38, .22);
+                rgba(220, 38, 38, .18);
 
             filter:
                 blur(80px);
-
-            animation:
-                homeGlow
-                3s infinite;
         }
 
 
-        .command-card {
+        .alert-preview-card {
             position: relative;
 
             overflow: hidden;
 
-            padding: 18px;
+            padding: 19px;
 
             border:
                 1px solid
@@ -884,36 +828,37 @@
         }
 
 
-        .command-top {
+        .preview-header {
             display: flex;
 
             align-items: center;
+
             justify-content: space-between;
 
-            gap: 10px;
+            gap: 12px;
 
-            margin-bottom: 14px;
+            margin-bottom: 16px;
         }
 
 
-        .command-title {
+        .preview-header-title {
             display: flex;
 
             align-items: center;
 
-            gap: 9px;
+            gap: 10px;
 
             color: white;
 
-            font-size: .7rem;
+            font-size: .72rem;
 
             font-weight: 900;
         }
 
 
-        .command-title-icon {
-            width: 32px;
-            height: 32px;
+        .preview-header-icon {
+            width: 34px;
+            height: 34px;
 
             display: grid;
 
@@ -924,11 +869,11 @@
             color: #f87171;
 
             background:
-                rgba(220, 38, 38, .14);
+                rgba(220, 38, 38, .15);
         }
 
 
-        .live-operation-badge {
+        .preview-private {
             display: inline-flex;
 
             align-items: center;
@@ -940,307 +885,105 @@
 
             border:
                 1px solid
-                rgba(74, 222, 128, .17);
+                rgba(74, 222, 128, .15);
 
             border-radius: 999px;
 
             color: #86efac;
 
             background:
-                rgba(34, 197, 94, .08);
+                rgba(34, 197, 94, .07);
 
-            font-size: .48rem;
+            font-size: .47rem;
 
             font-weight: 850;
         }
 
 
-        .live-operation-badge span {
-            width: 6px;
-            height: 6px;
+        .alert-journey {
+            position: relative;
 
-            border-radius: 50%;
+            display: flex;
 
-            background: #4ade80;
+            flex-direction: column;
 
-            animation:
-                homePulse
-                1.3s infinite;
+            gap: 9px;
         }
 
 
-        .command-map {
+        .alert-journey::before {
+            content: '';
+
+            position: absolute;
+
+            left: 19px;
+            top: 35px;
+            bottom: 35px;
+
+            width: 1px;
+
+            background:
+                rgba(255, 255, 255, .09);
+        }
+
+
+        .journey-item {
             position: relative;
 
-            overflow: hidden;
+            z-index: 2;
 
-            min-height: 235px;
+            display: grid;
+
+            grid-template-columns:
+                40px 1fr;
+
+            gap: 11px;
+
+            align-items: center;
+
+            padding: 11px;
 
             border:
                 1px solid
                 rgba(255, 255, 255, .07);
 
-            border-radius: 19px;
+            border-radius: 14px;
 
             background:
-                linear-gradient(
-                    rgba(15, 23, 42, .72),
-                    rgba(15, 23, 42, .84)
-                ),
-                repeating-linear-gradient(
-                    0deg,
-                    transparent,
-                    transparent 28px,
-                    rgba(148, 163, 184, .08) 29px
-                ),
-                repeating-linear-gradient(
-                    90deg,
-                    transparent,
-                    transparent 28px,
-                    rgba(148, 163, 184, .08) 29px
-                );
+                rgba(255, 255, 255, .04);
         }
 
 
-        .map-road {
-            position: absolute;
-
-            width: 160%;
-
-            height: 5px;
-
-            left: -28%;
-
-            top: 52%;
-
-            border-radius: 999px;
-
-            background:
-                rgba(148, 163, 184, .12);
-
-            transform:
-                rotate(-18deg);
-        }
-
-
-        .map-road.second {
-            top: 28%;
-
-            transform:
-                rotate(25deg);
-        }
-
-
-        .map-road.third {
-            top: 75%;
-
-            transform:
-                rotate(10deg);
-        }
-
-
-        .radar-point {
-            position: absolute;
-
-            width: 52px;
-            height: 52px;
-        }
-
-
-        .radar-point::before,
-        .radar-point::after {
-            content: '';
-
-            position: absolute;
-
-            inset: 0;
-
-            border:
-                1px solid
-                rgba(239, 68, 68, .4);
-
-            border-radius: 50%;
-
-            animation:
-                homeRadar
-                2s infinite;
-        }
-
-
-        .radar-point::after {
-            animation-delay: 1s;
-        }
-
-
-        .radar-center {
-            position: absolute;
-
-            inset: 14px;
-
-            z-index: 3;
+        .journey-icon {
+            width: 40px;
+            height: 40px;
 
             display: grid;
 
             place-items: center;
-
-            border-radius: 50%;
-
-            color: white;
-
-            background:
-                #dc2626;
-
-            box-shadow:
-                0 7px 20px
-                rgba(220, 38, 38, .30);
-        }
-
-
-        .radar-one {
-            left: 18%;
-            top: 24%;
-        }
-
-
-        .radar-two {
-            right: 20%;
-            top: 38%;
-        }
-
-
-        .ambulance-route {
-            position: absolute;
-
-            left: 48%;
-            bottom: 25%;
-
-            width: 38px;
-            height: 38px;
-
-            display: grid;
-
-            place-items: center;
-
-            border:
-                2px solid
-                rgba(255, 255, 255, .21);
-
-            border-radius: 11px;
-
-            color: white;
-
-            background:
-                #059669;
-
-            box-shadow:
-                0 9px 25px
-                rgba(5, 150, 105, .28);
-
-            animation:
-                homeDrive
-                2.8s ease-in-out infinite;
-        }
-
-
-        .command-map-info {
-            position: absolute;
-
-            left: 14px;
-            right: 14px;
-            bottom: 14px;
-
-            display: flex;
-
-            align-items: center;
-            justify-content: space-between;
-
-            gap: 10px;
-
-            padding:
-                10px 11px;
-
-            border:
-                1px solid
-                rgba(255, 255, 255, .08);
 
             border-radius: 12px;
 
-            background:
-                rgba(2, 6, 23, .72);
-
-            backdrop-filter:
-                blur(8px);
-        }
-
-
-        .command-map-info strong {
-            display: block;
-
-            color: white;
-
-            font-size: .58rem;
-        }
-
-
-        .command-map-info span {
-            display: block;
-
-            margin-top: 3px;
-
             color:
-                rgba(255, 255, 255, .43);
-
-            font-size: .47rem;
-        }
-
-
-        .command-map-value {
-            color: #4ade80;
-
-            font-size: 1.2rem;
-
-            font-weight: 950;
-        }
-
-
-        .command-stats {
-            display: grid;
-
-            grid-template-columns:
-                repeat(3, 1fr);
-
-            gap: 8px;
-
-            margin-top: 9px;
-        }
-
-
-        .command-stat {
-            padding: 11px;
-
-            border:
-                1px solid
-                rgba(255, 255, 255, .075);
-
-            border-radius: 13px;
+                var(--journey-color);
 
             background:
-                rgba(255, 255, 255, .045);
+                var(--journey-bg);
+
+            font-size: .86rem;
         }
 
 
-        .command-stat strong {
+        .journey-item strong {
             display: block;
 
             color: white;
 
-            font-size: 1.15rem;
-
-            font-weight: 950;
+            font-size: .62rem;
         }
 
 
-        .command-stat span {
+        .journey-item span {
             display: block;
 
             margin-top: 3px;
@@ -1248,193 +991,201 @@
             color:
                 rgba(255, 255, 255, .40);
 
-            font-size: .45rem;
+            font-size: .48rem;
+
+            line-height: 1.5;
+        }
+
+
+        .preview-note {
+            display: flex;
+
+            align-items: flex-start;
+
+            gap: 8px;
+
+            margin-top: 12px;
+
+            padding: 11px 12px;
+
+            border-radius: 12px;
+
+            color:
+                rgba(255, 255, 255, .48);
+
+            background:
+                rgba(2, 6, 23, .42);
+
+            font-size: .49rem;
+
+            line-height: 1.55;
+        }
+
+
+        .preview-note i {
+            color: #60a5fa;
+
+            margin-top: 1px;
         }
 
 
         /*
         |--------------------------------------------------------------------------
-        | PUBLIC OPERATIONAL STATS
+        | PUBLIC ORIENTATION STRIP
         |--------------------------------------------------------------------------
         */
 
-        .public-stats-section {
+        .orientation-section {
             position: relative;
 
-            z-index: 6;
+            z-index: 5;
 
-            margin-top: -55px;
+            margin-top: -48px;
 
-            padding-bottom: 75px;
+            padding-bottom: 72px;
         }
 
 
-        .public-stats-panel {
-            padding:
-                16px;
+        .orientation-panel {
+            display: grid;
+
+            grid-template-columns:
+                1.25fr repeat(3, 1fr);
+
+            overflow: hidden;
 
             border:
                 1px solid
-                rgba(226, 232, 240, .9);
+                rgba(226, 232, 240, .92);
 
-            border-radius: 25px;
+            border-radius: 24px;
 
             background:
-                rgba(255, 255, 255, .95);
+                rgba(255, 255, 255, .97);
 
             box-shadow:
                 0 25px 70px
                 rgba(15, 23, 42, .11);
-
-            backdrop-filter:
-                blur(18px);
         }
 
 
-        .public-stats-grid {
-            display: grid;
-
-            grid-template-columns:
-                repeat(6, 1fr);
-
-            gap: 8px;
+        .orientation-intro,
+        .orientation-item {
+            padding:
+                24px;
         }
 
 
-        .public-stat-card {
-            position: relative;
+        .orientation-intro {
+            color: white;
 
-            min-width: 0;
-
-            padding: 15px;
-
-            border-radius: 16px;
-
-            transition:
-                var(--home-transition);
-        }
-
-
-        .public-stat-card:hover {
             background:
-                var(--home-slate-50);
-
-            transform:
-                translateY(-3px);
+                linear-gradient(
+                    135deg,
+                    #991b1b,
+                    #dc2626
+                );
         }
 
 
-        .public-stat-icon {
-            width: 34px;
-            height: 34px;
+        .orientation-intro i {
+            display: block;
+
+            margin-bottom: 15px;
+
+            font-size: 1.35rem;
+        }
+
+
+        .orientation-intro strong {
+            display: block;
+
+            font-size: .86rem;
+
+            font-weight: 900;
+        }
+
+
+        .orientation-intro span {
+            display: block;
+
+            margin-top: 7px;
+
+            color:
+                rgba(255, 255, 255, .68);
+
+            font-size: .57rem;
+
+            line-height: 1.6;
+        }
+
+
+        .orientation-item {
+            border-left:
+                1px solid
+                var(--home-slate-100);
+        }
+
+
+        .orientation-item-icon {
+            width: 37px;
+            height: 37px;
 
             display: grid;
 
             place-items: center;
 
-            margin-bottom: 10px;
+            margin-bottom: 12px;
 
-            border-radius: 10px;
-        }
+            border-radius: 11px;
 
-
-        .public-stat-icon.red {
             color:
-                var(--home-red);
+                var(--item-color);
 
             background:
-                var(--home-red-soft);
+                var(--item-bg);
         }
 
 
-        .public-stat-icon.green {
-            color:
-                var(--home-green);
+        .orientation-item strong {
+            display: block;
 
-            background:
-                var(--home-green-soft);
+            color:
+                var(--home-slate-900);
+
+            font-size: .65rem;
         }
 
 
-        .public-stat-icon.blue {
-            color:
-                var(--home-blue);
+        .orientation-item span {
+            display: block;
 
-            background:
-                var(--home-blue-soft);
-        }
-
-
-        .public-stat-icon.purple {
-            color:
-                var(--home-purple);
-
-            background:
-                var(--home-purple-soft);
-        }
-
-
-        .public-stat-icon.orange {
-            color:
-                var(--home-orange);
-
-            background:
-                var(--home-orange-soft);
-        }
-
-
-        .public-stat-number {
-            color:
-                var(--home-slate-950);
-
-            font-size: 1.55rem;
-
-            font-weight: 950;
-
-            line-height: 1;
-
-            letter-spacing: -.04em;
-        }
-
-
-        .public-stat-label {
-            margin-top: 7px;
+            margin-top: 5px;
 
             color:
-                var(--home-slate-600);
+                var(--home-slate-500);
 
-            font-size: .58rem;
+            font-size: .53rem;
 
-            font-weight: 850;
-
-            line-height: 1.4;
-        }
-
-
-        .public-stat-caption {
-            margin-top: 4px;
-
-            color:
-                var(--home-slate-400);
-
-            font-size: .46rem;
+            line-height: 1.55;
         }
 
 
         /*
         |--------------------------------------------------------------------------
-        | SECTION GLOBAL
+        | GENERIC SECTION
         |--------------------------------------------------------------------------
         */
 
         .home-section {
             padding:
-                90px 0;
+                92px 0;
         }
 
 
         .home-section.white {
-            background: white;
+            background:
+                white;
         }
 
 
@@ -1475,12 +1226,12 @@
             border-radius: 999px;
 
             background:
-                var(--home-red);
+                currentColor;
         }
 
 
         .section-heading-v2 {
-            max-width: 700px;
+            max-width: 760px;
 
             margin:
                 0 auto;
@@ -1490,9 +1241,9 @@
 
             font-size:
                 clamp(
-                    1.75rem,
+                    1.8rem,
                     4vw,
-                    3rem
+                    3.15rem
                 );
 
             font-weight: 950;
@@ -1516,7 +1267,7 @@
 
 
         .section-description-v2 {
-            max-width: 650px;
+            max-width: 675px;
 
             margin:
                 15px auto 0;
@@ -1526,7 +1277,7 @@
 
             font-size: .78rem;
 
-            line-height: 1.7;
+            line-height: 1.72;
         }
 
 
@@ -1538,7 +1289,435 @@
 
         /*
         |--------------------------------------------------------------------------
-        | FEATURES
+        | QUAND ALERTER
+        |--------------------------------------------------------------------------
+        */
+
+        .reasons-section {
+            background: white;
+        }
+
+
+        .reasons-intro {
+            display: grid;
+
+            grid-template-columns:
+                minmax(0, 1fr)
+                minmax(300px, .55fr);
+
+            gap: 45px;
+
+            align-items: end;
+        }
+
+
+        .reasons-info-note {
+            display: flex;
+
+            align-items: flex-start;
+
+            gap: 10px;
+
+            padding: 16px;
+
+            border:
+                1px solid
+                #fed7aa;
+
+            border-radius: 15px;
+
+            color:
+                #9a3412;
+
+            background:
+                #fff7ed;
+
+            font-size: .57rem;
+
+            line-height: 1.65;
+        }
+
+
+        .reasons-info-note i {
+            margin-top: 1px;
+
+            font-size: .85rem;
+        }
+
+
+        .reasons-grid {
+            display: grid;
+
+            grid-template-columns:
+                repeat(3, 1fr);
+
+            gap: 14px;
+
+            margin-top: 44px;
+        }
+
+
+        .reason-card {
+            position: relative;
+
+            overflow: hidden;
+
+            min-height: 228px;
+
+            padding: 24px;
+
+            border:
+                1px solid
+                var(--home-slate-200);
+
+            border-radius: 21px;
+
+            background: white;
+
+            box-shadow:
+                0 7px 24px
+                rgba(15, 23, 42, .035);
+
+            transition:
+                var(--home-transition);
+        }
+
+
+        .reason-card:hover {
+            transform:
+                translateY(-6px);
+
+            border-color:
+                rgba(220, 38, 38, .19);
+
+            box-shadow:
+                var(--home-shadow);
+        }
+
+
+        .reason-number {
+            position: absolute;
+
+            right: 20px;
+            top: 16px;
+
+            color:
+                var(--home-slate-100);
+
+            font-size: 2.6rem;
+
+            font-weight: 950;
+        }
+
+
+        .reason-icon {
+            position: relative;
+
+            z-index: 2;
+
+            width: 47px;
+            height: 47px;
+
+            display: grid;
+
+            place-items: center;
+
+            margin-bottom: 20px;
+
+            border-radius: 14px;
+
+            color:
+                var(--reason-color);
+
+            background:
+                var(--reason-bg);
+
+            font-size: 1.05rem;
+        }
+
+
+        .reason-card h3 {
+            position: relative;
+
+            z-index: 2;
+
+            margin:
+                0 0 9px;
+
+            color:
+                var(--home-slate-900);
+
+            font-size: .79rem;
+
+            font-weight: 900;
+        }
+
+
+        .reason-card p {
+            position: relative;
+
+            z-index: 2;
+
+            margin: 0;
+
+            color:
+                var(--home-slate-500);
+
+            font-size: .61rem;
+
+            line-height: 1.7;
+        }
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | OBSERVER AVANT D'ALERTER
+        |--------------------------------------------------------------------------
+        */
+
+        .observe-section {
+            overflow: hidden;
+
+            color: white;
+
+            background:
+                radial-gradient(
+                    circle at 85% 20%,
+                    rgba(37, 99, 235, .13),
+                    transparent 30%
+                ),
+                linear-gradient(
+                    135deg,
+                    #020617,
+                    #0f172a
+                );
+        }
+
+
+        .observe-section
+        .section-heading-v2 {
+            color: white;
+        }
+
+
+        .observe-section
+        .section-description-v2 {
+            color:
+                rgba(255, 255, 255, .50);
+        }
+
+
+        .observe-grid {
+            display: grid;
+
+            grid-template-columns:
+                .7fr 1.3fr;
+
+            gap: 45px;
+
+            align-items: center;
+        }
+
+
+        .observe-visual {
+            position: relative;
+
+            min-height: 430px;
+        }
+
+
+        .observe-circle {
+            position: absolute;
+
+            left: 50%;
+            top: 50%;
+
+            width: 285px;
+            height: 285px;
+
+            transform:
+                translate(-50%, -50%);
+
+            display: grid;
+
+            place-items: center;
+
+            border:
+                1px solid
+                rgba(255, 255, 255, .09);
+
+            border-radius: 50%;
+
+            background:
+                rgba(255, 255, 255, .035);
+        }
+
+
+        .observe-circle::before,
+        .observe-circle::after {
+            content: '';
+
+            position: absolute;
+
+            inset: -30px;
+
+            border:
+                1px solid
+                rgba(239, 68, 68, .12);
+
+            border-radius: 50%;
+        }
+
+
+        .observe-circle::after {
+            inset: -65px;
+
+            border-color:
+                rgba(255, 255, 255, .045);
+        }
+
+
+        .observe-heart {
+            width: 135px;
+            height: 135px;
+
+            display: grid;
+
+            place-items: center;
+
+            border-radius: 50%;
+
+            color: white;
+
+            background:
+                linear-gradient(
+                    135deg,
+                    #ef4444,
+                    #991b1b
+                );
+
+            box-shadow:
+                0 25px 65px
+                rgba(220, 38, 38, .27);
+
+            font-size: 3rem;
+        }
+
+
+        .observe-list {
+            display: grid;
+
+            grid-template-columns:
+                repeat(2, 1fr);
+
+            gap: 11px;
+
+            margin-top: 30px;
+        }
+
+
+        .observe-item {
+            display: flex;
+
+            align-items: flex-start;
+
+            gap: 11px;
+
+            padding: 16px;
+
+            border:
+                1px solid
+                rgba(255, 255, 255, .075);
+
+            border-radius: 15px;
+
+            background:
+                rgba(255, 255, 255, .04);
+        }
+
+
+        .observe-item-icon {
+            width: 37px;
+            height: 37px;
+
+            display: grid;
+
+            place-items: center;
+
+            flex: 0 0 37px;
+
+            border-radius: 11px;
+
+            color:
+                var(--observe-color);
+
+            background:
+                var(--observe-bg);
+        }
+
+
+        .observe-item strong {
+            display: block;
+
+            color: white;
+
+            font-size: .64rem;
+        }
+
+
+        .observe-item span {
+            display: block;
+
+            margin-top: 4px;
+
+            color:
+                rgba(255, 255, 255, .42);
+
+            font-size: .52rem;
+
+            line-height: 1.55;
+        }
+
+
+        .triage-public-note {
+            display: flex;
+
+            align-items: flex-start;
+
+            gap: 10px;
+
+            margin-top: 16px;
+
+            padding: 15px;
+
+            border:
+                1px solid
+                rgba(96, 165, 250, .16);
+
+            border-radius: 14px;
+
+            color:
+                rgba(255, 255, 255, .55);
+
+            background:
+                rgba(37, 99, 235, .08);
+
+            font-size: .54rem;
+
+            line-height: 1.65;
+        }
+
+
+        .triage-public-note i {
+            color: #60a5fa;
+
+            margin-top: 1px;
+        }
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | SOLUTION
         |--------------------------------------------------------------------------
         */
 
@@ -1559,7 +1738,7 @@
 
             overflow: hidden;
 
-            min-height: 235px;
+            min-height: 230px;
 
             padding: 25px;
 
@@ -1634,22 +1813,6 @@
                 var(--feature-soft);
 
             font-size: 1.15rem;
-
-            transition:
-                var(--home-transition);
-        }
-
-
-        .feature-v2:hover
-        .feature-icon-v2 {
-            color: white;
-
-            background:
-                var(--feature-color);
-
-            transform:
-                rotate(-5deg)
-                scale(1.06);
         }
 
 
@@ -1664,7 +1827,7 @@
             color:
                 var(--home-slate-900);
 
-            font-size: .85rem;
+            font-size: .82rem;
 
             font-weight: 900;
         }
@@ -1680,213 +1843,9 @@
             color:
                 var(--home-slate-500);
 
-            font-size: .65rem;
+            font-size: .62rem;
 
             line-height: 1.7;
-        }
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | OPERATIONAL ANALYTICS
-        |--------------------------------------------------------------------------
-        */
-
-        .analytics-section {
-            overflow: hidden;
-
-            color: white;
-
-            background:
-                linear-gradient(
-                    135deg,
-                    #020617,
-                    #0f172a
-                );
-        }
-
-
-        .analytics-heading {
-            display: grid;
-
-            grid-template-columns:
-                minmax(0, 1fr)
-                minmax(300px, .6fr);
-
-            gap: 30px;
-
-            align-items: end;
-
-            margin-bottom: 36px;
-        }
-
-
-        .analytics-section
-        .section-heading-v2 {
-            color: white;
-        }
-
-
-        .analytics-section
-        .section-description-v2 {
-            color:
-                rgba(255, 255, 255, .48);
-        }
-
-
-        .privacy-note {
-            display: flex;
-
-            align-items: flex-start;
-
-            gap: 9px;
-
-            padding: 14px;
-
-            border:
-                1px solid
-                rgba(255, 255, 255, .08);
-
-            border-radius: 14px;
-
-            color:
-                rgba(255, 255, 255, .48);
-
-            background:
-                rgba(255, 255, 255, .04);
-
-            font-size: .56rem;
-
-            line-height: 1.6;
-        }
-
-
-        .privacy-note i {
-            color:
-                #4ade80;
-
-            margin-top: 1px;
-        }
-
-
-        .analytics-grid {
-            display: grid;
-
-            grid-template-columns:
-                1.4fr .8fr;
-
-            gap: 15px;
-        }
-
-
-        .analytics-card {
-            overflow: hidden;
-
-            border:
-                1px solid
-                rgba(255, 255, 255, .08);
-
-            border-radius: 21px;
-
-            background:
-                rgba(255, 255, 255, .045);
-        }
-
-
-        .analytics-card-header {
-            display: flex;
-
-            align-items: center;
-            justify-content: space-between;
-
-            gap: 10px;
-
-            padding:
-                15px 17px;
-
-            border-bottom:
-                1px solid
-                rgba(255, 255, 255, .07);
-        }
-
-
-        .analytics-card-title {
-            color: white;
-
-            font-size: .66rem;
-
-            font-weight: 900;
-        }
-
-
-        .analytics-card-subtitle {
-            margin-top: 3px;
-
-            color:
-                rgba(255, 255, 255, .36);
-
-            font-size: .47rem;
-        }
-
-
-        .analytics-card-body {
-            padding: 17px;
-        }
-
-
-        .chart-wrapper-v2 {
-            position: relative;
-
-            height: 300px;
-        }
-
-
-        .fleet-overview {
-            display: grid;
-
-            grid-template-columns:
-                repeat(2, 1fr);
-
-            gap: 9px;
-
-            margin-top: 12px;
-        }
-
-
-        .fleet-metric {
-            padding: 12px;
-
-            border:
-                1px solid
-                rgba(255, 255, 255, .07);
-
-            border-radius: 13px;
-
-            background:
-                rgba(255, 255, 255, .035);
-        }
-
-
-        .fleet-metric strong {
-            display: block;
-
-            color: white;
-
-            font-size: 1rem;
-
-            font-weight: 950;
-        }
-
-
-        .fleet-metric span {
-            display: block;
-
-            margin-top: 3px;
-
-            color:
-                rgba(255, 255, 255, .36);
-
-            font-size: .45rem;
         }
 
 
@@ -1911,7 +1870,7 @@
         .workflow-step {
             position: relative;
 
-            min-height: 210px;
+            min-height: 215px;
 
             padding: 22px;
 
@@ -2007,7 +1966,7 @@
 
         /*
         |--------------------------------------------------------------------------
-        | TRUST / SYSTEM
+        | CONFIDENTIALITÉ
         |--------------------------------------------------------------------------
         */
 
@@ -2017,7 +1976,7 @@
             grid-template-columns:
                 .85fr 1.15fr;
 
-            gap: 50px;
+            gap: 55px;
 
             align-items: center;
         }
@@ -2092,7 +2051,7 @@
         .floating-trust-card {
             position: absolute;
 
-            width: 155px;
+            width: 158px;
 
             padding: 13px;
 
@@ -2332,7 +2291,8 @@
 
 
         .cta-content h2 span {
-            color: #f87171;
+            color:
+                #f87171;
         }
 
 
@@ -2496,12 +2456,20 @@
 
         @media (max-width: 1200px) {
 
-            .public-stats-grid {
+            .orientation-panel {
                 grid-template-columns:
-                    repeat(3, 1fr);
+                    repeat(2, 1fr);
             }
 
 
+            .orientation-item {
+                border-top:
+                    1px solid
+                    var(--home-slate-100);
+            }
+
+
+            .reasons-grid,
             .features-grid-v2 {
                 grid-template-columns:
                     repeat(2, 1fr);
@@ -2559,27 +2527,26 @@
             }
 
 
-            .command-preview {
+            .alert-preview {
                 max-width: 650px;
 
                 margin: auto;
             }
 
 
-            .analytics-heading {
+            .reasons-intro {
                 grid-template-columns: 1fr;
             }
 
 
-            .analytics-grid {
-                grid-template-columns: 1fr;
-            }
-
-
+            .observe-grid,
             .trust-grid {
                 grid-template-columns: 1fr;
+            }
 
-                gap: 30px;
+
+            .observe-visual {
+                min-height: 360px;
             }
 
 
@@ -2609,15 +2576,21 @@
             }
 
 
-            .public-stats-grid {
-                grid-template-columns:
-                    repeat(2, 1fr);
+            .orientation-panel,
+            .reasons-grid,
+            .features-grid-v2,
+            .workflow-grid,
+            .observe-list {
+                grid-template-columns: 1fr;
             }
 
 
-            .features-grid-v2,
-            .workflow-grid {
-                grid-template-columns: 1fr;
+            .orientation-item {
+                border-left: 0;
+
+                border-top:
+                    1px solid
+                    var(--home-slate-100);
             }
 
 
@@ -2625,11 +2598,6 @@
                 grid-template-columns: 1fr;
 
                 gap: 28px;
-            }
-
-
-            .analytics-card-header {
-                align-items: flex-start;
             }
 
 
@@ -2669,7 +2637,8 @@
             }
 
 
-            .hero-actions-v2 {
+            .hero-actions-v2,
+            .cta-buttons {
                 flex-direction: column;
 
                 align-items: stretch;
@@ -2677,43 +2646,30 @@
 
 
             .hero-button-primary,
-            .hero-button-secondary {
+            .hero-button-secondary,
+            .cta-buttons a {
                 width: 100%;
             }
 
 
-            .command-stats {
-                grid-template-columns: 1fr;
-            }
+            .preview-header {
+                align-items: flex-start;
 
-
-            .public-stats-panel {
-                padding: 9px;
-            }
-
-
-            .public-stat-card {
-                padding: 12px;
-            }
-
-
-            .public-stat-number {
-                font-size: 1.3rem;
-            }
-
-
-            .fleet-overview {
-                grid-template-columns: 1fr;
-            }
-
-
-            .cta-buttons {
                 flex-direction: column;
             }
 
 
-            .cta-buttons a {
-                width: 100%;
+            .observe-circle {
+                width: 220px;
+                height: 220px;
+            }
+
+
+            .observe-heart {
+                width: 105px;
+                height: 105px;
+
+                font-size: 2.3rem;
             }
 
         }
@@ -2731,11 +2687,7 @@
 ======================================================================== --}}
 
 <nav
-    class="
-        navbar
-        navbar-expand-lg
-        public-nav
-    "
+    class="navbar navbar-expand-lg public-nav"
     id="public-navbar"
 >
 
@@ -2789,21 +2741,16 @@
         >
 
             <ul
-                class="
-                    navbar-nav
-                    ms-auto
-                    align-items-lg-center
-                    gap-lg-1
-                "
+                class="navbar-nav ms-auto align-items-lg-center gap-lg-1"
             >
 
                 <li class="nav-item">
 
                     <a
                         class="nav-link public-nav-link"
-                        href="#solution"
+                        href="#quand-alerter"
                     >
-                        Solution
+                        Quand alerter ?
                     </a>
 
                 </li>
@@ -2813,9 +2760,9 @@
 
                     <a
                         class="nav-link public-nav-link"
-                        href="#activite"
+                        href="#solution"
                     >
-                        Activité
+                        La plateforme
                     </a>
 
                 </li>
@@ -2836,11 +2783,7 @@
                 <li class="nav-item ms-lg-2">
 
                     <a
-                        class="
-                            nav-link
-                            public-nav-link
-                            nav-login
-                        "
+                        class="nav-link public-nav-link nav-login"
                         href="{{ route('login') }}"
                     >
 
@@ -2856,11 +2799,7 @@
                 <li class="nav-item">
 
                     <a
-                        class="
-                            nav-link
-                            public-nav-link
-                            nav-register
-                        "
+                        class="nav-link public-nav-link nav-register"
                         href="{{ route('register') }}"
                     >
 
@@ -2892,9 +2831,7 @@
         <div class="hero-grid">
 
 
-            {{-- =========================================================
-                 COPY
-            ========================================================== --}}
+            {{-- TEXTE --}}
 
             <div class="hero-copy">
 
@@ -2902,28 +2839,29 @@
 
                     <span class="hero-eyebrow-dot"></span>
 
-                    Gestion des urgences universitaires
+                    Urgences universitaires UADB
 
                 </div>
 
 
                 <h1 class="hero-title-v2">
 
-                    Chaque seconde
-                    <span>compte.</span>
+                    Face à une urgence,
+                    <span>signalez.</span>
 
-                    Chaque alerte
-                    mérite une réponse.
+                    La plateforme organise
+                    la suite.
 
                 </h1>
 
 
                 <p class="hero-description-v2">
 
-                    Urgences UADB connecte les étudiants,
-                    les équipes d'intervention et les ressources
-                    ambulancières dans un même système de signalement,
-                    de dispatch et de suivi en temps réel.
+                    Urgences UADB permet aux étudiants
+                    de signaler rapidement une situation préoccupante,
+                    de transmettre les observations essentielles
+                    et de suivre les étapes qui les concernent
+                    dans un espace sécurisé.
 
                 </p>
 
@@ -2943,13 +2881,13 @@
 
 
                     <a
-                        href="#fonctionnement"
+                        href="#quand-alerter"
                         class="hero-button-secondary"
                     >
 
-                        <i class="bi bi-play-circle-fill"></i>
+                        <i class="bi bi-exclamation-circle-fill"></i>
 
-                        Découvrir le fonctionnement
+                        Quand faut-il alerter ?
 
                     </a>
 
@@ -2962,16 +2900,16 @@
 
                         <i class="bi bi-geo-alt-fill"></i>
 
-                        Géolocalisation des alertes
+                        Position transmise avec l'alerte
 
                     </div>
 
 
                     <div class="hero-trust-item">
 
-                        <i class="bi bi-lightning-charge-fill"></i>
+                        <i class="bi bi-shield-check"></i>
 
-                        Dispatch automatisé
+                        Informations protégées
 
                     </div>
 
@@ -2980,7 +2918,7 @@
 
                         <i class="bi bi-bell-fill"></i>
 
-                        Suivi en temps réel
+                        Suivi après connexion
 
                     </div>
 
@@ -2989,110 +2927,158 @@
             </div>
 
 
-            {{-- =========================================================
-                 COMMAND CENTER PREVIEW
-            ========================================================== --}}
+            {{-- APERÇU DU PARCOURS --}}
 
-            <div class="command-preview">
+            <div class="alert-preview">
 
-                <div class="command-glow"></div>
+                <div class="alert-preview-glow"></div>
 
 
-                <div class="command-card">
+                <div class="alert-preview-card">
 
+                    <div class="preview-header">
 
-                    <div class="command-top">
+                        <div class="preview-header-title">
 
-                        <div class="command-title">
+                            <span class="preview-header-icon">
 
-                            <span class="command-title-icon">
-
-                                <i class="bi bi-broadcast-pin"></i>
+                                <i class="bi bi-exclamation-triangle-fill"></i>
 
                             </span>
 
-                            Centre opérationnel
+                            Parcours d'une alerte
 
                         </div>
 
 
-                        <div class="live-operation-badge">
+                        <span class="preview-private">
 
-                            <span></span>
+                            <i class="bi bi-lock-fill"></i>
 
-                            Données agrégées
+                            Espace sécurisé
 
-                        </div>
+                        </span>
 
                     </div>
 
 
-                    <div class="command-map">
-
-                        <div class="map-road"></div>
-
-                        <div class="map-road second"></div>
-
-                        <div class="map-road third"></div>
+                    <div class="alert-journey">
 
 
                         <div
-                            class="
-                                radar-point
-                                radar-one
+                            class="journey-item"
+                            style="
+                                --journey-color:#f87171;
+                                --journey-bg:rgba(220,38,38,.14);
                             "
                         >
 
-                            <div class="radar-center">
+                            <div class="journey-icon">
+
+                                <i class="bi bi-pencil-square"></i>
+
+                            </div>
+
+                            <div>
+
+                                <strong>
+                                    1. Décrire la situation
+                                </strong>
+
+                                <span>
+                                    Indiquer ce qui se passe
+                                    et répondre aux observations demandées.
+                                </span>
+
+                            </div>
+
+                        </div>
+
+
+                        <div
+                            class="journey-item"
+                            style="
+                                --journey-color:#60a5fa;
+                                --journey-bg:rgba(37,99,235,.14);
+                            "
+                        >
+
+                            <div class="journey-icon">
 
                                 <i class="bi bi-geo-alt-fill"></i>
 
                             </div>
 
-                        </div>
-
-
-                        <div
-                            class="
-                                radar-point
-                                radar-two
-                            "
-                        >
-
-                            <div class="radar-center">
-
-                                <i class="bi bi-heart-pulse-fill"></i>
-
-                            </div>
-
-                        </div>
-
-
-                        <div class="ambulance-route">
-
-                            <i class="bi bi-truck-front-fill"></i>
-
-                        </div>
-
-
-                        <div class="command-map-info">
-
                             <div>
 
                                 <strong>
-                                    Capacité mobilisable
+                                    2. Transmettre la localisation
                                 </strong>
 
                                 <span>
-                                    Ambulances immédiatement dispatchables
+                                    La position aide le système
+                                    à situer l'urgence.
                                 </span>
 
                             </div>
 
+                        </div>
 
-                            <div class="command-map-value">
 
-                                {{ $stats['ambulances_dispatchables'] ?? 0 }}
+                        <div
+                            class="journey-item"
+                            style="
+                                --journey-color:#fbbf24;
+                                --journey-bg:rgba(245,158,11,.13);
+                            "
+                        >
+
+                            <div class="journey-icon">
+
+                                <i class="bi bi-clipboard2-pulse-fill"></i>
+
+                            </div>
+
+                            <div>
+
+                                <strong>
+                                    3. Pré-évaluation automatique
+                                </strong>
+
+                                <span>
+                                    Les observations structurées permettent
+                                    une première priorisation automatique.
+                                </span>
+
+                            </div>
+
+                        </div>
+
+
+                        <div
+                            class="journey-item"
+                            style="
+                                --journey-color:#4ade80;
+                                --journey-bg:rgba(34,197,94,.12);
+                            "
+                        >
+
+                            <div class="journey-icon">
+
+                                <i class="bi bi-broadcast-pin"></i>
+
+                            </div>
+
+                            <div>
+
+                                <strong>
+                                    4. Suivre l'alerte
+                                </strong>
+
+                                <span>
+                                    Les informations utiles apparaissent
+                                    ensuite dans l'espace authentifié.
+                                </span>
 
                             </div>
 
@@ -3101,51 +3087,15 @@
                     </div>
 
 
-                    <div class="command-stats">
+                    <div class="preview-note">
 
-                        <div class="command-stat">
+                        <i class="bi bi-info-circle-fill"></i>
 
-                            <strong>
-
-                                {{ $stats['equipes_en_service'] ?? 0 }}
-
-                            </strong>
-
-                            <span>
-                                équipes en service
-                            </span>
-
-                        </div>
-
-
-                        <div class="command-stat">
-
-                            <strong>
-
-                                {{ $stats['interventions_actives'] ?? 0 }}
-
-                            </strong>
-
-                            <span>
-                                interventions actives
-                            </span>
-
-                        </div>
-
-
-                        <div class="command-stat">
-
-                            <strong>
-
-                                {{ $stats['taux_flotte_operationnelle'] ?? 0 }}%
-
-                            </strong>
-
-                            <span>
-                                flotte opérationnelle
-                            </span>
-
-                        </div>
+                        <span>
+                            Aucun détail réel d'alerte,
+                            de victime, d'équipe ou de véhicule
+                            n'est présenté sur cette page publique.
+                        </span>
 
                     </div>
 
@@ -3161,247 +3111,101 @@
 
 
 {{-- ========================================================================
-     KPIs PUBLICS
+     ORIENTATION RAPIDE
 ======================================================================== --}}
 
-<section class="public-stats-section">
+<section class="orientation-section">
 
     <div class="container">
 
-        <div class="public-stats-panel reveal">
+        <div class="orientation-panel reveal">
 
-            <div class="public-stats-grid">
+            <div class="orientation-intro">
 
+                <i class="bi bi-exclamation-diamond-fill"></i>
 
-                {{-- DISPATCHABLES --}}
+                <strong>
+                    Vous hésitez à signaler ?
+                </strong>
 
-                <article class="public-stat-card">
+                <span>
+                    Une alerte peut être appropriée
+                    lorsqu'une situation paraît sérieuse,
+                    évolue rapidement ou nécessite une évaluation.
+                </span>
 
-                    <div class="public-stat-icon green">
+            </div>
 
-                        <i class="bi bi-truck-front-fill"></i>
 
-                    </div>
+            <div class="orientation-item">
 
-                    <div
-                        class="
-                            public-stat-number
-                            public-counter
-                        "
-                        data-value="{{ $stats['ambulances_dispatchables'] ?? 0 }}"
-                    >
-                        0
-                    </div>
+                <div
+                    class="orientation-item-icon"
+                    style="
+                        --item-color:#dc2626;
+                        --item-bg:#fef2f2;
+                    "
+                >
+                    <i class="bi bi-person-x-fill"></i>
+                </div>
 
-                    <div class="public-stat-label">
+                <strong>
+                    État de conscience
+                </strong>
 
-                        Ambulances mobilisables
+                <span>
+                    Une personne inconsciente,
+                    difficile à réveiller ou présentant
+                    une conscience inhabituelle.
+                </span>
 
-                    </div>
+            </div>
 
-                    <div class="public-stat-caption">
 
-                        Prêtes pour le dispatch
+            <div class="orientation-item">
 
-                    </div>
+                <div
+                    class="orientation-item-icon"
+                    style="
+                        --item-color:#2563eb;
+                        --item-bg:#eff6ff;
+                    "
+                >
+                    <i class="bi bi-lungs-fill"></i>
+                </div>
 
-                </article>
+                <strong>
+                    Respiration
+                </strong>
 
+                <span>
+                    Une respiration difficile,
+                    très anormale ou qui semble absente.
+                </span>
 
-                {{-- DISPONIBLES --}}
+            </div>
 
-                <article class="public-stat-card">
 
-                    <div class="public-stat-icon blue">
+            <div class="orientation-item">
 
-                        <i class="bi bi-check2-circle"></i>
+                <div
+                    class="orientation-item-icon"
+                    style="
+                        --item-color:#d97706;
+                        --item-bg:#fffbeb;
+                    "
+                >
+                    <i class="bi bi-bandaid-fill"></i>
+                </div>
 
-                    </div>
+                <strong>
+                    Blessure ou douleur
+                </strong>
 
-                    <div
-                        class="
-                            public-stat-number
-                            public-counter
-                        "
-                        data-value="{{ $stats['ambulances_disponibles'] ?? 0 }}"
-                    >
-                        0
-                    </div>
-
-                    <div class="public-stat-label">
-
-                        Ambulances disponibles
-
-                    </div>
-
-                    <div class="public-stat-caption">
-
-                        Selon leur état de disponibilité
-
-                    </div>
-
-                </article>
-
-
-                {{-- ÉQUIPES --}}
-
-                <article class="public-stat-card">
-
-                    <div class="public-stat-icon purple">
-
-                        <i class="bi bi-person-heart"></i>
-
-                    </div>
-
-                    <div
-                        class="
-                            public-stat-number
-                            public-counter
-                        "
-                        data-value="{{ $stats['equipes_en_service'] ?? 0 }}"
-                    >
-                        0
-                    </div>
-
-                    <div class="public-stat-label">
-
-                        Équipes en service
-
-                    </div>
-
-                    <div class="public-stat-caption">
-
-                        Affectations actives
-
-                    </div>
-
-                </article>
-
-
-                {{-- INTERVENTIONS ACTIVES --}}
-
-                <article class="public-stat-card">
-
-                    <div class="public-stat-icon red">
-
-                        <i class="bi bi-activity"></i>
-
-                    </div>
-
-                    <div
-                        class="
-                            public-stat-number
-                            public-counter
-                        "
-                        data-value="{{ $stats['interventions_actives'] ?? 0 }}"
-                    >
-                        0
-                    </div>
-
-                    <div class="public-stat-label">
-
-                        Interventions en cours
-
-                    </div>
-
-                    <div class="public-stat-caption">
-
-                        Activité opérationnelle actuelle
-
-                    </div>
-
-                </article>
-
-
-                {{-- TERMINÉES --}}
-
-                <article class="public-stat-card">
-
-                    <div class="public-stat-icon green">
-
-                        <i class="bi bi-check-circle-fill"></i>
-
-                    </div>
-
-                    <div
-                        class="
-                            public-stat-number
-                            public-counter
-                        "
-                        data-value="{{ $stats['interventions_terminees_mois'] ?? 0 }}"
-                    >
-                        0
-                    </div>
-
-                    <div class="public-stat-label">
-
-                        Missions terminées
-
-                    </div>
-
-                    <div class="public-stat-caption">
-
-                        Depuis le début du mois
-
-                    </div>
-
-                </article>
-
-
-                {{-- TEMPS D'AFFECTATION --}}
-
-                <article class="public-stat-card">
-
-                    <div class="public-stat-icon orange">
-
-                        <i class="bi bi-stopwatch-fill"></i>
-
-                    </div>
-
-                    <div class="public-stat-number">
-
-                        @if(
-                            $stats['temps_affectation_moyen']
-                            !== null
-                        )
-
-                            {{ number_format(
-                                $stats['temps_affectation_moyen'],
-                                1,
-                                ',',
-                                ' '
-                            ) }}
-
-                            <small
-                                style="
-                                    font-size:.55rem;
-                                    letter-spacing:0;
-                                "
-                            >
-                                min
-                            </small>
-
-                        @else
-
-                            —
-
-                        @endif
-
-                    </div>
-
-                    <div class="public-stat-label">
-
-                        Affectation moyenne
-
-                    </div>
-
-                    <div class="public-stat-caption">
-
-                        Sur les 30 derniers jours
-
-                    </div>
-
-                </article>
+                <span>
+                    Saignement important,
+                    traumatisme sérieux ou douleur très intense.
+                </span>
 
             </div>
 
@@ -3413,14 +3217,531 @@
 
 
 {{-- ========================================================================
-     SOLUTION
+     QUAND ALERTER
 ======================================================================== --}}
 
 <section
-    class="
-        home-section
-        white
-    "
+    class="home-section reasons-section"
+    id="quand-alerter"
+>
+
+    <div class="container">
+
+        <div class="reasons-intro">
+
+            <div class="reveal">
+
+                <div class="section-eyebrow-v2">
+                    Reconnaître une situation préoccupante
+                </div>
+
+
+                <h2 class="section-heading-v2 left">
+
+                    Dans quels cas
+                    <span>déclencher une alerte ?</span>
+
+                </h2>
+
+
+                <p class="section-description-v2 left">
+
+                    Il n'est pas demandé à l'étudiant
+                    d'établir un diagnostic ni de choisir lui-même
+                    un niveau de gravité.
+
+                    L'objectif est de décrire ce qu'il observe
+                    afin que la plateforme puisse organiser
+                    une première orientation.
+
+                </p>
+
+            </div>
+
+
+            <div class="reasons-info-note reveal">
+
+                <i class="bi bi-info-circle-fill"></i>
+
+                <span>
+                    Ces exemples servent uniquement à orienter
+                    le signalement et ne constituent pas un diagnostic médical.
+                    La priorité affichée par la plateforme reste
+                    une pré-évaluation automatique qui doit être validée
+                    selon les procédures de prise en charge de l'établissement.
+                </span>
+
+            </div>
+
+        </div>
+
+
+        <div class="reasons-grid">
+
+
+            <article
+                class="reason-card reveal"
+                style="
+                    --reason-color:#dc2626;
+                    --reason-bg:#fef2f2;
+                "
+            >
+
+                <span class="reason-number">
+                    01
+                </span>
+
+                <div class="reason-icon">
+
+                    <i class="bi bi-person-x-fill"></i>
+
+                </div>
+
+                <h3>
+                    Perte ou altération de conscience
+                </h3>
+
+                <p>
+                    Une personne inconsciente,
+                    difficile à réveiller, confuse
+                    ou dont l'état de conscience
+                    semble anormal.
+                </p>
+
+            </article>
+
+
+            <article
+                class="reason-card reveal"
+                style="
+                    --reason-color:#2563eb;
+                    --reason-bg:#eff6ff;
+                "
+            >
+
+                <span class="reason-number">
+                    02
+                </span>
+
+                <div class="reason-icon">
+
+                    <i class="bi bi-lungs-fill"></i>
+
+                </div>
+
+                <h3>
+                    Difficulté à respirer
+                </h3>
+
+                <p>
+                    Une respiration manifestement difficile,
+                    inhabituelle, très irrégulière
+                    ou qui semble absente.
+                </p>
+
+            </article>
+
+
+            <article
+                class="reason-card reveal"
+                style="
+                    --reason-color:#dc2626;
+                    --reason-bg:#fef2f2;
+                "
+            >
+
+                <span class="reason-number">
+                    03
+                </span>
+
+                <div class="reason-icon">
+
+                    <i class="bi bi-droplet-fill"></i>
+
+                </div>
+
+                <h3>
+                    Saignement abondant
+                </h3>
+
+                <p>
+                    Un saignement important,
+                    difficile à contrôler
+                    ou associé à une blessure
+                    qui paraît sérieuse.
+                </p>
+
+            </article>
+
+
+            <article
+                class="reason-card reveal"
+                style="
+                    --reason-color:#7c3aed;
+                    --reason-bg:#f5f3ff;
+                "
+            >
+
+                <span class="reason-number">
+                    04
+                </span>
+
+                <div class="reason-icon">
+
+                    <i class="bi bi-person-fill-exclamation"></i>
+
+                </div>
+
+                <h3>
+                    Traumatisme important
+                </h3>
+
+                <p>
+                    Une chute sévère,
+                    un accident, un choc important
+                    ou une blessure dont les conséquences
+                    paraissent préoccupantes.
+                </p>
+
+            </article>
+
+
+            <article
+                class="reason-card reveal"
+                style="
+                    --reason-color:#d97706;
+                    --reason-bg:#fffbeb;
+                "
+            >
+
+                <span class="reason-number">
+                    05
+                </span>
+
+                <div class="reason-icon">
+
+                    <i class="bi bi-heart-pulse-fill"></i>
+
+                </div>
+
+                <h3>
+                    Douleur intense ou malaise important
+                </h3>
+
+                <p>
+                    Une douleur très importante,
+                    un malaise brutal ou une dégradation
+                    notable de l'état général.
+                </p>
+
+            </article>
+
+
+            <article
+                class="reason-card reveal"
+                style="
+                    --reason-color:#0891b2;
+                    --reason-bg:#ecfeff;
+                "
+            >
+
+                <span class="reason-number">
+                    06
+                </span>
+
+                <div class="reason-icon">
+
+                    <i class="bi bi-question-circle-fill"></i>
+
+                </div>
+
+                <h3>
+                    Autre situation inquiétante
+                </h3>
+
+                <p>
+                    Une situation inhabituelle
+                    qui vous paraît nécessiter
+                    une assistance ou une évaluation
+                    par le dispositif de secours.
+                </p>
+
+            </article>
+
+        </div>
+
+    </div>
+
+</section>
+
+
+{{-- ========================================================================
+     OBSERVATIONS / PRÉ-TRIAGE
+======================================================================== --}}
+
+<section class="home-section observe-section">
+
+    <div class="container">
+
+        <div class="observe-grid">
+
+
+            <div class="observe-visual reveal">
+
+                <div class="observe-circle">
+
+                    <div class="observe-heart">
+
+                        <i class="bi bi-clipboard2-pulse-fill"></i>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <div class="reveal">
+
+                <div
+                    class="section-eyebrow-v2"
+                    style="color:#f87171;"
+                >
+                    Avant d'envoyer l'alerte
+                </div>
+
+
+                <h2 class="section-heading-v2 left">
+
+                    Décrivez ce que vous
+                    <span>observez réellement.</span>
+
+                </h2>
+
+
+                <p class="section-description-v2 left">
+
+                    Le formulaire vous guide avec quelques observations
+                    simples. Vous n'avez pas à déterminer vous-même
+                    si la situation est « normale », « élevée »
+                    ou « critique ».
+
+                </p>
+
+
+                <div class="observe-list">
+
+
+                    <div
+                        class="observe-item"
+                        style="
+                            --observe-color:#f87171;
+                            --observe-bg:rgba(220,38,38,.13);
+                        "
+                    >
+
+                        <div class="observe-item-icon">
+
+                            <i class="bi bi-person-fill"></i>
+
+                        </div>
+
+                        <div>
+
+                            <strong>
+                                Conscience
+                            </strong>
+
+                            <span>
+                                La personne répond-elle normalement,
+                                semble-t-elle confuse ou inconsciente ?
+                            </span>
+
+                        </div>
+
+                    </div>
+
+
+                    <div
+                        class="observe-item"
+                        style="
+                            --observe-color:#60a5fa;
+                            --observe-bg:rgba(37,99,235,.13);
+                        "
+                    >
+
+                        <div class="observe-item-icon">
+
+                            <i class="bi bi-lungs-fill"></i>
+
+                        </div>
+
+                        <div>
+
+                            <strong>
+                                Respiration
+                            </strong>
+
+                            <span>
+                                Paraît-elle normale,
+                                difficile ou très anormale ?
+                            </span>
+
+                        </div>
+
+                    </div>
+
+
+                    <div
+                        class="observe-item"
+                        style="
+                            --observe-color:#fb7185;
+                            --observe-bg:rgba(244,63,94,.12);
+                        "
+                    >
+
+                        <div class="observe-item-icon">
+
+                            <i class="bi bi-droplet-fill"></i>
+
+                        </div>
+
+                        <div>
+
+                            <strong>
+                                Saignement
+                            </strong>
+
+                            <span>
+                                Y a-t-il un saignement
+                                qui semble particulièrement important ?
+                            </span>
+
+                        </div>
+
+                    </div>
+
+
+                    <div
+                        class="observe-item"
+                        style="
+                            --observe-color:#fbbf24;
+                            --observe-bg:rgba(245,158,11,.12);
+                        "
+                    >
+
+                        <div class="observe-item-icon">
+
+                            <i class="bi bi-activity"></i>
+
+                        </div>
+
+                        <div>
+
+                            <strong>
+                                Douleur
+                            </strong>
+
+                            <span>
+                                La personne signale-t-elle
+                                une douleur particulièrement intense ?
+                            </span>
+
+                        </div>
+
+                    </div>
+
+
+                    <div
+                        class="observe-item"
+                        style="
+                            --observe-color:#c084fc;
+                            --observe-bg:rgba(168,85,247,.12);
+                        "
+                    >
+
+                        <div class="observe-item-icon">
+
+                            <i class="bi bi-person-fill-exclamation"></i>
+
+                        </div>
+
+                        <div>
+
+                            <strong>
+                                Traumatisme
+                            </strong>
+
+                            <span>
+                                Y a-t-il eu une chute,
+                                un accident ou un traumatisme important ?
+                            </span>
+
+                        </div>
+
+                    </div>
+
+
+                    <div
+                        class="observe-item"
+                        style="
+                            --observe-color:#4ade80;
+                            --observe-bg:rgba(34,197,94,.11);
+                        "
+                    >
+
+                        <div class="observe-item-icon">
+
+                            <i class="bi bi-geo-alt-fill"></i>
+
+                        </div>
+
+                        <div>
+
+                            <strong>
+                                Localisation
+                            </strong>
+
+                            <span>
+                                Une position suffisamment précise
+                                facilite l'orientation du secours.
+                            </span>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <div class="triage-public-note">
+
+                    <i class="bi bi-cpu-fill"></i>
+
+                    <span>
+                        À partir de ces observations structurées,
+                        la plateforme effectue une pré-évaluation automatique
+                        destinée à organiser la priorité de traitement.
+                        Elle ne remplace pas une appréciation clinique professionnelle.
+                    </span>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</section>
+
+
+{{-- ========================================================================
+     LA SOLUTION
+======================================================================== --}}
+
+<section
+    class="home-section white"
     id="solution"
 >
 
@@ -3429,22 +3750,25 @@
         <div class="text-center reveal">
 
             <div class="section-eyebrow-v2">
-                Une plateforme coordonnée
+                La plateforme
             </div>
+
 
             <h2 class="section-heading-v2">
 
-                Plus qu'une application :
-                un véritable
-                <span>flux de secours numérique.</span>
+                Une chaîne numérique
+                conçue autour du
+                <span>signalement et du suivi.</span>
 
             </h2>
 
+
             <p class="section-description-v2">
 
-                Chaque module de la plateforme participe
-                à une chaîne cohérente allant du signalement
-                de l'urgence jusqu'à la clôture de l'intervention.
+                Les informations détaillées restent réservées
+                aux personnes authentifiées et autorisées.
+                La page publique présente uniquement
+                le rôle général de la plateforme.
 
             </p>
 
@@ -3469,16 +3793,39 @@
                 </div>
 
                 <h3>
-                    Signalement intelligent
+                    Signalement guidé
                 </h3>
 
                 <p>
+                    Le formulaire recueille les informations essentielles
+                    et des observations structurées sur l'état de la personne.
+                </p>
 
-                    L'étudiant transmet rapidement
-                    l'état de la victime, son niveau
-                    d'urgence et sa position pour
-                    faciliter la prise de décision.
+            </article>
 
+
+            <article
+                class="feature-v2 reveal"
+                style="
+                    --feature-color:#d97706;
+                    --feature-soft:#fffbeb;
+                "
+            >
+
+                <div class="feature-icon-v2">
+
+                    <i class="bi bi-clipboard2-pulse-fill"></i>
+
+                </div>
+
+                <h3>
+                    Pré-évaluation automatique
+                </h3>
+
+                <p>
+                    La priorité préliminaire est calculée
+                    à partir des observations saisies,
+                    plutôt que choisie arbitrairement par l'utilisateur.
                 </p>
 
             </article>
@@ -3499,15 +3846,13 @@
                 </div>
 
                 <h3>
-                    Dispatch automatique
+                    Coordination des secours
                 </h3>
 
                 <p>
-
-                    Le système évalue les ressources
-                    disponibles et recherche une ambulance
-                    réellement opérationnelle et en service.
-
+                    Les utilisateurs habilités disposent
+                    des fonctions nécessaires pour organiser
+                    le traitement opérationnel des alertes.
                 </p>
 
             </article>
@@ -3523,20 +3868,18 @@
 
                 <div class="feature-icon-v2">
 
-                    <i class="bi bi-truck-front-fill"></i>
+                    <i class="bi bi-geo-alt-fill"></i>
 
                 </div>
 
                 <h3>
-                    Intervention structurée
+                    Localisation
                 </h3>
 
                 <p>
-
-                    Acceptation, départ, arrivée,
-                    prise en charge, transport et clôture
-                    suivent un workflow opérationnel précis.
-
+                    Les coordonnées associées au signalement
+                    permettent de situer la demande
+                    dans le dispositif opérationnel.
                 </p>
 
             </article>
@@ -3552,49 +3895,18 @@
 
                 <div class="feature-icon-v2">
 
-                    <i class="bi bi-geo-alt-fill"></i>
-
-                </div>
-
-                <h3>
-                    Géolocalisation
-                </h3>
-
-                <p>
-
-                    Les coordonnées GPS permettent
-                    de rapprocher les alertes des ressources
-                    disponibles et d'améliorer le dispatch.
-
-                </p>
-
-            </article>
-
-
-            <article
-                class="feature-v2 reveal"
-                style="
-                    --feature-color:#d97706;
-                    --feature-soft:#fffbeb;
-                "
-            >
-
-                <div class="feature-icon-v2">
-
                     <i class="bi bi-bell-fill"></i>
 
                 </div>
 
                 <h3>
-                    Informations en temps réel
+                    Suivi ciblé
                 </h3>
 
                 <p>
-
-                    Les changements importants du workflow
-                    peuvent être communiqués aux acteurs
-                    concernés au fur et à mesure de l'intervention.
-
+                    Les informations de suivi sont transmises
+                    aux utilisateurs concernés
+                    dans leurs espaces authentifiés.
                 </p>
 
             </article>
@@ -3610,21 +3922,18 @@
 
                 <div class="feature-icon-v2">
 
-                    <i class="bi bi-bar-chart-fill"></i>
+                    <i class="bi bi-shield-lock-fill"></i>
 
                 </div>
 
                 <h3>
-                    Pilotage par les données
+                    Accès contrôlé
                 </h3>
 
                 <p>
-
-                    L'administration dispose d'indicateurs
-                    sur les alertes, les missions,
-                    les ressources et les performances
-                    opérationnelles.
-
+                    Les données opérationnelles détaillées
+                    ne sont pas exposées publiquement
+                    et l'accès dépend du rôle de l'utilisateur.
                 </p>
 
             </article>
@@ -3637,259 +3946,11 @@
 
 
 {{-- ========================================================================
-     ANALYTICS PUBLICS
+     FONCTIONNEMENT
 ======================================================================== --}}
 
 <section
-    class="
-        home-section
-        analytics-section
-    "
-    id="activite"
->
-
-    <div class="container">
-
-
-        <div class="analytics-heading reveal">
-
-            <div>
-
-                <div
-                    class="section-eyebrow-v2"
-                    style="color:#f87171;"
-                >
-                    Transparence opérationnelle
-                </div>
-
-
-                <h2
-                    class="
-                        section-heading-v2
-                        left
-                    "
-                >
-
-                    Un aperçu moderne de
-                    l'<span>activité du service.</span>
-
-                </h2>
-
-
-                <p
-                    class="
-                        section-description-v2
-                        left
-                    "
-                >
-
-                    La page publique affiche uniquement
-                    des informations statistiques agrégées
-                    permettant de comprendre l'activité
-                    globale du dispositif.
-
-                </p>
-
-            </div>
-
-
-            <div class="privacy-note">
-
-                <i class="bi bi-shield-check"></i>
-
-                <span>
-
-                    Aucune identité d'étudiant,
-                    aucune localisation d'urgence
-                    et aucun détail individuel
-                    d'intervention n'est affiché publiquement.
-
-                </span>
-
-            </div>
-
-        </div>
-
-
-        <div class="analytics-grid">
-
-
-            {{-- ACTIVITÉ 7 JOURS --}}
-
-            <article class="analytics-card reveal">
-
-                <header class="analytics-card-header">
-
-                    <div>
-
-                        <div class="analytics-card-title">
-
-                            Activité des 7 derniers jours
-
-                        </div>
-
-                        <div class="analytics-card-subtitle">
-
-                            Signalements et interventions affectées
-
-                        </div>
-
-                    </div>
-
-
-                    <i
-                        class="bi bi-graph-up-arrow"
-                        style="
-                            color:#f87171;
-                            font-size:1.1rem;
-                        "
-                    ></i>
-
-                </header>
-
-
-                <div class="analytics-card-body">
-
-                    <div class="chart-wrapper-v2">
-
-                        <canvas id="activity-chart"></canvas>
-
-                    </div>
-
-                </div>
-
-            </article>
-
-
-            {{-- FLOTTE --}}
-
-            <article class="analytics-card reveal">
-
-                <header class="analytics-card-header">
-
-                    <div>
-
-                        <div class="analytics-card-title">
-
-                            État de la flotte
-
-                        </div>
-
-                        <div class="analytics-card-subtitle">
-
-                            Répartition par disponibilité
-
-                        </div>
-
-                    </div>
-
-
-                    <i
-                        class="bi bi-truck-front-fill"
-                        style="
-                            color:#4ade80;
-                            font-size:1.1rem;
-                        "
-                    ></i>
-
-                </header>
-
-
-                <div class="analytics-card-body">
-
-                    <div
-                        class="chart-wrapper-v2"
-                        style="height:220px;"
-                    >
-
-                        <canvas id="fleet-chart"></canvas>
-
-                    </div>
-
-
-                    <div class="fleet-overview">
-
-                        <div class="fleet-metric">
-
-                            <strong>
-
-                                {{ $stats['taux_flotte_operationnelle'] ?? 0 }}%
-
-                            </strong>
-
-                            <span>
-                                Flotte techniquement opérationnelle
-                            </span>
-
-                        </div>
-
-
-                        <div class="fleet-metric">
-
-                            <strong>
-
-                                {{ $stats['taux_capacite_mobilisable'] ?? 0 }}%
-
-                            </strong>
-
-                            <span>
-                                Capacité opérationnelle mobilisable
-                            </span>
-
-                        </div>
-
-
-                        <div class="fleet-metric">
-
-                            <strong>
-
-                                {{ $stats['ambulances_total'] ?? 0 }}
-
-                            </strong>
-
-                            <span>
-                                Ambulances enregistrées
-                            </span>
-
-                        </div>
-
-
-                        <div class="fleet-metric">
-
-                            <strong>
-
-                                {{ $stats['alertes_30_jours'] ?? 0 }}
-
-                            </strong>
-
-                            <span>
-                                Alertes sur 30 jours
-                            </span>
-
-                        </div>
-
-                    </div>
-
-                </div>
-
-            </article>
-
-        </div>
-
-    </div>
-
-</section>
-
-
-{{-- ========================================================================
-     WORKFLOW
-======================================================================== --}}
-
-<section
-    class="
-        home-section
-        soft
-    "
+    class="home-section soft"
     id="fonctionnement"
 >
 
@@ -3901,18 +3962,20 @@
                 Fonctionnement
             </div>
 
+
             <h2 class="section-heading-v2">
 
-                De l'alerte à la prise en charge
-                en <span>quatre étapes.</span>
+                Du signalement au suivi
+                en <span>quatre étapes simples.</span>
 
             </h2>
 
+
             <p class="section-description-v2">
 
-                Le workflow V2 évite les changements
-                de statut arbitraires et organise
-                chaque intervention étape par étape.
+                L'étudiant se concentre sur ce qu'il observe.
+                La plateforme et les acteurs habilités
+                prennent ensuite en charge le traitement opérationnel.
 
             </p>
 
@@ -3929,11 +3992,7 @@
                 </span>
 
                 <i
-                    class="
-                        bi
-                        bi-exclamation-triangle-fill
-                        workflow-icon
-                    "
+                    class="bi bi-pencil-square workflow-icon"
                 ></i>
 
                 <h3>
@@ -3941,11 +4000,9 @@
                 </h3>
 
                 <p>
-
-                    L'urgence est enregistrée
-                    avec les informations essentielles
-                    et la position de la victime.
-
+                    Décrire la situation,
+                    répondre aux observations demandées
+                    et transmettre une localisation utile.
                 </p>
 
             </article>
@@ -3958,23 +4015,17 @@
                 </span>
 
                 <i
-                    class="
-                        bi
-                        bi-diagram-3-fill
-                        workflow-icon
-                    "
+                    class="bi bi-clipboard2-pulse-fill workflow-icon"
                 ></i>
 
                 <h3>
-                    Dispatcher
+                    Pré-évaluer
                 </h3>
 
                 <p>
-
-                    La plateforme identifie
-                    les ressources opérationnelles
-                    compatibles et affecte une intervention.
-
+                    Le système détermine automatiquement
+                    une priorité préliminaire
+                    à partir des observations structurées.
                 </p>
 
             </article>
@@ -3987,23 +4038,17 @@
                 </span>
 
                 <i
-                    class="
-                        bi
-                        bi-truck-front-fill
-                        workflow-icon
-                    "
+                    class="bi bi-diagram-3-fill workflow-icon"
                 ></i>
 
                 <h3>
-                    Intervenir
+                    Coordonner
                 </h3>
 
                 <p>
-
-                    L'ambulancier accepte la mission,
-                    se déplace vers la victime
-                    et effectue la prise en charge.
-
+                    Les acteurs habilités disposent
+                    des informations nécessaires
+                    pour organiser la réponse opérationnelle.
                 </p>
 
             </article>
@@ -4016,11 +4061,7 @@
                 </span>
 
                 <i
-                    class="
-                        bi
-                        bi-broadcast-pin
-                        workflow-icon
-                    "
+                    class="bi bi-broadcast-pin workflow-icon"
                 ></i>
 
                 <h3>
@@ -4028,11 +4069,9 @@
                 </h3>
 
                 <p>
-
-                    L'utilisateur concerné
-                    suit les étapes importantes
-                    jusqu'à la clôture de l'intervention.
-
+                    Une fois connecté,
+                    l'utilisateur concerné peut suivre
+                    les principales étapes de son alerte.
                 </p>
 
             </article>
@@ -4045,7 +4084,7 @@
 
 
 {{-- ========================================================================
-     TRUST
+     CONFIDENTIALITÉ
 ======================================================================== --}}
 
 <section class="home-section white">
@@ -4055,47 +4094,50 @@
         <div class="trust-grid">
 
 
-            {{-- VISUEL --}}
-
             <div class="trust-visual reveal">
 
                 <div class="trust-circle-main">
 
                     <div class="trust-circle-inner">
 
-                        <i class="bi bi-shield-plus"></i>
+                        <i class="bi bi-shield-lock-fill"></i>
 
                     </div>
 
                 </div>
 
 
-                <div
-                    class="
-                        floating-trust-card
-                        one
-                    "
-                >
+                <div class="floating-trust-card one">
 
                     <i class="bi bi-person-lock"></i>
 
                     <strong>
-                        Accès par rôle
+                        Accès contrôlé
                     </strong>
 
                     <span>
-                        Chaque acteur accède à son espace métier.
+                        Les espaces et actions dépendent du rôle.
                     </span>
 
                 </div>
 
 
-                <div
-                    class="
-                        floating-trust-card
-                        two
-                    "
-                >
+                <div class="floating-trust-card two">
+
+                    <i class="bi bi-eye-slash-fill"></i>
+
+                    <strong>
+                        Pas de données publiques
+                    </strong>
+
+                    <span>
+                        Les alertes individuelles restent privées.
+                    </span>
+
+                </div>
+
+
+                <div class="floating-trust-card three">
 
                     <i class="bi bi-bell"></i>
 
@@ -4104,27 +4146,7 @@
                     </strong>
 
                     <span>
-                        Les événements concernent les utilisateurs autorisés.
-                    </span>
-
-                </div>
-
-
-                <div
-                    class="
-                        floating-trust-card
-                        three
-                    "
-                >
-
-                    <i class="bi bi-graph-up"></i>
-
-                    <strong>
-                        Données agrégées
-                    </strong>
-
-                    <span>
-                        Les statistiques publiques restent non nominatives.
+                        Les événements vont aux utilisateurs concernés.
                     </span>
 
                 </div>
@@ -4132,44 +4154,38 @@
             </div>
 
 
-            {{-- TEXTE --}}
-
             <div class="reveal">
 
                 <div class="section-eyebrow-v2">
-                    Confiance numérique
+                    Confidentialité
                 </div>
 
-                <h2
-                    class="
-                        section-heading-v2
-                        left
-                    "
-                >
 
-                    Une interface publique informative,
-                    sans exposer les
-                    <span>données opérationnelles sensibles.</span>
+                <h2 class="section-heading-v2 left">
+
+                    L'accueil explique le service,
+                    sans montrer les
+                    <span>données opérationnelles.</span>
 
                 </h2>
 
 
-                <p
-                    class="
-                        section-description-v2
-                        left
-                    "
-                >
+                <p class="section-description-v2 left">
 
-                    L'accueil présente le fonctionnement
-                    de la plateforme et quelques indicateurs
-                    globaux. Les informations détaillées restent
-                    réservées aux utilisateurs authentifiés.
+                    Un visiteur n'a pas besoin de connaître
+                    le nombre d'ambulances disponibles,
+                    les équipes de garde,
+                    l'activité des interventions
+                    ou la situation actuelle du parc.
+
+                    Ces informations appartiennent
+                    aux espaces réservés aux utilisateurs autorisés.
 
                 </p>
 
 
                 <div class="trust-list">
+
 
                     <div class="trust-list-item">
 
@@ -4186,10 +4202,9 @@
                             </strong>
 
                             <span>
-
                                 Étudiant, ambulancier et administrateur
-                                disposent chacun de fonctionnalités différentes.
-
+                                disposent chacun des informations nécessaires
+                                à leurs responsabilités.
                             </span>
 
                         </div>
@@ -4201,22 +4216,20 @@
 
                         <div class="trust-list-icon">
 
-                            <i class="bi bi-eye-slash-fill"></i>
+                            <i class="bi bi-incognito"></i>
 
                         </div>
 
                         <div>
 
                             <strong>
-                                Pas d'identité sur l'accueil
+                                Aucune urgence individuelle sur l'accueil
                             </strong>
 
                             <span>
-
-                                Les noms de victimes,
-                                les chauffeurs et les alertes individuelles
-                                ne sont pas publiés.
-
+                                Aucun nom, position d'urgence,
+                                véhicule engagé ou détail d'intervention
+                                n'est présenté publiquement.
                             </span>
 
                         </div>
@@ -4228,22 +4241,20 @@
 
                         <div class="trust-list-icon">
 
-                            <i class="bi bi-clock-history"></i>
+                            <i class="bi bi-lock-fill"></i>
 
                         </div>
 
                         <div>
 
                             <strong>
-                                Traçabilité opérationnelle
+                                Informations après authentification
                             </strong>
 
                             <span>
-
-                                Les différentes étapes d'une intervention
-                                constituent un workflow cohérent
-                                exploitable par les acteurs autorisés.
-
+                                Les informations plus détaillées
+                                sont accessibles uniquement
+                                dans les espaces prévus pour les utilisateurs autorisés.
                             </span>
 
                         </div>
@@ -4277,26 +4288,23 @@
                     class="section-eyebrow-v2"
                     style="color:#f87171;"
                 >
-                    Accéder à la plateforme
+                    Accéder à Urgences UADB
                 </div>
 
 
                 <h2>
 
-                    Votre sécurité commence
-                    par un accès
-                    <span>simple et rapide.</span>
+                    Signaler lorsque nécessaire.
+                    Suivre dans un espace
+                    <span>personnel et sécurisé.</span>
 
                 </h2>
 
 
                 <p>
-
                     Créez votre compte étudiant
-                    pour pouvoir signaler une urgence,
-                    consulter vos alertes
-                    et suivre les interventions qui vous concernent.
-
+                    pour accéder au formulaire d'alerte
+                    et aux informations qui vous concernent.
                 </p>
 
             </div>
@@ -4377,11 +4385,9 @@
 
 
                 <p class="footer-brand-text">
-
-                    Plateforme numérique de signalement,
+                    Plateforme universitaire de signalement,
                     de coordination et de suivi
-                    des urgences universitaires.
-
+                    des situations d'urgence.
                 </p>
 
             </div>
@@ -4393,14 +4399,15 @@
                     Navigation
                 </div>
 
+
                 <div class="footer-links">
 
-                    <a href="#solution">
-                        La solution
+                    <a href="#quand-alerter">
+                        Quand alerter ?
                     </a>
 
-                    <a href="#activite">
-                        Activité
+                    <a href="#solution">
+                        La plateforme
                     </a>
 
                     <a href="#fonctionnement">
@@ -4426,6 +4433,7 @@
                     Plateforme
                 </div>
 
+
                 <div class="footer-links">
 
                     <span>
@@ -4436,19 +4444,21 @@
 
                     </span>
 
+
                     <span>
 
                         <i class="bi bi-shield-check me-1"></i>
 
-                        Gestion des urgences universitaires
+                        Informations détaillées protégées
 
                     </span>
 
+
                     <span>
 
-                        <i class="bi bi-clock-fill me-1"></i>
+                        <i class="bi bi-person-check-fill me-1"></i>
 
-                        Signalement accessible 24/7
+                        Accès selon le rôle utilisateur
 
                     </span>
 
@@ -4462,21 +4472,11 @@
         <div class="footer-bottom">
 
             <span>
-
                 © {{ now()->year }}
                 Urgences UADB.
                 Tous droits réservés.
-
             </span>
 
-
-            <span class="footer-status">
-
-                <span></span>
-
-                Version 2
-
-            </span>
 
         </div>
 
@@ -4491,10 +4491,6 @@
 
 <script
     src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
-></script>
-
-<script
-    src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"
 ></script>
 
 
@@ -4547,61 +4543,31 @@ document.addEventListener(
         |--------------------------------------------------------------------------
         */
 
-        const observer =
-            new IntersectionObserver(
-                function (entries) {
-
-                    entries.forEach(
-                        function (entry) {
-
-                            if (
-                                entry.isIntersecting
-                            ) {
-
-                                entry.target
-                                    .classList
-                                    .add(
-                                        'visible'
-                                    );
-
-
-                                observer.unobserve(
-                                    entry.target
-                                );
-                            }
-                        }
-                    );
-
-                },
-                {
-                    threshold:
-                        .12
-                }
-            );
-
-
-        document
-            .querySelectorAll(
+        const elements =
+            document.querySelectorAll(
                 '.reveal'
-            )
-            .forEach(
-                function (element) {
-
-                    observer.observe(
-                        element
-                    );
-
-                }
             );
 
 
-        /*
-        |--------------------------------------------------------------------------
-        | COUNTERS
-        |--------------------------------------------------------------------------
-        */
+        if (
+            !(
+                'IntersectionObserver'
+                in window
+            )
+        ) {
+            elements.forEach(
+                function (element) {
+                    element.classList.add(
+                        'visible'
+                    );
+                }
+            );
 
-        const counterObserver =
+            return;
+        }
+
+
+        const observer =
             new IntersectionObserver(
                 function (entries) {
 
@@ -4615,476 +4581,35 @@ document.addEventListener(
                             }
 
 
-                            animateCounter(
+                            entry.target
+                                .classList
+                                .add(
+                                    'visible'
+                                );
+
+
+                            observer.unobserve(
                                 entry.target
                             );
-
-
-                            counterObserver
-                                .unobserve(
-                                    entry.target
-                                );
                         }
                     );
 
                 },
                 {
-                    threshold:
-                        .4
+                    threshold: .10
                 }
             );
 
 
-        document
-            .querySelectorAll(
-                '.public-counter'
-            )
-            .forEach(
-                function (element) {
+        elements.forEach(
+            function (element) {
 
-                    counterObserver
-                        .observe(
-                            element
-                        );
+                observer.observe(
+                    element
+                );
 
-                }
-            );
-
-
-        function animateCounter(
-            element
-        ) {
-
-            const target =
-                Number.parseInt(
-                    element.dataset.value,
-                    10
-                )
-                || 0;
-
-
-            if (
-                target <= 0
-            ) {
-
-                element.textContent =
-                    '0';
-
-                return;
             }
-
-
-            const duration =
-                900;
-
-
-            const start =
-                performance.now();
-
-
-            function update(now)
-            {
-                const progress =
-                    Math.min(
-                        1,
-                        (
-                            now - start
-                        )
-                        / duration
-                    );
-
-
-                const eased =
-                    1
-                    - Math.pow(
-                        1 - progress,
-                        3
-                    );
-
-
-                element.textContent =
-                    Math.round(
-                        target
-                        * eased
-                    );
-
-
-                if (
-                    progress < 1
-                ) {
-
-                    requestAnimationFrame(
-                        update
-                    );
-
-                } else {
-
-                    element.textContent =
-                        target;
-                }
-            }
-
-
-            requestAnimationFrame(
-                update
-            );
-        }
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | CHART.JS
-        |--------------------------------------------------------------------------
-        */
-
-        if (
-            typeof Chart ===
-            'undefined'
-        ) {
-            return;
-        }
-
-
-        const activity =
-            @json(
-                $stats['activite_7_jours']
-                ?? []
-            );
-
-
-        const fleet =
-            @json(
-                $stats['repartition_flotte']
-                ?? []
-            );
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | ACTIVITY CHART
-        |--------------------------------------------------------------------------
-        */
-
-        const activityCanvas =
-            document.getElementById(
-                'activity-chart'
-            );
-
-
-        if (
-            activityCanvas
-        ) {
-
-            new Chart(
-                activityCanvas,
-                {
-                    type:
-                        'line',
-
-                    data: {
-
-                        labels:
-                            activity.map(
-                                item =>
-                                    item.label
-                            ),
-
-                        datasets: [
-                            {
-                                label:
-                                    'Alertes',
-
-                                data:
-                                    activity.map(
-                                        item =>
-                                            Number(
-                                                item.alertes
-                                                || 0
-                                            )
-                                    ),
-
-                                borderColor:
-                                    '#ef4444',
-
-                                backgroundColor:
-                                    'rgba(239,68,68,.09)',
-
-                                pointBackgroundColor:
-                                    '#ef4444',
-
-                                pointBorderColor:
-                                    '#ffffff',
-
-                                pointBorderWidth:
-                                    2,
-
-                                pointRadius:
-                                    3,
-
-                                tension:
-                                    .4,
-
-                                borderWidth:
-                                    2,
-
-                                fill:
-                                    true
-                            },
-
-                            {
-                                label:
-                                    'Interventions',
-
-                                data:
-                                    activity.map(
-                                        item =>
-                                            Number(
-                                                item.interventions
-                                                || 0
-                                            )
-                                    ),
-
-                                borderColor:
-                                    '#10b981',
-
-                                backgroundColor:
-                                    'rgba(16,185,129,.05)',
-
-                                pointBackgroundColor:
-                                    '#10b981',
-
-                                pointBorderColor:
-                                    '#ffffff',
-
-                                pointBorderWidth:
-                                    2,
-
-                                pointRadius:
-                                    3,
-
-                                tension:
-                                    .4,
-
-                                borderWidth:
-                                    2
-                            }
-                        ]
-                    },
-
-                    options: {
-
-                        responsive:
-                            true,
-
-                        maintainAspectRatio:
-                            false,
-
-                        interaction: {
-
-                            intersect:
-                                false,
-
-                            mode:
-                                'index'
-                        },
-
-                        plugins: {
-
-                            legend: {
-
-                                position:
-                                    'bottom',
-
-                                labels: {
-
-                                    color:
-                                        'rgba(255,255,255,.52)',
-
-                                    usePointStyle:
-                                        true,
-
-                                    pointStyle:
-                                        'circle',
-
-                                    padding:
-                                        16,
-
-                                    font: {
-                                        size:
-                                            10
-                                    }
-                                }
-                            }
-                        },
-
-                        scales: {
-
-                            x: {
-
-                                ticks: {
-
-                                    color:
-                                        'rgba(255,255,255,.38)',
-
-                                    font: {
-                                        size:
-                                            10
-                                    }
-                                },
-
-                                grid: {
-                                    display:
-                                        false
-                                }
-                            },
-
-                            y: {
-
-                                beginAtZero:
-                                    true,
-
-                                ticks: {
-
-                                    precision:
-                                        0,
-
-                                    color:
-                                        'rgba(255,255,255,.38)',
-
-                                    font: {
-                                        size:
-                                            10
-                                    }
-                                },
-
-                                grid: {
-
-                                    color:
-                                        'rgba(255,255,255,.06)'
-                                }
-                            }
-                        }
-                    }
-                }
-            );
-        }
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | FLEET CHART
-        |--------------------------------------------------------------------------
-        */
-
-        const fleetCanvas =
-            document.getElementById(
-                'fleet-chart'
-            );
-
-
-        const fleetColors = {
-
-            disponible:
-                '#10b981',
-
-            en_intervention:
-                '#f59e0b',
-
-            indisponible:
-                '#ef4444'
-        };
-
-
-        if (
-            fleetCanvas
-        ) {
-
-            new Chart(
-                fleetCanvas,
-                {
-                    type:
-                        'doughnut',
-
-                    data: {
-
-                        labels:
-                            fleet.map(
-                                item =>
-                                    item.label
-                            ),
-
-                        datasets: [
-                            {
-                                data:
-                                    fleet.map(
-                                        item =>
-                                            Number(
-                                                item.value
-                                                || 0
-                                            )
-                                    ),
-
-                                backgroundColor:
-                                    fleet.map(
-                                        item =>
-                                            fleetColors[
-                                                item.key
-                                            ]
-                                            || '#64748b'
-                                    ),
-
-                                borderWidth:
-                                    0,
-
-                                hoverOffset:
-                                    5
-                            }
-                        ]
-                    },
-
-                    options: {
-
-                        responsive:
-                            true,
-
-                        maintainAspectRatio:
-                            false,
-
-                        cutout:
-                            '69%',
-
-                        plugins: {
-
-                            legend: {
-
-                                position:
-                                    'bottom',
-
-                                labels: {
-
-                                    color:
-                                        'rgba(255,255,255,.48)',
-
-                                    usePointStyle:
-                                        true,
-
-                                    pointStyle:
-                                        'circle',
-
-                                    padding:
-                                        14,
-
-                                    font: {
-                                        size:
-                                            9
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            );
-        }
+        );
 
     }
 );

@@ -48,7 +48,6 @@ class DashboardController extends Controller
         };
     }
 
-
     /*
     |--------------------------------------------------------------------------
     | ADMINISTRATEUR
@@ -58,8 +57,11 @@ class DashboardController extends Controller
     protected function dashboardAdministrateur()
     {
         /*
-         * KPI principaux.
-         */
+        |--------------------------------------------------------------------------
+        | KPI PRINCIPAUX
+        |--------------------------------------------------------------------------
+        */
+
         $stats = [
             'alertes_total' =>
                 Alerte::count(),
@@ -68,17 +70,45 @@ class DashboardController extends Controller
                 Alerte::query()
                     ->whereNotIn(
                         'statut_v2',
-                        ['cloturee', 'annulee']
+                        [
+                            'cloturee',
+                            'annulee',
+                        ]
                     )
                     ->count(),
 
             'alertes_aujourdhui' =>
                 Alerte::query()
-                    ->whereDate('date_heure', today())
+                    ->whereDate(
+                        'date_heure',
+                        today()
+                    )
                     ->count(),
 
             'alertes_critiques' =>
-                $this->alertesCritiquesQuery()
+                $this
+                    ->alertesCritiquesQuery()
+                    ->count(),
+
+            /*
+             * Alertes réellement présentes
+             * dans la file prioritaire.
+             */
+            'alertes_en_attente_ressource' =>
+                $this
+                    ->alertesEnAttentePrioriseesQuery()
+                    ->count(),
+
+            /*
+             * Alertes déjà réservées par
+             * le moteur de dispatch.
+             */
+            'alertes_en_dispatch' =>
+                Alerte::query()
+                    ->where(
+                        'statut_v2',
+                        'en_dispatch'
+                    )
                     ->count(),
 
             'ambulances_total' =>
@@ -89,7 +119,8 @@ class DashboardController extends Controller
              * utilisable par le moteur de dispatch.
              */
             'ambulances_disponibles' =>
-                $this->ambulancesDispatchablesQuery()
+                $this
+                    ->ambulancesDispatchablesQuery()
                     ->count(),
 
             'ambulances_en_intervention' =>
@@ -138,19 +169,25 @@ class DashboardController extends Controller
 
             'utilisateurs_actifs' =>
                 User::query()
-                    ->where('is_active', true)
+                    ->where(
+                        'is_active',
+                        true
+                    )
                     ->count(),
 
             'temps_moyen_intervention' =>
                 $this->getTempsMoyenIntervention(),
         ];
 
-
         /*
-         * Ressources immédiatement mobilisables.
-         */
+        |--------------------------------------------------------------------------
+        | RESSOURCES IMMÉDIATEMENT MOBILISABLES
+        |--------------------------------------------------------------------------
+        */
+
         $ambulancesDisponibles =
-            $this->ambulancesDispatchablesQuery()
+            $this
+                ->ambulancesDispatchablesQuery()
                 ->with([
                     'affectationsService' =>
                         fn ($query) =>
@@ -163,23 +200,61 @@ class DashboardController extends Controller
                 ->limit(5)
                 ->get();
 
-
         /*
-         * Alertes critiques à traiter en priorité.
-         */
-        $alertesCritiques =
-            $this->alertesCritiquesQuery()
+        |--------------------------------------------------------------------------
+        | FILE D'ATTENTE PRIORISÉE
+        |--------------------------------------------------------------------------
+        |
+        | IMPORTANT :
+        |
+        | cette requête reprend exactement la règle métier
+        | utilisée par DispatchQueueService :
+        |
+        | critique
+        |    ↓
+        | elevee
+        |    ↓
+        | normale
+        |
+        | puis ancienneté.
+        |
+        */
+
+        $fileAttente =
+            $this
+                ->alertesEnAttentePrioriseesQuery()
                 ->with([
                     'etudiant.user',
+                    'demandeur',
+                    'victimeEtudiant.user',
+                ])
+                ->limit(10)
+                ->get();
+
+        /*
+        |--------------------------------------------------------------------------
+        | ALERTES CRITIQUES ACTIVES
+        |--------------------------------------------------------------------------
+        */
+
+        $alertesCritiques =
+            $this
+                ->alertesCritiquesQuery()
+                ->with([
+                    'etudiant.user',
+                    'demandeur',
+                    'victimeEtudiant.user',
                 ])
                 ->latest('date_heure')
                 ->limit(5)
                 ->get();
 
-
         /*
-         * Interventions actives.
-         */
+        |--------------------------------------------------------------------------
+        | INTERVENTIONS ACTIVES
+        |--------------------------------------------------------------------------
+        */
+
         $interventionsActives =
             Intervention::query()
                 ->actives()
@@ -192,30 +267,35 @@ class DashboardController extends Controller
                 ->limit(6)
                 ->get();
 
-
         /*
-         * Activité récente.
-         */
+        |--------------------------------------------------------------------------
+        | ACTIVITÉ RÉCENTE
+        |--------------------------------------------------------------------------
+        */
+
         $alertesRecentes =
             Alerte::query()
-                ->with('etudiant.user')
+                ->with([
+                    'etudiant.user',
+                    'demandeur',
+                    'victimeEtudiant.user',
+                ])
                 ->latest('date_heure')
                 ->limit(6)
                 ->get();
-
 
         return view(
             'dashboard.admin',
             compact(
                 'stats',
                 'ambulancesDisponibles',
+                'fileAttente',
                 'alertesCritiques',
                 'interventionsActives',
                 'alertesRecentes'
             )
         );
     }
-
 
     /*
     |--------------------------------------------------------------------------
@@ -226,12 +306,6 @@ class DashboardController extends Controller
     protected function dashboardAmbulancier(
         User $user
     ) {
-        /*
-         * Affectation de service V2.
-         *
-         * C'est désormais la seule source métier pour savoir
-         * quelle ambulance appartient au service de l'ambulancier.
-         */
         $affectationActive =
             AffectationService::query()
                 ->actives()
@@ -246,10 +320,6 @@ class DashboardController extends Controller
         $ambulanceService =
             $affectationActive?->ambulance;
 
-
-        /*
-         * Intervention active personnelle.
-         */
         $interventionActive =
             Intervention::query()
                 ->actives()
@@ -265,17 +335,12 @@ class DashboardController extends Controller
                 ->latest('affectee_at')
                 ->first();
 
-
-        /*
-         * Toutes les interventions de cet ambulancier.
-         */
         $interventionsQuery =
             Intervention::query()
                 ->where(
                     'ambulancier_user_id',
                     $user->id
                 );
-
 
         $statsAmbulancier = [
             'interventions_totales' =>
@@ -309,10 +374,6 @@ class DashboardController extends Controller
                 ),
         ];
 
-
-        /*
-         * Historique personnel.
-         */
         $interventionsRecentes =
             Intervention::query()
                 ->where(
@@ -327,7 +388,6 @@ class DashboardController extends Controller
                 ->limit(6)
                 ->get();
 
-
         return view(
             'dashboard.ambulancier',
             compact(
@@ -339,7 +399,6 @@ class DashboardController extends Controller
             )
         );
     }
-
 
     /*
     |--------------------------------------------------------------------------
@@ -353,13 +412,6 @@ class DashboardController extends Controller
         $etudiant =
             $user->etudiant;
 
-
-        /*
-         * Aucun profil étudiant.
-         *
-         * Aucune donnée appartenant à un autre étudiant
-         * ne doit être retournée.
-         */
         if (!$etudiant) {
             return view(
                 'dashboard.etudiant',
@@ -403,17 +455,11 @@ class DashboardController extends Controller
             );
         }
 
-
-        /*
-         * Toutes les données personnelles partent
-         * obligatoirement de cette requête.
-         */
         $alertesQuery =
             $this->alertesPourEtudiantQuery(
                 $user,
                 $etudiant
             );
-
 
         $statsEtudiant = [
             'total' =>
@@ -448,20 +494,12 @@ class DashboardController extends Controller
                     ->count(),
         ];
 
-
-        /*
-         * Dernières alertes personnelles.
-         */
         $alertesRecentes =
             (clone $alertesQuery)
                 ->latest('date_heure')
                 ->limit(6)
                 ->get();
 
-
-        /*
-         * Urgence active la plus récente.
-         */
         $alerteActive =
             (clone $alertesQuery)
                 ->whereNotIn(
@@ -474,12 +512,6 @@ class DashboardController extends Controller
                 ->latest('date_heure')
                 ->first();
 
-
-        /*
-         * Intervention active liée à l'alerte.
-         *
-         * Plus de ->estActive() inventé ici.
-         */
         $interventionActive =
             null;
 
@@ -499,10 +531,6 @@ class DashboardController extends Controller
                     ->first();
         }
 
-
-        /*
-         * Informations globales non sensibles.
-         */
         $stats = [
             'ambulances_disponibles' =>
                 $this
@@ -512,7 +540,6 @@ class DashboardController extends Controller
             'ambulances_total' =>
                 Ambulance::count(),
         ];
-
 
         return view(
             'dashboard.etudiant',
@@ -526,7 +553,6 @@ class DashboardController extends Controller
             )
         );
     }
-
 
     /*
     |--------------------------------------------------------------------------
@@ -552,7 +578,6 @@ class DashboardController extends Controller
                 401
             );
         }
-
 
         return match (true) {
             $user->isAdmin() =>
@@ -581,7 +606,6 @@ class DashboardController extends Controller
                 ),
         };
     }
-
 
     /*
     |--------------------------------------------------------------------------
@@ -638,6 +662,25 @@ class DashboardController extends Controller
                     'critiques' =>
                         $this
                             ->alertesCritiquesQuery()
+                            ->count(),
+
+                    /*
+                     * File réelle.
+                     */
+                    'en_attente_ressource' =>
+                        $this
+                            ->alertesEnAttentePrioriseesQuery()
+                            ->count(),
+
+                    /*
+                     * Réservées par le moteur.
+                     */
+                    'en_dispatch' =>
+                        Alerte::query()
+                            ->where(
+                                'statut_v2',
+                                'en_dispatch'
+                            )
                             ->count(),
                 ],
 
@@ -717,7 +760,6 @@ class DashboardController extends Controller
         ]);
     }
 
-
     /*
     |--------------------------------------------------------------------------
     | AMBULANCIER JSON
@@ -744,7 +786,6 @@ class DashboardController extends Controller
                 ->with('ambulance')
                 ->latest('debut_service')
                 ->first();
-
 
         return response()->json([
             'success' =>
@@ -796,7 +837,6 @@ class DashboardController extends Controller
         ]);
     }
 
-
     /*
     |--------------------------------------------------------------------------
     | ÉTUDIANT JSON
@@ -839,13 +879,11 @@ class DashboardController extends Controller
             ]);
         }
 
-
         $query =
             $this->alertesPourEtudiantQuery(
                 $user,
                 $etudiant
             );
-
 
         return response()->json([
             'success' =>
@@ -895,7 +933,6 @@ class DashboardController extends Controller
         ]);
     }
 
-
     /*
     |--------------------------------------------------------------------------
     | ACTIVITÉ RÉCENTE
@@ -923,11 +960,6 @@ class DashboardController extends Controller
         $query =
             Alerte::query();
 
-
-        /*
-         * Étudiant :
-         * ses alertes seulement.
-         */
         if ($user->isEtudiant()) {
             if (!$user->etudiant) {
                 return response()->json([
@@ -946,11 +978,6 @@ class DashboardController extends Controller
                 );
         }
 
-
-        /*
-         * Ambulancier :
-         * uniquement ses interventions.
-         */
         if ($user->isAmbulancier()) {
             $query->whereHas(
                 'interventions',
@@ -962,14 +989,12 @@ class DashboardController extends Controller
             );
         }
 
-
         $alertes =
             $query
                 ->with('etudiant')
                 ->latest('date_heure')
                 ->limit($limit)
                 ->get();
-
 
         $data =
             $alertes->map(
@@ -983,15 +1008,15 @@ class DashboardController extends Controller
                         $etudiant
                             ? trim(
                                 ($etudiant->prenom ?? '')
-                                .' '
-                                .($etudiant->nom ?? '')
+                                . ' '
+                                . ($etudiant->nom ?? '')
                             )
                             : null;
 
                     $niveau =
-                        $alerte->niveau_evalue
-                        ?: $alerte->niveau_signale
-                        ?: 'normale';
+                        $this->niveauEffectifAlerte(
+                            $alerte
+                        );
 
                     return [
                         'id' =>
@@ -1033,7 +1058,6 @@ class DashboardController extends Controller
                 }
             );
 
-
         return response()->json([
             'success' =>
                 true,
@@ -1042,7 +1066,6 @@ class DashboardController extends Controller
                 $data,
         ]);
     }
-
 
     /*
     |--------------------------------------------------------------------------
@@ -1068,12 +1091,7 @@ class DashboardController extends Controller
                 )
             );
 
-
         try {
-            /*
-             * Ambulancier :
-             * les graphiques portent sur SES interventions.
-             */
             if ($user->isAmbulancier()) {
                 return $this
                     ->graphiquesAmbulancier(
@@ -1082,14 +1100,8 @@ class DashboardController extends Controller
                     );
             }
 
-
-            /*
-             * Admin ou étudiant :
-             * graphique basé sur les alertes.
-             */
             $query =
                 Alerte::query();
-
 
             if ($user->isEtudiant()) {
                 if (!$user->etudiant) {
@@ -1122,13 +1134,11 @@ class DashboardController extends Controller
                     );
             }
 
-
             $alertesParJour =
                 $this->alertesParJour(
                     clone $query,
                     $periode
                 );
-
 
             $parStatut =
                 (clone $query)
@@ -1143,7 +1153,6 @@ class DashboardController extends Controller
                         'total',
                         'statut_v2'
                     );
-
 
             $statutsData =
                 collect(
@@ -1168,7 +1177,6 @@ class DashboardController extends Controller
                         ]
                     )
                     ->values();
-
 
             return response()->json([
                 'success' =>
@@ -1214,7 +1222,6 @@ class DashboardController extends Controller
         }
     }
 
-
     /*
     |--------------------------------------------------------------------------
     | GRAPHIQUES AMBULANCIER
@@ -1232,10 +1239,6 @@ class DashboardController extends Controller
                     $user->id
                 );
 
-
-        /*
-         * Interventions par jour.
-         */
         $parJour =
             (clone $query)
                 ->select(
@@ -1263,7 +1266,6 @@ class DashboardController extends Controller
                 ->get()
                 ->keyBy('date');
 
-
         $dates =
             collect();
 
@@ -1289,10 +1291,6 @@ class DashboardController extends Controller
             ]);
         }
 
-
-        /*
-         * Répartition des interventions.
-         */
         $parStatut =
             (clone $query)
                 ->select(
@@ -1306,7 +1304,6 @@ class DashboardController extends Controller
                     'total',
                     'statut'
                 );
-
 
         $statuts =
             collect([
@@ -1357,7 +1354,6 @@ class DashboardController extends Controller
                 )
                 ->values();
 
-
         return response()->json([
             'success' =>
                 true,
@@ -1378,10 +1374,9 @@ class DashboardController extends Controller
         ]);
     }
 
-
     /*
     |--------------------------------------------------------------------------
-    | DONNÉES ADMIN
+    | DONNÉES ADMIN JSON
     |--------------------------------------------------------------------------
     */
 
@@ -1404,8 +1399,13 @@ class DashboardController extends Controller
             );
         }
 
-
         try {
+            /*
+            |--------------------------------------------------------------------------
+            | AMBULANCES DISPONIBLES
+            |--------------------------------------------------------------------------
+            */
+
             $ambulancesDisponibles =
                 $this
                     ->ambulancesDispatchablesQuery()
@@ -1460,11 +1460,50 @@ class DashboardController extends Controller
                         }
                     );
 
+            /*
+            |--------------------------------------------------------------------------
+            | FILE D'ATTENTE PRIORITAIRE
+            |--------------------------------------------------------------------------
+            */
+
+            $fileAttente =
+                $this
+                    ->alertesEnAttentePrioriseesQuery()
+                    ->with([
+                        'etudiant',
+                        'demandeur',
+                        'victimeEtudiant.user',
+                    ])
+                    ->limit(10)
+                    ->get()
+                    ->values()
+                    ->map(
+                        function (
+                            Alerte $alerte,
+                            int $index
+                        ) {
+                            return $this
+                                ->transformerAlerteFileAttente(
+                                    $alerte,
+                                    $index + 1
+                                );
+                        }
+                    );
+
+            /*
+            |--------------------------------------------------------------------------
+            | ALERTES CRITIQUES
+            |--------------------------------------------------------------------------
+            */
 
             $alertesCritiques =
                 $this
                     ->alertesCritiquesQuery()
-                    ->with('etudiant')
+                    ->with([
+                        'etudiant',
+                        'demandeur',
+                        'victimeEtudiant.user',
+                    ])
                     ->latest('date_heure')
                     ->limit(5)
                     ->get()
@@ -1472,9 +1511,6 @@ class DashboardController extends Controller
                         function (
                             Alerte $alerte
                         ) {
-                            $etudiant =
-                                $alerte->etudiant;
-
                             return [
                                 'id' =>
                                     $alerte->id,
@@ -1483,13 +1519,10 @@ class DashboardController extends Controller
                                     $alerte->reference,
 
                                 'patient' =>
-                                    $etudiant
-                                        ? trim(
-                                            ($etudiant->prenom ?? '')
-                                            .' '
-                                            .($etudiant->nom ?? '')
-                                        )
-                                        : 'Non renseigné',
+                                    $this
+                                        ->nomVictimeAlerte(
+                                            $alerte
+                                        ),
 
                                 'localisation' =>
                                     $alerte->localisation,
@@ -1504,9 +1537,10 @@ class DashboardController extends Controller
                                         ),
 
                                 'niveau' =>
-                                    $alerte->niveau_evalue
-                                    ?: $alerte->niveau_signale
-                                    ?: 'normale',
+                                    $this
+                                        ->niveauEffectifAlerte(
+                                            $alerte
+                                        ),
 
                                 'date' =>
                                     $alerte
@@ -1516,7 +1550,6 @@ class DashboardController extends Controller
                         }
                     );
 
-
             return response()->json([
                 'success' =>
                     true,
@@ -1524,6 +1557,12 @@ class DashboardController extends Controller
                 'data' => [
                     'ambulances_disponibles' =>
                         $ambulancesDisponibles,
+
+                    /*
+                     * Nouvelle donnée.
+                     */
+                    'file_attente' =>
+                        $fileAttente,
 
                     'alertes_critiques' =>
                         $alertesCritiques,
@@ -1556,6 +1595,19 @@ class DashboardController extends Controller
                                     true
                                 )
                                 ->count(),
+
+                        'alertes_en_attente_ressource' =>
+                            $this
+                                ->alertesEnAttentePrioriseesQuery()
+                                ->count(),
+
+                        'alertes_en_dispatch' =>
+                            Alerte::query()
+                                ->where(
+                                    'statut_v2',
+                                    'en_dispatch'
+                                )
+                                ->count(),
                     ],
                 ],
             ]);
@@ -1584,7 +1636,6 @@ class DashboardController extends Controller
             );
         }
     }
-
 
     /*
     |--------------------------------------------------------------------------
@@ -1617,6 +1668,91 @@ class DashboardController extends Controller
             );
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | FILE D'ATTENTE PRIORISÉE
+    |--------------------------------------------------------------------------
+    |
+    | IMPORTANT :
+    |
+    | cette méthode doit rester cohérente avec
+    | DispatchQueueService.
+    |
+    | Une alerte "en_dispatch" n'est PAS dans cette file.
+    | Elle est déjà réservée par le moteur.
+    |
+    */
+
+    protected function alertesEnAttentePrioriseesQuery(): Builder
+    {
+        return Alerte::query()
+            ->where(
+                'statut_v2',
+                'en_attente_ressource'
+            )
+
+            /*
+             * Double sécurité :
+             * aucune intervention active.
+             */
+            ->whereDoesntHave(
+                'interventions',
+                fn ($query) =>
+                    $query->actives()
+            )
+
+            /*
+             * Priorité effective :
+             *
+             * niveau_evalue
+             *      ↓
+             * niveau_signale
+             *      ↓
+             * niveau_urgence
+             *      ↓
+             * normale
+             */
+            ->orderByRaw(
+                "
+                CASE
+                    WHEN COALESCE(
+                        niveau_evalue,
+                        niveau_signale,
+                        niveau_urgence,
+                        'normale'
+                    ) = 'critique'
+                        THEN 1
+
+                    WHEN COALESCE(
+                        niveau_evalue,
+                        niveau_signale,
+                        niveau_urgence,
+                        'normale'
+                    ) = 'elevee'
+                        THEN 2
+
+                    ELSE 3
+                END ASC
+                "
+            )
+
+            /*
+             * À niveau égal :
+             * alerte la plus ancienne.
+             */
+            ->orderBy(
+                'created_at',
+                'asc'
+            )
+
+            /*
+             * Départage déterministe.
+             */
+            ->orderBy(
+                'id',
+                'asc'
+            );
+    }
 
     /*
     |--------------------------------------------------------------------------
@@ -1631,11 +1767,20 @@ class DashboardController extends Controller
                 function (
                     Builder $query
                 ) {
+                    /*
+                     * 1. Une réévaluation existe :
+                     * elle devient la référence.
+                     */
                     $query
                         ->where(
                             'niveau_evalue',
                             'critique'
                         )
+
+                        /*
+                         * 2. Pas de réévaluation :
+                         * utiliser niveau_signale.
+                         */
                         ->orWhere(
                             function (
                                 Builder $query
@@ -1646,6 +1791,28 @@ class DashboardController extends Controller
                                     )
                                     ->where(
                                         'niveau_signale',
+                                        'critique'
+                                    );
+                            }
+                        )
+
+                        /*
+                         * 3. Compatibilité legacy :
+                         * ni niveau_evalue ni niveau_signale.
+                         */
+                        ->orWhere(
+                            function (
+                                Builder $query
+                            ) {
+                                $query
+                                    ->whereNull(
+                                        'niveau_evalue'
+                                    )
+                                    ->whereNull(
+                                        'niveau_signale'
+                                    )
+                                    ->where(
+                                        'niveau_urgence',
                                         'critique'
                                     );
                             }
@@ -1661,7 +1828,6 @@ class DashboardController extends Controller
             );
     }
 
-
     /*
     |--------------------------------------------------------------------------
     | AMBULANCES RÉELLEMENT DISPATCHABLES
@@ -1673,25 +1839,19 @@ class DashboardController extends Controller
         return Ambulance::query()
             ->disponible()
 
-            /*
-             * Le moteur de dispatch a besoin de GPS.
-             */
-            ->whereNotNull('latitude')
-            ->whereNotNull('longitude')
+            ->whereNotNull(
+                'latitude'
+            )
+            ->whereNotNull(
+                'longitude'
+            )
 
-            /*
-             * L'ambulance doit avoir une équipe de service.
-             */
             ->whereHas(
                 'affectationsService',
                 fn ($query) =>
                     $query->actives()
             )
 
-            /*
-             * Sécurité supplémentaire :
-             * aucune intervention active.
-             */
             ->whereDoesntHave(
                 'interventions',
                 fn ($query) =>
@@ -1699,6 +1859,178 @@ class DashboardController extends Controller
             );
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | NIVEAU EFFECTIF
+    |--------------------------------------------------------------------------
+    |
+    | Centralisation de la règle afin d'éviter
+    | les variantes incohérentes dans le dashboard.
+    |
+    */
+
+    protected function niveauEffectifAlerte(
+        Alerte $alerte
+    ): string {
+        return
+            $alerte->niveau_evalue
+            ?? $alerte->niveau_signale
+            ?? $alerte->niveau_urgence
+            ?? 'normale';
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | NOM DE LA VICTIME
+    |--------------------------------------------------------------------------
+    */
+
+    protected function nomVictimeAlerte(
+        Alerte $alerte
+    ): string {
+        /*
+         * V2 :
+         * nom/prénom conservés directement dans l'alerte.
+         */
+        $nomDirect =
+            trim(
+                ($alerte->victime_prenom ?? '')
+                . ' '
+                . ($alerte->victime_nom ?? '')
+            );
+
+        if ($nomDirect !== '') {
+            return $nomDirect;
+        }
+
+        /*
+         * Compatibilité ancienne relation étudiant.
+         */
+        if ($alerte->etudiant) {
+            $nomEtudiant =
+                trim(
+                    ($alerte->etudiant->prenom ?? '')
+                    . ' '
+                    . ($alerte->etudiant->nom ?? '')
+                );
+
+            if ($nomEtudiant !== '') {
+                return $nomEtudiant;
+            }
+        }
+
+        return 'Non renseigné';
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | TRANSFORMATION FILE D'ATTENTE JSON
+    |--------------------------------------------------------------------------
+    */
+
+    protected function transformerAlerteFileAttente(
+        Alerte $alerte,
+        int $position
+    ): array {
+        $niveau =
+            $this->niveauEffectifAlerte(
+                $alerte
+            );
+
+        return [
+            'position' =>
+                $position,
+
+            'id' =>
+                $alerte->id,
+
+            'reference' =>
+                $alerte->reference
+                ?? '#' . $alerte->id,
+
+            'patient' =>
+                $this->nomVictimeAlerte(
+                    $alerte
+                ),
+
+            'niveau' =>
+                $niveau,
+
+            'niveau_label' =>
+                $this->niveauLabel(
+                    $niveau
+                ),
+
+            /*
+             * Permet à la vue de savoir
+             * si le niveau provient d'une réévaluation.
+             */
+            'reevaluee' =>
+                $alerte->niveau_evalue !== null,
+
+            'localisation' =>
+                $alerte->localisation,
+
+            'type_urgence' =>
+                $alerte->type_urgence,
+
+            'statut' =>
+                $alerte->statut_v2,
+
+            'statut_label' =>
+                $this->alerteStatutLabel(
+                    $alerte->statut_v2
+                ),
+
+            /*
+             * Ce temps correspond à l'âge de l'alerte,
+             * pas nécessairement au temps exact passé
+             * dans le statut en_attente_ressource.
+             *
+             * Nous n'inventons pas de colonne
+             * "en_attente_at" qui n'existe pas.
+             */
+            'cree_il_y_a' =>
+                $alerte
+                    ->created_at
+                    ?->diffForHumans(),
+
+            'date_creation' =>
+                $alerte
+                    ->created_at
+                    ?->toIso8601String(),
+
+            'url' =>
+                route(
+                    'alertes.show',
+                    [
+                        'id' =>
+                            $alerte->id,
+                    ]
+                ),
+        ];
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | LABEL NIVEAU
+    |--------------------------------------------------------------------------
+    */
+
+    protected function niveauLabel(
+        ?string $niveau
+    ): string {
+        return match ($niveau) {
+            'critique' =>
+                'Critique',
+
+            'elevee' =>
+                'Élevée',
+
+            default =>
+                'Normale',
+        };
+    }
 
     /*
     |--------------------------------------------------------------------------
@@ -1734,7 +2066,6 @@ class DashboardController extends Controller
                 ->get()
                 ->keyBy('date');
 
-
         $dates =
             collect();
 
@@ -1762,7 +2093,6 @@ class DashboardController extends Controller
 
         return $dates;
     }
-
 
     /*
     |--------------------------------------------------------------------------
@@ -1793,7 +2123,6 @@ class DashboardController extends Controller
         );
     }
 
-
     protected function emptyAlertStatusSeries(): Collection
     {
         return collect(
@@ -1816,7 +2145,6 @@ class DashboardController extends Controller
             )
             ->values();
     }
-
 
     /*
     |--------------------------------------------------------------------------
@@ -1853,7 +2181,6 @@ class DashboardController extends Controller
         ];
     }
 
-
     protected function alerteStatutLabel(
         ?string $statut
     ): string {
@@ -1872,18 +2199,10 @@ class DashboardController extends Controller
             );
     }
 
-
     /*
     |--------------------------------------------------------------------------
     | TEMPS MOYEN D'INTERVENTION
     |--------------------------------------------------------------------------
-    |
-    | Mesure actuellement :
-    |
-    | affectation -> fin de l'intervention
-    |
-    | uniquement à partir de données confirmées dans le modèle.
-    |
     */
 
     private function getTempsMoyenIntervention(
@@ -1902,7 +2221,6 @@ class DashboardController extends Controller
                     'terminee_at'
                 );
 
-
         if ($ambulancierId !== null) {
             $query->where(
                 'ambulancier_user_id',
@@ -1910,18 +2228,15 @@ class DashboardController extends Controller
             );
         }
 
-
         $interventions =
             $query->get([
                 'affectee_at',
                 'terminee_at',
             ]);
 
-
         if ($interventions->isEmpty()) {
             return null;
         }
-
 
         $minutes =
             $interventions->sum(
@@ -1936,7 +2251,6 @@ class DashboardController extends Controller
                         )
                     / 60
             );
-
 
         return round(
             $minutes

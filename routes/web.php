@@ -18,6 +18,7 @@ use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\MaintenanceController;
 use App\Http\Controllers\EquipementController;
 use App\Http\Controllers\AuditLogController;
+use App\Http\Controllers\TriageController;
 
 
 /*
@@ -70,60 +71,64 @@ Route::middleware('guest')
         )->name('register');
 
         Route::post(
-            '/register',
+    '/register',
+    [
+        AuthController::class,
+        'register',
+    ]
+)
+    ->middleware('throttle:5,1')
+    ->name('register.submit');
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | MOT DE PASSE OUBLIÉ
+        |--------------------------------------------------------------------------
+        */
+
+        Route::get(
+            '/forgot-password',
             [
-                AuthController::class,
-                'register',
+                PasswordResetController::class,
+                'showForgotPassword',
             ]
-        )->name('register.submit');
-
-         /*
-    |--------------------------------------------------------------------------
-    | MOT DE PASSE OUBLIÉ
-    |--------------------------------------------------------------------------
-    */
-
-    Route::get(
-        '/forgot-password',
-        [
-            PasswordResetController::class,
-            'showForgotPassword',
-        ]
-    )->name('password.request');
+        )->name('password.request');
 
 
-    Route::post(
-        '/forgot-password',
-        [
-            PasswordResetController::class,
-            'sendResetLink',
-        ]
-    )->middleware('throttle:password-reset')
-    ->name('password.email');
+        Route::post(
+            '/forgot-password',
+            [
+                PasswordResetController::class,
+                'sendResetLink',
+            ]
+        )
+            ->middleware('throttle:password-reset')
+            ->name('password.email');
 
 
-    /*
-    |--------------------------------------------------------------------------
-    | RÉINITIALISATION DU MOT DE PASSE
-    |--------------------------------------------------------------------------
-    */
+        /*
+        |--------------------------------------------------------------------------
+        | RÉINITIALISATION DU MOT DE PASSE
+        |--------------------------------------------------------------------------
+        */
 
-    Route::get(
-        '/reset-password/{token}',
-        [
-            PasswordResetController::class,
-            'showResetPassword',
-        ]
-    )->name('password.reset');
+        Route::get(
+            '/reset-password/{token}',
+            [
+                PasswordResetController::class,
+                'showResetPassword',
+            ]
+        )->name('password.reset');
 
 
-    Route::post(
-        '/reset-password',
-        [
-            PasswordResetController::class,
-            'resetPassword',
-        ]
-    )->name('password.update');
+        Route::post(
+            '/reset-password',
+            [
+                PasswordResetController::class,
+                'resetPassword',
+            ]
+        )->name('password.update');
     });
 
 
@@ -173,6 +178,7 @@ Route::middleware([
                 ]
             );
 
+
             Route::get(
                 '/stats',
                 [
@@ -180,6 +186,7 @@ Route::middleware([
                     'stats',
                 ]
             )->name('.stats');
+
 
             Route::get(
                 '/graphiques',
@@ -189,13 +196,20 @@ Route::middleware([
                 ]
             )->name('.graphiques');
 
+
+            /*
+             * Données spécifiques administrateur.
+             */
             Route::get(
                 '/data',
                 [
                     DashboardController::class,
                     'dashboardData',
                 ]
-            )->name('.data');
+            )
+                ->middleware('role:administrateur')
+                ->name('.data');
+
 
             Route::get(
                 '/activite-recente',
@@ -211,29 +225,11 @@ Route::middleware([
     |--------------------------------------------------------------------------
     | ALERTES
     |--------------------------------------------------------------------------
-    |
-    | V2 :
-    |
-    | Les changements de statut opérationnels d'une ambulance ne passent
-    | plus par :
-    |
-    |   alertes/{id}/accept
-    |   alertes/{id}/start
-    |   alertes/{id}/arrive
-    |   alertes/{id}/complete
-    |
-    | Ils passent désormais exclusivement par InterventionController.
-    |
     */
 
     Route::prefix('alertes')
         ->name('alertes.')
         ->group(function () {
-
-            /*
-             * IMPORTANT :
-             * les routes statiques restent avant /{id}.
-             */
 
             Route::get(
                 '/',
@@ -244,6 +240,10 @@ Route::middleware([
             )->name('index');
 
 
+            /*
+             * Étudiant ou administrateur :
+             * création d'une alerte.
+             */
             Route::middleware(
                 'role:etudiant,administrateur'
             )->group(function () {
@@ -256,16 +256,42 @@ Route::middleware([
                     ]
                 )->name('create');
 
+
                 Route::post(
                     '/',
                     [
                         AlerteController::class,
                         'store',
                     ]
-                )->name('store');
+                )->middleware('throttle:alertes')
+                ->name('store');
+
+
+                /*
+                 * Annulation directe de l'alerte.
+                 *
+                 * Le contrôleur doit toujours vérifier
+                 * que l'étudiant a le droit d'annuler
+                 * cette alerte précise.
+                 */
+                Route::post(
+                    '/{id}/cancel',
+                    [
+                        AlerteController::class,
+                        'cancel',
+                    ]
+                )
+                    ->whereNumber('id')
+                    ->name('cancel');
             });
 
 
+            /*
+             * Historique.
+             *
+             * Le contrôleur reste responsable
+             * du filtrage métier selon le rôle.
+             */
             Route::get(
                 '/historique',
                 [
@@ -275,6 +301,9 @@ Route::middleware([
             )->name('historique');
 
 
+            /*
+             * Supervision opérationnelle.
+             */
             Route::get(
                 '/en-cours',
                 [
@@ -289,28 +318,39 @@ Route::middleware([
 
 
             /*
-|--------------------------------------------------------------------------
-| ANNULER UNE ALERTE
-|--------------------------------------------------------------------------
-*/
+            |--------------------------------------------------------------------------
+            | RÉÉVALUATION DU TRIAGE
+            |--------------------------------------------------------------------------
+            |
+            | Réévaluation humaine des observations,
+            | avec priorité toujours recalculée automatiquement.
+            |
+            */
 
-Route::post(
-    '/{id}/cancel',
-    [
-        AlerteController::class,
-        'cancel',
-    ]
-)
-    ->whereNumber('id')
-    ->name('cancel');
+            Route::post(
+                '/{alerte}/triage/reevaluer',
+                [
+                    TriageController::class,
+                    'reevaluer',
+                ]
+            )
+                ->middleware(
+                    'role:administrateur'
+                )
+                ->whereNumber('alerte')
+                ->name('triage.reevaluer');
+
 
             /*
              * Consultation.
              *
-             * AlerteController doit vérifier la visibilité métier :
-             * administrateur, demandeur, victime ou ambulancier affecté.
+             * AlerteController doit vérifier :
+             *
+             * - administrateur ;
+             * - demandeur ;
+             * - victime ;
+             * - ambulancier affecté.
              */
-
             Route::get(
                 '/{id}',
                 [
@@ -327,127 +367,131 @@ Route::post(
     |--------------------------------------------------------------------------
     | INTERVENTIONS V2
     |--------------------------------------------------------------------------
-    |
-    | Le workflow opérationnel est maintenant centralisé ici.
-    |
-    | Affectée
-    |   ↓
-    | Acceptée / Refusée
-    |   ↓
-    | En route
-    |   ↓
-    | Sur place
-    |   ↓
-    | Prise en charge
-    |   ↓
-    | Transport
-    |   ↓
-    | Terminée
-    |
     */
 
     Route::prefix('interventions')
         ->name('interventions.')
-        ->middleware(
-            'role:ambulancier,administrateur'
-        )
         ->group(function () {
 
+            /*
+             * Consultation :
+             *
+             * - administrateur ;
+             * - ambulancier.
+             */
             Route::get(
                 '/',
                 [
                     InterventionController::class,
                     'index',
                 ]
-            )->name('index');
-
-
-            Route::post(
-                '/{intervention}/accepter',
-                [
-                    InterventionController::class,
-                    'accepter',
-                ]
             )
-                ->whereNumber('intervention')
-                ->name('accepter');
+                ->middleware(
+                    'role:ambulancier,administrateur'
+                )
+                ->name('index');
 
 
-            Route::post(
-                '/{intervention}/refuser',
-                [
-                    InterventionController::class,
-                    'refuser',
-                ]
-            )
-                ->whereNumber('intervention')
-                ->name('refuser');
+            /*
+             * Actions opérationnelles :
+             *
+             * uniquement l'ambulancier.
+             *
+             * InterventionService vérifie ensuite
+             * qu'il s'agit bien de l'ambulancier
+             * affecté à cette intervention.
+             */
+            Route::middleware(
+                'role:ambulancier'
+            )->group(function () {
+
+                Route::post(
+                    '/{intervention}/accepter',
+                    [
+                        InterventionController::class,
+                        'accepter',
+                    ]
+                )
+                    ->whereNumber('intervention')
+                    ->name('accepter');
 
 
-            Route::post(
-                '/{intervention}/demarrer',
-                [
-                    InterventionController::class,
-                    'demarrer',
-                ]
-            )
-                ->whereNumber('intervention')
-                ->name('demarrer');
+                Route::post(
+                    '/{intervention}/refuser',
+                    [
+                        InterventionController::class,
+                        'refuser',
+                    ]
+                )
+                    ->whereNumber('intervention')
+                    ->name('refuser');
 
 
-            Route::post(
-                '/{intervention}/arriver',
-                [
-                    InterventionController::class,
-                    'arriverSurPlace',
-                ]
-            )
-                ->whereNumber('intervention')
-                ->name('arriver');
+                Route::post(
+                    '/{intervention}/demarrer',
+                    [
+                        InterventionController::class,
+                        'demarrer',
+                    ]
+                )
+                    ->whereNumber('intervention')
+                    ->name('demarrer');
 
 
-            Route::post(
-                '/{intervention}/prise-en-charge',
-                [
-                    InterventionController::class,
-                    'prendreEnCharge',
-                ]
-            )
-                ->whereNumber('intervention')
-                ->name('prise-en-charge');
+                Route::post(
+                    '/{intervention}/arriver',
+                    [
+                        InterventionController::class,
+                        'arriverSurPlace',
+                    ]
+                )
+                    ->whereNumber('intervention')
+                    ->name('arriver');
 
 
-            Route::post(
-                '/{intervention}/transport',
-                [
-                    InterventionController::class,
-                    'commencerTransport',
-                ]
-            )
-                ->whereNumber('intervention')
-                ->name('transport');
+                Route::post(
+                    '/{intervention}/prise-en-charge',
+                    [
+                        InterventionController::class,
+                        'prendreEnCharge',
+                    ]
+                )
+                    ->whereNumber('intervention')
+                    ->name('prise-en-charge');
 
 
-            Route::post(
-                '/{intervention}/terminer',
-                [
-                    InterventionController::class,
-                    'terminer',
-                ]
-            )
-                ->whereNumber('intervention')
-                ->name('terminer');
+                Route::post(
+                    '/{intervention}/transport',
+                    [
+                        InterventionController::class,
+                        'commencerTransport',
+                    ]
+                )
+                    ->whereNumber('intervention')
+                    ->name('transport');
 
 
-            Route::post(
-                '/{intervention}/annuler',
-                [
-                    InterventionController::class,
-                    'annuler',
-                ]
-            )
-                ->whereNumber('intervention')
-                ->name('annuler');
+                Route::post(
+                    '/{intervention}/terminer',
+                    [
+                        InterventionController::class,
+                        'terminer',
+                    ]
+                )
+                    ->whereNumber('intervention')
+                    ->name('terminer');
+
+
+                Route::post(
+                    '/{intervention}/annuler',
+                    [
+                        InterventionController::class,
+                        'annuler',
+                    ]
+                )
+                    ->whereNumber('intervention')
+                    ->name('annuler');
+            });
         });
 
 
@@ -455,17 +499,6 @@ Route::post(
     |--------------------------------------------------------------------------
     | AMBULANCES
     |--------------------------------------------------------------------------
-    |
-    | Administrateur :
-    |   CRUD complet.
-    |
-    | Ambulancier :
-    |   index/show autorisés par le contrôleur uniquement pour
-    |   son ambulance actuellement affectée.
-    |
-    | Étudiant :
-    |   interdit par AmbulanceController.
-    |
     */
 
     Route::prefix('ambulances')
@@ -475,7 +508,6 @@ Route::post(
             /*
              * Consultation protégée par AmbulanceController.
              */
-
             Route::get(
                 '/',
                 [
@@ -487,10 +519,7 @@ Route::post(
 
             /*
              * Administration.
-             *
-             * create reste impérativement avant /{id}.
              */
-
             Route::middleware(
                 'role:administrateur'
             )->group(function () {
@@ -517,7 +546,6 @@ Route::post(
             /*
              * Consultation d'une ambulance.
              */
-
             Route::get(
                 '/{id}',
                 [
@@ -532,7 +560,6 @@ Route::post(
             /*
              * Modification / suppression administrateur.
              */
-
             Route::middleware(
                 'role:administrateur'
             )->group(function () {
@@ -576,24 +603,11 @@ Route::post(
     |--------------------------------------------------------------------------
     | AMBULANCIERS
     |--------------------------------------------------------------------------
-    |
-    | Administrateur :
-    |   index/create/store/edit/update/toggle/destroy.
-    |
-    | show :
-    |   administrateur OU ambulancier propriétaire de la fiche.
-    |
-    | La vérification du propriétaire est faite dans AmbulancierController.
-    |
     */
 
     Route::prefix('ambulanciers')
         ->name('ambulanciers.')
         ->group(function () {
-
-            /*
-             * Administration.
-             */
 
             Route::middleware(
                 'role:administrateur'
@@ -628,10 +642,11 @@ Route::post(
 
 
             /*
-             * Accessible à l'administrateur ou
-             * à l'ambulancier lui-même.
+             * Administrateur ou propriétaire.
+             *
+             * Le contrôleur conserve la vérification
+             * du propriétaire.
              */
-
             Route::get(
                 '/{id}',
                 [
@@ -642,10 +657,6 @@ Route::post(
                 ->whereNumber('id')
                 ->name('show');
 
-
-            /*
-             * Administration uniquement.
-             */
 
             Route::middleware(
                 'role:administrateur'
@@ -701,27 +712,11 @@ Route::post(
     |--------------------------------------------------------------------------
     | ÉTUDIANTS
     |--------------------------------------------------------------------------
-    |
-    | Administrateur :
-    |   index/create/store/destroy.
-    |
-    | Administrateur OU étudiant propriétaire :
-    |   show/edit/update.
-    |
-    | EtudiantController contrôle que l'étudiant ne consulte/modifie
-    | jamais le profil d'un autre étudiant.
-    |
     */
 
     Route::prefix('etudiants')
         ->name('etudiants.')
         ->group(function () {
-
-            /*
-            |--------------------------------------------------------------------------
-            | ADMINISTRATION
-            |--------------------------------------------------------------------------
-            */
 
             Route::middleware(
                 'role:administrateur'
@@ -756,19 +751,10 @@ Route::post(
 
 
             /*
-            |--------------------------------------------------------------------------
-            | PROFIL ÉTUDIANT
-            |--------------------------------------------------------------------------
-            |
-            | Pas de middleware role ici.
-            |
-            | Le contrôleur autorise :
-            |
-            |   - administrateur ;
-            |   - étudiant propriétaire uniquement.
-            |
-            */
-
+             * Administrateur ou étudiant propriétaire.
+             *
+             * Le contrôleur vérifie le propriétaire.
+             */
             Route::get(
                 '/{id}',
                 [
@@ -801,12 +787,6 @@ Route::post(
                 ->whereNumber('id')
                 ->name('update');
 
-
-            /*
-            |--------------------------------------------------------------------------
-            | SUPPRESSION ADMINISTRATEUR
-            |--------------------------------------------------------------------------
-            */
 
             Route::delete(
                 '/{id}',
@@ -873,19 +853,6 @@ Route::post(
     |--------------------------------------------------------------------------
     | NOTIFICATIONS
     |--------------------------------------------------------------------------
-    |
-    | IMPORTANT :
-    |
-    | Les routes statiques doivent rester AVANT /{id}.
-    |
-    | Sinon Laravel peut interpréter :
-    |
-    |     clear-read
-    |     read-all
-    |     unread-count
-    |
-    | comme la valeur du paramètre {id}.
-    |
     */
 
     Route::prefix('notifications')
@@ -900,10 +867,6 @@ Route::post(
                 ]
             )->name('index');
 
-
-            /*
-             * Routes statiques.
-             */
 
             Route::delete(
                 '/clear-read',
@@ -931,10 +894,6 @@ Route::post(
                 ]
             )->name('unread-count');
 
-
-            /*
-             * Routes dynamiques.
-             */
 
             Route::put(
                 '/{id}/read',
@@ -1007,302 +966,285 @@ Route::post(
                 ]
             )->name('export-excel');
         });
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | AFFECTATIONS DE SERVICE / GARDES
+    |--------------------------------------------------------------------------
+    */
+
+    Route::prefix('affectations-service')
+        ->name('affectations-service.')
+        ->middleware(
+            'role:administrateur'
+        )
+        ->group(function () {
+
+            Route::get(
+                '/',
+                [
+                    AffectationServiceController::class,
+                    'index',
+                ]
+            )->name('index');
+
+
+            Route::get(
+                '/create',
+                [
+                    AffectationServiceController::class,
+                    'create',
+                ]
+            )->name('create');
+
+
+            Route::post(
+                '/',
+                [
+                    AffectationServiceController::class,
+                    'store',
+                ]
+            )->name('store');
+
+
+            Route::post(
+                '/{affectation}/demarrer',
+                [
+                    AffectationServiceController::class,
+                    'demarrer',
+                ]
+            )
+                ->whereNumber('affectation')
+                ->name('demarrer');
+
+
+            Route::post(
+                '/{affectation}/terminer',
+                [
+                    AffectationServiceController::class,
+                    'terminer',
+                ]
+            )
+                ->whereNumber('affectation')
+                ->name('terminer');
+
+
+            Route::post(
+                '/{affectation}/annuler',
+                [
+                    AffectationServiceController::class,
+                    'annuler',
+                ]
+            )
+                ->whereNumber('affectation')
+                ->name('annuler');
+        });
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | MAINTENANCES
+    |--------------------------------------------------------------------------
+    */
+
+    Route::prefix('maintenances')
+        ->name('maintenances.')
+        ->middleware(
+            'role:administrateur'
+        )
+        ->group(function () {
+
+            Route::get(
+                '/',
+                [
+                    MaintenanceController::class,
+                    'index',
+                ]
+            )->name('index');
+
+
+            Route::get(
+                '/create',
+                [
+                    MaintenanceController::class,
+                    'create',
+                ]
+            )->name('create');
+
+
+            Route::post(
+                '/',
+                [
+                    MaintenanceController::class,
+                    'store',
+                ]
+            )->name('store');
+
+
+            Route::post(
+                '/{maintenance}/demarrer',
+                [
+                    MaintenanceController::class,
+                    'demarrer',
+                ]
+            )
+                ->whereNumber('maintenance')
+                ->name('demarrer');
+
+
+            Route::post(
+                '/{maintenance}/terminer',
+                [
+                    MaintenanceController::class,
+                    'terminer',
+                ]
+            )
+                ->whereNumber('maintenance')
+                ->name('terminer');
+
+
+            Route::post(
+                '/{maintenance}/annuler',
+                [
+                    MaintenanceController::class,
+                    'annuler',
+                ]
+            )
+                ->whereNumber('maintenance')
+                ->name('annuler');
+        });
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | ÉQUIPEMENTS
+    |--------------------------------------------------------------------------
+    */
+
+    Route::prefix('equipements')
+        ->name('equipements.')
+        ->middleware(
+            'role:administrateur'
+        )
+        ->group(function () {
+
+            Route::get(
+                '/',
+                [
+                    EquipementController::class,
+                    'index',
+                ]
+            )->name('index');
+
+
+            Route::get(
+                '/create',
+                [
+                    EquipementController::class,
+                    'create',
+                ]
+            )->name('create');
+
+
+            Route::post(
+                '/',
+                [
+                    EquipementController::class,
+                    'store',
+                ]
+            )->name('store');
+
+
+            Route::get(
+                '/ambulances/{ambulance}',
+                [
+                    EquipementController::class,
+                    'ambulance',
+                ]
+            )
+                ->whereNumber('ambulance')
+                ->name('ambulance');
+
+
+            Route::put(
+                '/ambulances/{ambulance}',
+                [
+                    EquipementController::class,
+                    'updateAmbulance',
+                ]
+            )
+                ->whereNumber('ambulance')
+                ->name('ambulance.update');
+
+
+            Route::get(
+                '/{equipement}/edit',
+                [
+                    EquipementController::class,
+                    'edit',
+                ]
+            )
+                ->whereNumber('equipement')
+                ->name('edit');
+
+
+            Route::put(
+                '/{equipement}',
+                [
+                    EquipementController::class,
+                    'update',
+                ]
+            )
+                ->whereNumber('equipement')
+                ->name('update');
+
+
+            Route::post(
+                '/{equipement}/toggle',
+                [
+                    EquipementController::class,
+                    'toggle',
+                ]
+            )
+                ->whereNumber('equipement')
+                ->name('toggle');
+        });
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | AUDIT & JOURNAL D'ACTIVITÉ
+    |--------------------------------------------------------------------------
+    */
+
+    Route::prefix('audit')
+        ->name('audit.')
+        ->middleware(
+            'role:administrateur'
+        )
+        ->group(function () {
+
+            Route::get(
+                '/',
+                [
+                    AuditLogController::class,
+                    'index',
+                ]
+            )->name('index');
+
+
+            Route::get(
+                '/{auditLog}',
+                [
+                    AuditLogController::class,
+                    'show',
+                ]
+            )
+                ->whereNumber('auditLog')
+                ->name('show');
+        });
 });
-
-/*
-|--------------------------------------------------------------------------
-| AFFECTATIONS DE SERVICE / GARDES
-|--------------------------------------------------------------------------
-|
-| Le contrôleur vérifie également que l'utilisateur
-| est administrateur.
-|--------------------------------------------------------------------------
-*/
-
-Route::middleware([
-    'auth',
-    'no.cache',
-])
-    ->prefix('affectations-service')
-    ->name('affectations-service.')
-    ->group(function () {
-
-        Route::get(
-            '/',
-            [
-                AffectationServiceController::class,
-                'index',
-            ]
-        )->name('index');
-
-
-        Route::get(
-            '/create',
-            [
-                AffectationServiceController::class,
-                'create',
-            ]
-        )->name('create');
-
-
-        Route::post(
-            '/',
-            [
-                AffectationServiceController::class,
-                'store',
-            ]
-        )->name('store');
-
-
-        Route::post(
-            '/{affectation}/demarrer',
-            [
-                AffectationServiceController::class,
-                'demarrer',
-            ]
-        )
-            ->whereNumber('affectation')
-            ->name('demarrer');
-
-
-        Route::post(
-            '/{affectation}/terminer',
-            [
-                AffectationServiceController::class,
-                'terminer',
-            ]
-        )
-            ->whereNumber('affectation')
-            ->name('terminer');
-
-
-        Route::post(
-            '/{affectation}/annuler',
-            [
-                AffectationServiceController::class,
-                'annuler',
-            ]
-        )
-            ->whereNumber('affectation')
-            ->name('annuler');
-    });
-
-
-    /*
-|--------------------------------------------------------------------------
-| MAINTENANCES
-|--------------------------------------------------------------------------
-*/
-
-Route::middleware([
-    'auth',
-    'no.cache',
-])
-    ->prefix('maintenances')
-    ->name('maintenances.')
-    ->group(function () {
-
-        Route::get(
-            '/',
-            [
-                MaintenanceController::class,
-                'index',
-            ]
-        )->name('index');
-
-
-        Route::get(
-            '/create',
-            [
-                MaintenanceController::class,
-                'create',
-            ]
-        )->name('create');
-
-
-        Route::post(
-            '/',
-            [
-                MaintenanceController::class,
-                'store',
-            ]
-        )->name('store');
-
-
-        Route::post(
-            '/{maintenance}/demarrer',
-            [
-                MaintenanceController::class,
-                'demarrer',
-            ]
-        )
-            ->whereNumber('maintenance')
-            ->name('demarrer');
-
-
-        Route::post(
-            '/{maintenance}/terminer',
-            [
-                MaintenanceController::class,
-                'terminer',
-            ]
-        )
-            ->whereNumber('maintenance')
-            ->name('terminer');
-
-
-        Route::post(
-            '/{maintenance}/annuler',
-            [
-                MaintenanceController::class,
-                'annuler',
-            ]
-        )
-            ->whereNumber('maintenance')
-            ->name('annuler');
-    });
-
-    /*
-|--------------------------------------------------------------------------
-| ÉQUIPEMENTS
-|--------------------------------------------------------------------------
-*/
-
-Route::middleware([
-    'auth',
-    'no.cache',
-])
-    ->prefix('equipements')
-    ->name('equipements.')
-    ->group(function () {
-
-        Route::get(
-            '/',
-            [
-                EquipementController::class,
-                'index',
-            ]
-        )->name('index');
-
-
-        Route::get(
-            '/create',
-            [
-                EquipementController::class,
-                'create',
-            ]
-        )->name('create');
-
-
-        Route::post(
-            '/',
-            [
-                EquipementController::class,
-                'store',
-            ]
-        )->name('store');
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | ÉQUIPEMENT D'UNE AMBULANCE
-        |--------------------------------------------------------------------------
-        */
-
-        Route::get(
-            '/ambulances/{ambulance}',
-            [
-                EquipementController::class,
-                'ambulance',
-            ]
-        )
-            ->whereNumber('ambulance')
-            ->name('ambulance');
-
-
-        Route::put(
-            '/ambulances/{ambulance}',
-            [
-                EquipementController::class,
-                'updateAmbulance',
-            ]
-        )
-            ->whereNumber('ambulance')
-            ->name('ambulance.update');
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | CATALOGUE
-        |--------------------------------------------------------------------------
-        */
-
-        Route::get(
-            '/{equipement}/edit',
-            [
-                EquipementController::class,
-                'edit',
-            ]
-        )
-            ->whereNumber('equipement')
-            ->name('edit');
-
-
-        Route::put(
-            '/{equipement}',
-            [
-                EquipementController::class,
-                'update',
-            ]
-        )
-            ->whereNumber('equipement')
-            ->name('update');
-
-
-        Route::post(
-            '/{equipement}/toggle',
-            [
-                EquipementController::class,
-                'toggle',
-            ]
-        )
-            ->whereNumber('equipement')
-            ->name('toggle');
-    });
-
-    /*
-|--------------------------------------------------------------------------
-| AUDIT & JOURNAL D'ACTIVITÉ
-|--------------------------------------------------------------------------
-*/
-
-Route::middleware([
-    'auth',
-    'no.cache',
-])
-    ->prefix('audit')
-    ->name('audit.')
-    ->group(function () {
-
-        Route::get(
-            '/',
-            [
-                AuditLogController::class,
-                'index',
-            ]
-        )->name('index');
-
-
-        Route::get(
-            '/{auditLog}',
-            [
-                AuditLogController::class,
-                'show',
-            ]
-        )
-            ->whereNumber('auditLog')
-            ->name('show');
-    });
 
 
 /*

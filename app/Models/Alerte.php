@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Alerte extends Model
 {
@@ -60,8 +61,8 @@ class Alerte extends Model
         | Statuts
         |--------------------------------------------------------------------------
         */
-        'statut',       // V1
-        'statut_v2',    // V2
+        'statut',
+        'statut_v2',
 
         /*
         |--------------------------------------------------------------------------
@@ -98,23 +99,44 @@ class Alerte extends Model
     protected function casts(): array
     {
         return [
-            'date_heure' => 'datetime',
+            'date_heure' =>
+                'datetime',
 
-            'prise_en_charge_at' => 'datetime',
-            'depart_ambulance_at' => 'datetime',
-            'arrivee_sur_place_at' => 'datetime',
-            'terminee_at' => 'datetime',
+            'prise_en_charge_at' =>
+                'datetime',
 
-            'validee_at' => 'datetime',
-            'affectee_at' => 'datetime',
-            'annulee_at' => 'datetime',
-            'cloturee_at' => 'datetime',
+            'depart_ambulance_at' =>
+                'datetime',
 
-            'latitude' => 'decimal:8',
-            'longitude' => 'decimal:8',
-            'precision_gps' => 'decimal:2',
+            'arrivee_sur_place_at' =>
+                'datetime',
 
-            'duree_trajet' => 'float',
+            'terminee_at' =>
+                'datetime',
+
+            'validee_at' =>
+                'datetime',
+
+            'affectee_at' =>
+                'datetime',
+
+            'annulee_at' =>
+                'datetime',
+
+            'cloturee_at' =>
+                'datetime',
+
+            'latitude' =>
+                'decimal:8',
+
+            'longitude' =>
+                'decimal:8',
+
+            'precision_gps' =>
+                'decimal:2',
+
+            'duree_trajet' =>
+                'float',
         ];
     }
 
@@ -232,8 +254,8 @@ class Alerte extends Model
     }
 
     /**
-     * Une alerte peut générer plusieurs tentatives d'intervention
-     * en cas de refus ou de re-dispatch.
+     * Une alerte peut générer plusieurs tentatives
+     * d'intervention en cas de refus ou de re-dispatch.
      */
     public function interventions(): HasMany
     {
@@ -249,6 +271,59 @@ class Alerte extends Model
             Notification::class,
             'alerte_id'
         );
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | ÉVALUATIONS DE TRIAGE
+    |--------------------------------------------------------------------------
+    */
+
+    /**
+     * Historique complet des évaluations.
+     *
+     * On conserve volontairement toutes les évaluations :
+     * - pré-triage automatique initial ;
+     * - futures réévaluations humaines.
+     */
+    public function evaluationsTriage(): HasMany
+    {
+        return $this->hasMany(
+            EvaluationTriage::class,
+            'alerte_id'
+        );
+    }
+
+    /**
+     * Première évaluation enregistrée.
+     *
+     * Dans le workflow actuel, il s'agit normalement
+     * du pré-triage automatique effectué à la création.
+     */
+    public function evaluationTriageInitiale(): HasOne
+    {
+        return $this
+            ->hasOne(
+                EvaluationTriage::class,
+                'alerte_id'
+            )
+            ->oldestOfMany();
+    }
+
+    /**
+     * Dernière évaluation connue.
+     *
+     * Elle deviendra particulièrement utile lorsque
+     * les réévaluations humaines seront ajoutées.
+     */
+    public function derniereEvaluationTriage(): HasOne
+    {
+        return $this
+            ->hasOne(
+                EvaluationTriage::class,
+                'alerte_id'
+            )
+            ->latestOfMany();
     }
 
     /*
@@ -348,58 +423,91 @@ class Alerte extends Model
 
     public function scopeUrgentes($query)
     {
-        return $query->where(function ($query) {
-            $query
-                ->whereIn(
-                    'niveau_evalue',
-                    ['elevee', 'critique']
-                )
-                ->orWhere(function ($query) {
-                    $query
-                        ->whereNull('niveau_evalue')
-                        ->whereIn(
-                            'niveau_signale',
-                            ['elevee', 'critique']
-                        );
-                })
-                ->orWhere(function ($query) {
-                    $query
-                        ->whereNull('niveau_evalue')
-                        ->whereNull('niveau_signale')
-                        ->whereIn(
-                            'niveau_urgence',
-                            ['elevee', 'critique']
-                        );
-                });
-        });
+        return $query->where(
+            function ($query) {
+                $query
+                    ->whereIn(
+                        'niveau_evalue',
+                        [
+                            'elevee',
+                            'critique',
+                        ]
+                    )
+                    ->orWhere(
+                        function ($query) {
+                            $query
+                                ->whereNull(
+                                    'niveau_evalue'
+                                )
+                                ->whereIn(
+                                    'niveau_signale',
+                                    [
+                                        'elevee',
+                                        'critique',
+                                    ]
+                                );
+                        }
+                    )
+                    ->orWhere(
+                        function ($query) {
+                            $query
+                                ->whereNull(
+                                    'niveau_evalue'
+                                )
+                                ->whereNull(
+                                    'niveau_signale'
+                                )
+                                ->whereIn(
+                                    'niveau_urgence',
+                                    [
+                                        'elevee',
+                                        'critique',
+                                    ]
+                                );
+                        }
+                    );
+            }
+        );
     }
 
     public function scopeCritiques($query)
     {
-        return $query->where(function ($query) {
-            $query
-                ->where(
-                    'niveau_evalue',
-                    'critique'
-                )
-                ->orWhere(function ($query) {
-                    $query
-                        ->whereNull('niveau_evalue')
-                        ->where(
-                            'niveau_signale',
-                            'critique'
-                        );
-                })
-                ->orWhere(function ($query) {
-                    $query
-                        ->whereNull('niveau_evalue')
-                        ->whereNull('niveau_signale')
-                        ->where(
-                            'niveau_urgence',
-                            'critique'
-                        );
-                });
-        });
+        return $query->where(
+            function ($query) {
+                $query
+                    ->where(
+                        'niveau_evalue',
+                        'critique'
+                    )
+                    ->orWhere(
+                        function ($query) {
+                            $query
+                                ->whereNull(
+                                    'niveau_evalue'
+                                )
+                                ->where(
+                                    'niveau_signale',
+                                    'critique'
+                                );
+                        }
+                    )
+                    ->orWhere(
+                        function ($query) {
+                            $query
+                                ->whereNull(
+                                    'niveau_evalue'
+                                )
+                                ->whereNull(
+                                    'niveau_signale'
+                                )
+                                ->where(
+                                    'niveau_urgence',
+                                    'critique'
+                                );
+                        }
+                    );
+            }
+        );
     }
 
     public function scopePeriode(
@@ -409,7 +517,10 @@ class Alerte extends Model
     ) {
         return $query->whereBetween(
             'date_heure',
-            [$debut, $fin]
+            [
+                $debut,
+                $fin,
+            ]
         );
     }
 
@@ -421,16 +532,20 @@ class Alerte extends Model
 
     public function aUneInterventionActive(): bool
     {
-        return $this->interventions()
+        return $this
+            ->interventions()
             ->actives()
             ->exists();
     }
 
     public function interventionActive(): ?Intervention
     {
-        return $this->interventions()
+        return $this
+            ->interventions()
             ->actives()
-            ->latest('affectee_at')
+            ->latest(
+                'affectee_at'
+            )
             ->first();
     }
 
@@ -459,15 +574,20 @@ class Alerte extends Model
 
     public function getVictimeNomCompletAttribute(): string
     {
-        if ($this->victimeEtudiant) {
-            return $this->victimeEtudiant->full_name;
+        if (
+            $this->victimeEtudiant
+        ) {
+            return $this
+                ->victimeEtudiant
+                ->full_name;
         }
 
-        $nom = trim(
-            ($this->victime_prenom ?? '')
-            . ' '
-            . ($this->victime_nom ?? '')
-        );
+        $nom =
+            trim(
+                ($this->victime_prenom ?? '')
+                . ' '
+                . ($this->victime_nom ?? '')
+            );
 
         return $nom !== ''
             ? $nom
@@ -482,21 +602,36 @@ class Alerte extends Model
 
     public function getStatutLabelAttribute(): string
     {
-        return match ($this->statut) {
-            'envoyee' => 'Envoyée',
-            'recue' => 'Reçue',
-            'en_route' => 'En route',
-            'arrivee' => 'Arrivée',
-            'terminee' => 'Terminée',
-            'annulee' => 'Annulée',
+        return match (
+            $this->statut
+        ) {
+            'envoyee' =>
+                'Envoyée',
 
-            default => ucfirst(
-                str_replace(
-                    '_',
-                    ' ',
-                    $this->statut ?? ''
-                )
-            ),
+            'recue' =>
+                'Reçue',
+
+            'en_route' =>
+                'En route',
+
+            'arrivee' =>
+                'Arrivée',
+
+            'terminee' =>
+                'Terminée',
+
+            'annulee' =>
+                'Annulée',
+
+            default =>
+                ucfirst(
+                    str_replace(
+                        '_',
+                        ' ',
+                        $this->statut
+                        ?? ''
+                    )
+                ),
         };
     }
 
@@ -508,7 +643,9 @@ class Alerte extends Model
 
     public function getStatutV2LabelAttribute(): string
     {
-        return match ($this->statut_v2) {
+        return match (
+            $this->statut_v2
+        ) {
             'soumise' =>
                 'Soumise',
 
@@ -533,25 +670,36 @@ class Alerte extends Model
             'annulee' =>
                 'Annulée',
 
-            default => ucfirst(
-                str_replace(
-                    '_',
-                    ' ',
-                    $this->statut_v2 ?? ''
-                )
-            ),
+            default =>
+                ucfirst(
+                    str_replace(
+                        '_',
+                        ' ',
+                        $this->statut_v2
+                        ?? ''
+                    )
+                ),
         };
     }
 
     public function getNiveauUrgenceLabelAttribute(): string
     {
-        return match ($this->niveau_effectif) {
-            'normale' => 'Normale',
-            'elevee' => 'Élevée',
-            'critique' => 'Critique',
-            default => ucfirst(
-                $this->niveau_effectif
-            ),
+        return match (
+            $this->niveau_effectif
+        ) {
+            'normale' =>
+                'Normale',
+
+            'elevee' =>
+                'Élevée',
+
+            'critique' =>
+                'Critique',
+
+            default =>
+                ucfirst(
+                    $this->niveau_effectif
+                ),
         };
     }
 
@@ -565,12 +713,14 @@ class Alerte extends Model
     {
         if (
             !$this->prise_en_charge_at
-            || !$this->date_heure
+            ||
+            !$this->date_heure
         ) {
             return null;
         }
 
-        return $this->date_heure
+        return $this
+            ->date_heure
             ->diffInMinutes(
                 $this->prise_en_charge_at
             );
