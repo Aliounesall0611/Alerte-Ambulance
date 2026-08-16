@@ -366,12 +366,6 @@ class AmbulancierController extends Controller
                         'max:20',
                     ],
 
-                    'adresse' => [
-                        'nullable',
-                        'string',
-                        'max:255',
-                    ],
-
                     'password' => [
                         'required',
                         'string',
@@ -414,10 +408,6 @@ class AmbulancierController extends Controller
                             trim(
                                 $validated['telephone']
                             );
-
-                        $ambulancier->adresse =
-                            $validated['adresse']
-                            ?? null;
 
                         $ambulancier->password =
                             Hash::make(
@@ -738,12 +728,6 @@ class AmbulancierController extends Controller
                         'max:20',
                     ],
 
-                    'adresse' => [
-                        'nullable',
-                        'string',
-                        'max:255',
-                    ],
-
                     'password' => [
                         'nullable',
                         'string',
@@ -796,10 +780,6 @@ class AmbulancierController extends Controller
                         trim(
                             $validated['telephone']
                         );
-
-                    $ambulancier->adresse =
-                        $validated['adresse']
-                        ?? null;
 
                     if (
                         !empty(

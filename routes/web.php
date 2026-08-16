@@ -17,6 +17,7 @@ use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\MaintenanceController;
 use App\Http\Controllers\EquipementController;
+use App\Http\Controllers\AuditLogController;
 
 
 /*
@@ -286,6 +287,22 @@ Route::middleware([
                 )
                 ->name('en-cours');
 
+
+            /*
+|--------------------------------------------------------------------------
+| ANNULER UNE ALERTE
+|--------------------------------------------------------------------------
+*/
+
+Route::post(
+    '/{id}/cancel',
+    [
+        AlerteController::class,
+        'cancel',
+    ]
+)
+    ->whereNumber('id')
+    ->name('cancel');
 
             /*
              * Consultation.
@@ -1251,6 +1268,40 @@ Route::middleware([
         )
             ->whereNumber('equipement')
             ->name('toggle');
+    });
+
+    /*
+|--------------------------------------------------------------------------
+| AUDIT & JOURNAL D'ACTIVITÉ
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware([
+    'auth',
+    'no.cache',
+])
+    ->prefix('audit')
+    ->name('audit.')
+    ->group(function () {
+
+        Route::get(
+            '/',
+            [
+                AuditLogController::class,
+                'index',
+            ]
+        )->name('index');
+
+
+        Route::get(
+            '/{auditLog}',
+            [
+                AuditLogController::class,
+                'show',
+            ]
+        )
+            ->whereNumber('auditLog')
+            ->name('show');
     });
 
 

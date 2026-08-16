@@ -3,13 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\Ambulance;
+use App\Models\AuditLog;
 use App\Models\Equipement;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class EquipementController extends Controller
@@ -25,6 +25,7 @@ class EquipementController extends Controller
         $this->verifierAdministrateur($request);
 
         $query = Equipement::query();
+
 
         /*
         |--------------------------------------------------------------------------
@@ -64,6 +65,7 @@ class EquipementController extends Controller
             );
         }
 
+
         /*
         |--------------------------------------------------------------------------
         | CATÉGORIE
@@ -73,9 +75,12 @@ class EquipementController extends Controller
         if ($request->filled('categorie')) {
             $query->where(
                 'categorie',
-                $request->input('categorie')
+                $request->input(
+                    'categorie'
+                )
             );
         }
+
 
         /*
         |--------------------------------------------------------------------------
@@ -84,14 +89,21 @@ class EquipementController extends Controller
         */
 
         if ($request->filled('statut')) {
-            if ($request->input('statut') === 'actif') {
+            if (
+                $request->input('statut')
+                === 'actif'
+            ) {
                 $query->where(
                     'is_active',
                     true
                 );
             }
 
-            if ($request->input('statut') === 'inactif') {
+
+            if (
+                $request->input('statut')
+                === 'inactif'
+            ) {
                 $query->where(
                     'is_active',
                     false
@@ -99,12 +111,20 @@ class EquipementController extends Controller
             }
         }
 
+
+        /*
+        |--------------------------------------------------------------------------
+        | PAGINATION
+        |--------------------------------------------------------------------------
+        */
+
         $equipements = $query
             ->orderByDesc('is_active')
             ->orderBy('categorie')
             ->orderBy('nom')
             ->paginate(20)
             ->withQueryString();
+
 
         /*
         |--------------------------------------------------------------------------
@@ -114,10 +134,15 @@ class EquipementController extends Controller
 
         $categories = Equipement::query()
             ->whereNotNull('categorie')
-            ->where('categorie', '<>', '')
+            ->where(
+                'categorie',
+                '<>',
+                ''
+            )
             ->distinct()
             ->orderBy('categorie')
             ->pluck('categorie');
+
 
         /*
         |--------------------------------------------------------------------------
@@ -135,6 +160,7 @@ class EquipementController extends Controller
                 'statut_technique',
             ]);
 
+
         /*
         |--------------------------------------------------------------------------
         | STATISTIQUES
@@ -143,34 +169,57 @@ class EquipementController extends Controller
 
         $stats = [
             'total' =>
-                Equipement::query()->count(),
+                Equipement::query()
+                    ->count(),
 
             'actifs' =>
                 Equipement::query()
-                    ->where('is_active', true)
+                    ->where(
+                        'is_active',
+                        true
+                    )
                     ->count(),
 
             'inactifs' =>
                 Equipement::query()
-                    ->where('is_active', false)
+                    ->where(
+                        'is_active',
+                        false
+                    )
                     ->count(),
 
             'categories' =>
                 Equipement::query()
-                    ->whereNotNull('categorie')
-                    ->where('categorie', '<>', '')
+                    ->whereNotNull(
+                        'categorie'
+                    )
+                    ->where(
+                        'categorie',
+                        '<>',
+                        ''
+                    )
                     ->distinct()
-                    ->count('categorie'),
+                    ->count(
+                        'categorie'
+                    ),
 
             'unites_installees' =>
-                (int) DB::table('ambulance_equipement')
-                    ->sum('quantite'),
+                (int) DB::table(
+                    'ambulance_equipement'
+                )->sum(
+                    'quantite'
+                ),
 
             'ambulances_equipees' =>
-                DB::table('ambulance_equipement')
+                DB::table(
+                    'ambulance_equipement'
+                )
                     ->distinct()
-                    ->count('ambulance_id'),
+                    ->count(
+                        'ambulance_id'
+                    ),
         ];
+
 
         return view(
             'equipements.index',
@@ -210,19 +259,17 @@ class EquipementController extends Controller
     {
         $this->verifierAdministrateur($request);
 
-        /*
-         * Le modèle convertit déjà le code en majuscules,
-         * mais on le normalise avant validation afin que
-         * l'unicité soit également vérifiée correctement.
-         */
+
         $request->merge([
             'code' =>
                 strtoupper(
                     trim(
-                        (string) $request->input('code')
+                        (string) $request
+                            ->input('code')
                     )
                 ),
         ]);
+
 
         $validated = $request->validate(
             [
@@ -263,30 +310,84 @@ class EquipementController extends Controller
             ]
         );
 
+
         try {
-            Equipement::create([
-                'code' =>
-                    $validated['code'],
+            DB::transaction(
+                function () use (
+                    $validated
+                ) {
+                    $equipement =
+                        Equipement::create([
+                            'code' =>
+                                $validated['code'],
 
-                'nom' =>
-                    trim($validated['nom']),
+                            'nom' =>
+                                trim(
+                                    $validated['nom']
+                                ),
 
-                'categorie' =>
-                    !empty($validated['categorie'])
-                        ? trim($validated['categorie'])
-                        : null,
+                            'categorie' =>
+                                !empty(
+                                    $validated['categorie']
+                                )
+                                    ? trim(
+                                        $validated['categorie']
+                                    )
+                                    : null,
 
-                'description' =>
-                    !empty($validated['description'])
-                        ? trim($validated['description'])
-                        : null,
+                            'description' =>
+                                !empty(
+                                    $validated['description']
+                                )
+                                    ? trim(
+                                        $validated['description']
+                                    )
+                                    : null,
 
-                'is_active' =>
-                    true,
-            ]);
+                            'is_active' =>
+                                true,
+                        ]);
+
+
+                    AuditLog::enregistrer(
+                        action:
+                            'equipement_creation',
+
+                        entityType:
+                            'equipement',
+
+                        entityId:
+                            $equipement->id,
+
+                        oldValues:
+                            null,
+
+                        newValues: [
+                            'code' =>
+                                $equipement->code,
+
+                            'nom' =>
+                                $equipement->nom,
+
+                            'categorie' =>
+                                $equipement->categorie,
+
+                            'description' =>
+                                $equipement->description,
+
+                            'is_active' =>
+                                $equipement->is_active,
+                        ]
+                    );
+                },
+                3
+            );
+
 
             return redirect()
-                ->route('equipements.index')
+                ->route(
+                    'equipements.index'
+                )
                 ->with(
                     'success',
                     'L’équipement a été ajouté au catalogue.'
@@ -303,6 +404,7 @@ class EquipementController extends Controller
                         $e->getMessage(),
                 ]
             );
+
 
             return back()
                 ->withInput()
@@ -328,7 +430,9 @@ class EquipementController extends Controller
 
         return view(
             'equipements.edit',
-            compact('equipement')
+            compact(
+                'equipement'
+            )
         );
     }
 
@@ -345,71 +449,152 @@ class EquipementController extends Controller
     ) {
         $this->verifierAdministrateur($request);
 
+
         $request->merge([
             'code' =>
                 strtoupper(
                     trim(
-                        (string) $request->input('code')
+                        (string) $request
+                            ->input('code')
                     )
                 ),
         ]);
 
-        $validated = $request->validate(
-            [
-                'code' => [
-                    'required',
-                    'string',
-                    'max:50',
 
-                    Rule::unique(
-                        'equipements',
-                        'code'
-                    )->ignore(
-                        $equipement->id
-                    ),
-                ],
+        $validated = $request->validate([
+            'code' => [
+                'required',
+                'string',
+                'max:50',
 
-                'nom' => [
-                    'required',
-                    'string',
-                    'max:150',
-                ],
+                Rule::unique(
+                    'equipements',
+                    'code'
+                )->ignore(
+                    $equipement->id
+                ),
+            ],
 
-                'categorie' => [
-                    'nullable',
-                    'string',
-                    'max:100',
-                ],
+            'nom' => [
+                'required',
+                'string',
+                'max:150',
+            ],
 
-                'description' => [
-                    'nullable',
-                    'string',
-                    'max:5000',
-                ],
-            ]
-        );
+            'categorie' => [
+                'nullable',
+                'string',
+                'max:100',
+            ],
+
+            'description' => [
+                'nullable',
+                'string',
+                'max:5000',
+            ],
+        ]);
+
 
         try {
-            $equipement->update([
-                'code' =>
-                    $validated['code'],
+            DB::transaction(
+                function () use (
+                    $equipement,
+                    $validated
+                ) {
+                    $equipement =
+                        Equipement::query()
+                            ->lockForUpdate()
+                            ->findOrFail(
+                                $equipement->id
+                            );
 
-                'nom' =>
-                    trim($validated['nom']),
 
-                'categorie' =>
-                    !empty($validated['categorie'])
-                        ? trim($validated['categorie'])
-                        : null,
+                    $ancienEtat = [
+                        'code' =>
+                            $equipement->code,
 
-                'description' =>
-                    !empty($validated['description'])
-                        ? trim($validated['description'])
-                        : null,
-            ]);
+                        'nom' =>
+                            $equipement->nom,
+
+                        'categorie' =>
+                            $equipement->categorie,
+
+                        'description' =>
+                            $equipement->description,
+
+                        'is_active' =>
+                            $equipement->is_active,
+                    ];
+
+
+                    $equipement->update([
+                        'code' =>
+                            $validated['code'],
+
+                        'nom' =>
+                            trim(
+                                $validated['nom']
+                            ),
+
+                        'categorie' =>
+                            !empty(
+                                $validated['categorie']
+                            )
+                                ? trim(
+                                    $validated['categorie']
+                                )
+                                : null,
+
+                        'description' =>
+                            !empty(
+                                $validated['description']
+                            )
+                                ? trim(
+                                    $validated['description']
+                                )
+                                : null,
+                    ]);
+
+
+                    AuditLog::enregistrer(
+                        action:
+                            'equipement_modification',
+
+                        entityType:
+                            'equipement',
+
+                        entityId:
+                            $equipement->id,
+
+                        oldValues:
+                            $ancienEtat,
+
+                        newValues: [
+                            'code' =>
+                                $equipement->code,
+
+                            'nom' =>
+                                $equipement->nom,
+
+                            'categorie' =>
+                                $equipement->categorie,
+
+                            'description' =>
+                                $equipement->description,
+
+                            'is_active' =>
+                                $equipement->is_active,
+                        ]
+                    );
+                },
+                3
+            );
+
 
             return redirect()
-                ->route('equipements.index')
+                ->route(
+                    'equipements.index'
+                )
                 ->with(
                     'success',
                     'L’équipement a été mis à jour.'
@@ -429,6 +614,7 @@ class EquipementController extends Controller
                         $e->getMessage(),
                 ]
             );
+
 
             return back()
                 ->withInput()
@@ -452,11 +638,70 @@ class EquipementController extends Controller
     ) {
         $this->verifierAdministrateur($request);
 
+
         try {
-            $equipement->update([
-                'is_active' =>
-                    !$equipement->is_active,
-            ]);
+            DB::transaction(
+                function () use (
+                    $equipement
+                ) {
+                    $equipement =
+                        Equipement::query()
+                            ->lockForUpdate()
+                            ->findOrFail(
+                                $equipement->id
+                            );
+
+
+                    $ancienEtat = [
+                        'is_active' =>
+                            $equipement->is_active,
+                    ];
+
+
+                    $equipement->update([
+                        'is_active' =>
+                            !$equipement->is_active,
+                    ]);
+
+
+                    AuditLog::enregistrer(
+                        action:
+                            $equipement->is_active
+                                ? 'equipement_activation'
+                                : 'equipement_desactivation',
+
+                        entityType:
+                            'equipement',
+
+                        entityId:
+                            $equipement->id,
+
+                        oldValues:
+                            $ancienEtat,
+
+                        newValues: [
+                            'is_active' =>
+                                $equipement->is_active,
+
+                            'code' =>
+                                $equipement->code,
+
+                            'nom' =>
+                                $equipement->nom,
+                        ]
+                    );
+                },
+                3
+            );
+
+
+            /*
+             * Le modèle passé à la méthode a été instancié
+             * avant la transaction. On recharge son état
+             * pour afficher le bon message.
+             */
+            $equipement->refresh();
+
 
             return back()->with(
                 'success',
@@ -480,6 +725,7 @@ class EquipementController extends Controller
                 ]
             );
 
+
             return back()->withErrors([
                 'equipement' =>
                     'Impossible de modifier le statut de cet équipement.',
@@ -500,9 +746,7 @@ class EquipementController extends Controller
     ) {
         $this->verifierAdministrateur($request);
 
-        /*
-         * Affectations déjà existantes.
-         */
+
         $affectations = DB::table(
             'ambulance_equipement'
         )
@@ -511,25 +755,27 @@ class EquipementController extends Controller
                 $ambulance->id
             )
             ->get()
-            ->keyBy('equipement_id');
+            ->keyBy(
+                'equipement_id'
+            );
+
 
         $idsAffectes = $affectations
             ->keys()
             ->map(
-                fn ($id) => (int) $id
+                fn ($id) =>
+                    (int) $id
             )
             ->values()
             ->all();
 
+
         /*
-         * Afficher :
+         * On affiche :
          *
          * - tous les équipements actifs ;
          * - les équipements inactifs déjà présents
-         *   dans cette ambulance.
-         *
-         * Cela évite qu'une désactivation du catalogue
-         * fasse disparaître une affectation existante.
+         *   dans l'ambulance.
          */
         $equipements = Equipement::query()
             ->where(
@@ -538,6 +784,7 @@ class EquipementController extends Controller
                         'is_active',
                         true
                     );
+
 
                     if (!empty($idsAffectes)) {
                         $query->orWhereIn(
@@ -550,6 +797,7 @@ class EquipementController extends Controller
             ->orderBy('categorie')
             ->orderBy('nom')
             ->get();
+
 
         return view(
             'equipements.ambulance',
@@ -564,7 +812,7 @@ class EquipementController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | ENREGISTRER L'ÉQUIPEMENT D'UNE AMBULANCE
+    | METTRE À JOUR L'ÉQUIPEMENT D'UNE AMBULANCE
     |--------------------------------------------------------------------------
     */
 
@@ -573,6 +821,7 @@ class EquipementController extends Controller
         Ambulance $ambulance
     ) {
         $this->verifierAdministrateur($request);
+
 
         $validated = $request->validate([
             'equipements' => [
@@ -594,9 +843,11 @@ class EquipementController extends Controller
             ],
         ]);
 
+
         $donnees =
             $validated['equipements']
             ?? [];
+
 
         try {
             DB::transaction(
@@ -610,77 +861,139 @@ class EquipementController extends Controller
                             $ambulance->id
                         );
 
+
+                    /*
+                     * État avant modification.
+                     */
+                    $ancienEquipement =
+                        DB::table(
+                            'ambulance_equipement'
+                        )
+                            ->where(
+                                'ambulance_id',
+                                $ambulance->id
+                            )
+                            ->orderBy(
+                                'equipement_id'
+                            )
+                            ->get([
+                                'equipement_id',
+                                'quantite',
+                                'etat',
+                            ])
+                            ->map(
+                                fn ($ligne) => [
+                                    'equipement_id' =>
+                                        (int) $ligne
+                                            ->equipement_id,
+
+                                    'quantite' =>
+                                        (int) $ligne
+                                            ->quantite,
+
+                                    'etat' =>
+                                        $ligne->etat,
+                                ]
+                            )
+                            ->values()
+                            ->all();
+
+
                     /*
                      * IDs actuellement affectés.
                      */
-                    $idsActuels = DB::table(
-                        'ambulance_equipement'
-                    )
-                        ->where(
-                            'ambulance_id',
-                            $ambulance->id
+                    $idsActuels =
+                        collect(
+                            $ancienEquipement
                         )
-                        ->pluck('equipement_id')
-                        ->map(
-                            fn ($id) => (int) $id
-                        )
-                        ->all();
+                            ->pluck(
+                                'equipement_id'
+                            )
+                            ->map(
+                                fn ($id) =>
+                                    (int) $id
+                            )
+                            ->all();
+
 
                     /*
                      * IDs envoyés par le formulaire.
                      */
-                    $idsDemandes = collect(
-                        array_keys($donnees)
-                    )
-                        ->map(
-                            fn ($id) => (int) $id
+                    $idsDemandes =
+                        collect(
+                            array_keys(
+                                $donnees
+                            )
                         )
-                        ->filter(
-                            fn ($id) => $id > 0
-                        )
-                        ->unique()
-                        ->values()
-                        ->all();
+                            ->map(
+                                fn ($id) =>
+                                    (int) $id
+                            )
+                            ->filter(
+                                fn ($id) =>
+                                    $id > 0
+                            )
+                            ->unique()
+                            ->values()
+                            ->all();
+
 
                     /*
-                     * Un équipement peut être manipulé s'il
-                     * est actif OU s'il était déjà embarqué.
+                     * Équipements autorisés :
+                     *
+                     * - actifs dans le catalogue ;
+                     * - OU déjà présents dans l'ambulance.
                      */
-                    $idsValides = Equipement::query()
-                        ->whereIn(
-                            'id',
-                            $idsDemandes
-                        )
-                        ->where(
-                            function (Builder $query) use ($idsActuels) {
-                                $query->where(
-                                    'is_active',
-                                    true
-                                );
-
-                                if (!empty($idsActuels)) {
-                                    $query->orWhereIn(
-                                        'id',
-                                        $idsActuels
+                    $idsValides =
+                        Equipement::query()
+                            ->whereIn(
+                                'id',
+                                $idsDemandes
+                            )
+                            ->where(
+                                function (Builder $query) use ($idsActuels) {
+                                    $query->where(
+                                        'is_active',
+                                        true
                                     );
+
+
+                                    if (
+                                        !empty(
+                                            $idsActuels
+                                        )
+                                    ) {
+                                        $query->orWhereIn(
+                                            'id',
+                                            $idsActuels
+                                        );
+                                    }
                                 }
-                            }
-                        )
-                        ->pluck('id')
-                        ->map(
-                            fn ($id) => (int) $id
-                        )
-                        ->all();
+                            )
+                            ->pluck('id')
+                            ->map(
+                                fn ($id) =>
+                                    (int) $id
+                            )
+                            ->all();
+
 
                     $lignesConservees = [];
 
-                    foreach ($idsValides as $equipementId) {
+
+                    foreach (
+                        $idsValides
+                        as $equipementId
+                    ) {
                         $ligne =
                             $donnees[$equipementId]
                             ??
-                            $donnees[(string) $equipementId]
+                            $donnees[
+                                (string) $equipementId
+                            ]
                             ??
                             [];
+
 
                         $quantite =
                             (int) (
@@ -688,13 +1001,15 @@ class EquipementController extends Controller
                                 ?? 0
                             );
 
+
                         /*
-                         * Quantité 0 = équipement retiré
-                         * de l'ambulance.
+                         * Quantité 0 :
+                         * équipement retiré.
                          */
                         if ($quantite <= 0) {
                             continue;
                         }
+
 
                         $etat = trim(
                             (string) (
@@ -703,10 +1018,12 @@ class EquipementController extends Controller
                             )
                         );
 
+
                         if ($etat === '') {
                             $etat =
                                 'operationnel';
                         }
+
 
                         DB::table(
                             'ambulance_equipement'
@@ -727,13 +1044,14 @@ class EquipementController extends Controller
                             ]
                         );
 
+
                         $lignesConservees[] =
                             $equipementId;
                     }
 
+
                     /*
-                     * Tout ce qui n'est plus présent
-                     * dans le formulaire est retiré.
+                     * Supprimer les équipements retirés.
                      */
                     $suppression = DB::table(
                         'ambulance_equipement'
@@ -743,17 +1061,93 @@ class EquipementController extends Controller
                             $ambulance->id
                         );
 
-                    if (!empty($lignesConservees)) {
+
+                    if (
+                        !empty(
+                            $lignesConservees
+                        )
+                    ) {
                         $suppression->whereNotIn(
                             'equipement_id',
                             $lignesConservees
                         );
                     }
 
+
                     $suppression->delete();
+
+
+                    /*
+                     * État après modification.
+                     */
+                    $nouvelEquipement =
+                        DB::table(
+                            'ambulance_equipement'
+                        )
+                            ->where(
+                                'ambulance_id',
+                                $ambulance->id
+                            )
+                            ->orderBy(
+                                'equipement_id'
+                            )
+                            ->get([
+                                'equipement_id',
+                                'quantite',
+                                'etat',
+                            ])
+                            ->map(
+                                fn ($ligne) => [
+                                    'equipement_id' =>
+                                        (int) $ligne
+                                            ->equipement_id,
+
+                                    'quantite' =>
+                                        (int) $ligne
+                                            ->quantite,
+
+                                    'etat' =>
+                                        $ligne->etat,
+                                ]
+                            )
+                            ->values()
+                            ->all();
+
+
+                    /*
+                     * Ne créer un audit que si quelque
+                     * chose a réellement changé.
+                     */
+                    if (
+                        $ancienEquipement
+                        !==
+                        $nouvelEquipement
+                    ) {
+                        AuditLog::enregistrer(
+                            action:
+                                'ambulance_equipements_modification',
+
+                            entityType:
+                                'ambulance',
+
+                            entityId:
+                                $ambulance->id,
+
+                            oldValues: [
+                                'equipements' =>
+                                    $ancienEquipement,
+                            ],
+
+                            newValues: [
+                                'equipements' =>
+                                    $nouvelEquipement,
+                            ]
+                        );
+                    }
                 },
                 3
             );
+
 
             return redirect()
                 ->route(
@@ -764,9 +1158,6 @@ class EquipementController extends Controller
                     'success',
                     'L’équipement embarqué a été mis à jour.'
                 );
-
-        } catch (ValidationException $e) {
-            throw $e;
 
         } catch (Throwable $e) {
             Log::error(
@@ -782,6 +1173,7 @@ class EquipementController extends Controller
                         $e->getMessage(),
                 ]
             );
+
 
             return back()
                 ->withInput()

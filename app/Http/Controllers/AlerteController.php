@@ -36,117 +36,126 @@ class AlerteController extends Controller
 
     public function index(Request $request)
     {
-        $user = $request->user();
+        $user =
+            $request->user();
 
-        $query = Alerte::query()
-            ->with([
-                /*
-                 * Compatibilité / données victime.
-                 */
-                'etudiant.user',
+        $query =
+            Alerte::query()
+                ->with([
+                    'etudiant.user',
+                    'demandeur',
+                    'victimeEtudiant.user',
 
-                /*
-                 * V2.
-                 */
-                'demandeur',
-                'victimeEtudiant.user',
+                    'interventions' => function ($query) {
+                        $query
+                            ->with([
+                                'ambulance',
+                                'ambulancier',
+                            ])
+                            ->latest('affectee_at');
+                    },
+                ]);
 
-                'interventions' => function ($query) {
-                    $query
-                        ->with([
-                            'ambulance',
-                            'ambulancier',
-                        ])
-                        ->latest('affectee_at');
-                },
-            ]);
-
-        /*
-        |--------------------------------------------------------------------------
-        | VISIBILITÉ
-        |--------------------------------------------------------------------------
-        */
 
         $this->appliquerVisibilite(
             $query,
             $user
         );
 
-        /*
-        |--------------------------------------------------------------------------
-        | FILTRES
-        |--------------------------------------------------------------------------
-        */
 
-        if ($request->filled('statut_v2')) {
+        if (
+            $request->filled(
+                'statut_v2'
+            )
+        ) {
             $query->where(
                 'statut_v2',
-                $request->input('statut_v2')
+                $request->input(
+                    'statut_v2'
+                )
             );
         }
 
-        /*
-         * Compatibilité temporaire V1.
-         */
-        if ($request->filled('statut')) {
+
+        if (
+            $request->filled(
+                'statut'
+            )
+        ) {
             $query->where(
                 'statut',
-                $request->input('statut')
+                $request->input(
+                    'statut'
+                )
             );
         }
 
-        if ($request->filled('niveau_urgence')) {
+
+        if (
+            $request->filled(
+                'niveau_urgence'
+            )
+        ) {
             $this->appliquerFiltreNiveauUrgence(
                 $query,
-                $request->input('niveau_urgence')
+                $request->input(
+                    'niveau_urgence'
+                )
             );
         }
 
-        if ($request->filled('date_debut')) {
+
+        if (
+            $request->filled(
+                'date_debut'
+            )
+        ) {
             $query->whereDate(
                 'date_heure',
                 '>=',
-                $request->input('date_debut')
+                $request->input(
+                    'date_debut'
+                )
             );
         }
 
-        if ($request->filled('date_fin')) {
+
+        if (
+            $request->filled(
+                'date_fin'
+            )
+        ) {
             $query->whereDate(
                 'date_heure',
                 '<=',
-                $request->input('date_fin')
+                $request->input(
+                    'date_fin'
+                )
             );
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | PAGINATION
-        |--------------------------------------------------------------------------
-        */
 
-        $alertes = $query
-            ->orderByDesc('date_heure')
-            ->paginate(15)
-            ->withQueryString();
+        $alertes =
+            $query
+                ->orderByDesc(
+                    'date_heure'
+                )
+                ->paginate(15)
+                ->withQueryString();
 
-        /*
-        |--------------------------------------------------------------------------
-        | STATISTIQUES
-        |--------------------------------------------------------------------------
-        |
-        | Elles respectent la visibilité de l'utilisateur.
-        |
-        */
 
         $statsQuery =
             Alerte::query();
+
 
         $this->appliquerVisibilite(
             $statsQuery,
             $user
         );
 
+
         $stats = [
+
             'total' =>
                 (clone $statsQuery)
                     ->count(),
@@ -181,6 +190,7 @@ class AlerteController extends Controller
                     ->count(),
         ];
 
+
         return view(
             'alertes.index',
             compact(
@@ -198,13 +208,17 @@ class AlerteController extends Controller
 
     public function create()
     {
-        $user = auth()->user();
+        $user =
+            auth()->user();
+
 
         if (
             !$user
-            || (
+            ||
+            (
                 !$user->isEtudiant()
-                && !$user->isAdmin()
+                &&
+                !$user->isAdmin()
             )
         ) {
             abort(
@@ -213,26 +227,22 @@ class AlerteController extends Controller
             );
         }
 
-        /*
-         * V2 :
-         *
-         * AUCUNE ambulance n'est envoyée à la vue.
-         *
-         * L'étudiant ne choisit plus son ambulance.
-         *
-         * DispatchService s'occupe entièrement
-         * de l'affectation.
-         */
 
-        $etudiants = null;
+        $etudiants =
+            null;
 
-        if ($user->isAdmin()) {
-            $etudiants = Etudiant::query()
-                ->with('user')
-                ->orderBy('nom')
-                ->orderBy('prenom')
-                ->get();
+
+        if (
+            $user->isAdmin()
+        ) {
+            $etudiants =
+                Etudiant::query()
+                    ->with('user')
+                    ->orderBy('nom')
+                    ->orderBy('prenom')
+                    ->get();
         }
+
 
         return view(
             'alertes.create',
@@ -254,62 +264,111 @@ class AlerteController extends Controller
         |--------------------------------------------------------------------------
         | VALIDATION
         |--------------------------------------------------------------------------
+        |
+        | Le niveau d'urgence n'est volontairement PAS accepté
+        | comme donnée de décision.
+        |
+        | Même si un utilisateur modifie manuellement la requête HTTP,
+        | sa valeur "niveau_urgence" sera ignorée.
+        |
         */
 
-        $validator = Validator::make(
-            $request->all(),
-            [
-                'description_etat' =>
-                    'required|string|min:10|max:1000',
+        $validator =
+            Validator::make(
+                $request->all(),
+                [
+                    'description_etat' =>
+                        'required|string|min:10|max:1000',
 
-                'localisation' =>
-                    'required|string|max:255',
+                    'localisation' =>
+                        'required|string|max:255',
 
-                'latitude' =>
-                    'required|numeric|between:-90,90',
+                    'latitude' =>
+                        'required|numeric|between:-90,90',
 
-                'longitude' =>
-                    'required|numeric|between:-180,180',
+                    'longitude' =>
+                        'required|numeric|between:-180,180',
 
-                'precision_gps' =>
-                    'nullable|numeric|min:0',
+                    'precision_gps' =>
+                        'nullable|numeric|min:0',
 
-                'premiers_soins' =>
-                    'nullable|string|max:500',
+                    'premiers_soins' =>
+                        'nullable|string|max:500',
 
-                'niveau_urgence' =>
-                    'sometimes|in:normale,elevee,critique',
+                    'type_urgence' =>
+                        'nullable|string|max:50',
 
-                'type_urgence' =>
-                    'nullable|string|max:50',
+                    'telephone_contact' =>
+                        'nullable|string|max:20',
 
-                'telephone_contact' =>
-                    'nullable|string|max:20',
+                    'point_rdv' =>
+                        'nullable|string|max:255',
 
-                'point_rdv' =>
-                    'nullable|string|max:255',
+                    /*
+                     * Pré-triage automatique.
+                     */
+                    'triage_conscience' =>
+                        'required|in:normale,alteree,inconsciente',
 
-                /*
-                 * Administrateur uniquement.
-                 */
-                'etudiant_id' =>
-                    'nullable|exists:etudiants,id',
-            ]
-        );
+                    'triage_respiration' =>
+                        'required|in:normale,difficile,absente_ou_anormale',
 
-        if ($validator->fails()) {
+                    'triage_saignement_abondant' =>
+                        'required|boolean',
+
+                    'triage_douleur_intense' =>
+                        'required|boolean',
+
+                    'triage_traumatisme_majeur' =>
+                        'required|boolean',
+
+                    /*
+                     * Administrateur uniquement.
+                     */
+                    'etudiant_id' =>
+                        'nullable|exists:etudiants,id',
+                ],
+                [
+                    'triage_conscience.required' =>
+                        'Indiquez l’état de conscience de la victime.',
+
+                    'triage_respiration.required' =>
+                        'Indiquez comment la victime respire.',
+
+                    'triage_saignement_abondant.required' =>
+                        'Indiquez s’il existe un saignement important.',
+
+                    'triage_douleur_intense.required' =>
+                        'Indiquez si la douleur paraît très intense.',
+
+                    'triage_traumatisme_majeur.required' =>
+                        'Indiquez s’il y a eu un traumatisme important.',
+                ]
+            );
+
+
+        if (
+            $validator->fails()
+        ) {
             return $this->validationErrorResponse(
                 $request,
                 $validator->errors()
             );
         }
 
+
         $user =
             $request->user();
 
+
         if (
-            !$user->isEtudiant()
-            && !$user->isAdmin()
+            !$user
+            ||
+            (
+                !$user->isEtudiant()
+                &&
+                !$user->isAdmin()
+            )
         ) {
             return $this->errorResponse(
                 $request,
@@ -318,10 +377,12 @@ class AlerteController extends Controller
             );
         }
 
+
         try {
+
             /*
             |--------------------------------------------------------------------------
-            | 1. DÉTERMINER LA VICTIME
+            | 1. VICTIME
             |--------------------------------------------------------------------------
             */
 
@@ -331,7 +392,10 @@ class AlerteController extends Controller
                     $user
                 );
 
-            if (!$etudiant) {
+
+            if (
+                !$etudiant
+            ) {
                 return $this->errorResponse(
                     $request,
                     'Aucun étudiant valide n’a été sélectionné.',
@@ -339,33 +403,41 @@ class AlerteController extends Controller
                 );
             }
 
+
             /*
             |--------------------------------------------------------------------------
-            | 2. LIMITER LES ALERTES ACTIVES D'UN ÉTUDIANT
+            | 2. LIMITER LES ALERTES ACTIVES
             |--------------------------------------------------------------------------
             */
 
-            if ($user->isEtudiant()) {
+            if (
+                $user->isEtudiant()
+            ) {
                 $alertesActives =
                     Alerte::query()
-                        ->where(function ($query) use (
-                            $user,
-                            $etudiant
-                        ) {
-                            $query
-                                ->where(
-                                    'demandeur_user_id',
-                                    $user->id
-                                )
-                                ->orWhere(
-                                    'victime_etudiant_id',
-                                    $etudiant->id
-                                );
-                        })
+                        ->where(
+                            function ($query) use (
+                                $user,
+                                $etudiant
+                            ) {
+                                $query
+                                    ->where(
+                                        'demandeur_user_id',
+                                        $user->id
+                                    )
+                                    ->orWhere(
+                                        'victime_etudiant_id',
+                                        $etudiant->id
+                                    );
+                            }
+                        )
                         ->v2Actives()
                         ->count();
 
-                if ($alertesActives >= 2) {
+
+                if (
+                    $alertesActives >= 2
+                ) {
                     return $this->errorResponse(
                         $request,
                         'Vous avez déjà des alertes en cours. Attendez qu’elles soient terminées.',
@@ -374,180 +446,206 @@ class AlerteController extends Controller
                 }
             }
 
+
             /*
             |--------------------------------------------------------------------------
-            | 3. CRÉER L'ALERTE
+            | 3. PRÉ-TRIAGE AUTOMATIQUE
+            |--------------------------------------------------------------------------
+            |
+            | C'est ici que la priorité est déterminée.
+            |
+            | La valeur ne vient jamais d'un choix "normale / élevée /
+            | critique" envoyé par l'utilisateur.
+            |
+            */
+
+            $niveauCalcule =
+                $this->determinerNiveauCriticite(
+                    $request
+                );
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | 4. CRÉER L'ALERTE
             |--------------------------------------------------------------------------
             */
 
-            $alerte = DB::transaction(
-                function () use (
-                    $request,
-                    $user,
-                    $etudiant
-                ) {
-                    $niveauSignale =
-                        $request->input(
-                            'niveau_urgence',
-                            'normale'
-                        );
+            $alerte =
+                DB::transaction(
+                    function () use (
+                        $request,
+                        $user,
+                        $etudiant,
+                        $niveauCalcule
+                    ) {
 
-                    $alerte =
-                        Alerte::create([
-                            /*
-                             * Compatibilité structure historique.
-                             */
-                            'etudiant_id' =>
-                                $etudiant->id,
+                        $alerte =
+                            Alerte::create([
 
-                            /*
-                             * V2.
-                             */
-                            'reference' =>
-                                $this->genererReferenceAlerte(),
+                                /*
+                                 * Compatibilité historique.
+                                 */
+                                'etudiant_id' =>
+                                    $etudiant->id,
 
-                            'demandeur_user_id' =>
-                                $user->id,
+                                /*
+                                 * V2.
+                                 */
+                                'reference' =>
+                                    $this->genererReferenceAlerte(),
 
-                            'victime_etudiant_id' =>
-                                $etudiant->id,
+                                'demandeur_user_id' =>
+                                    $user->id,
 
-                            'victime_type' =>
-                                $this->determinerTypeVictime(
-                                    $user,
-                                    $etudiant
-                                ),
+                                'victime_etudiant_id' =>
+                                    $etudiant->id,
 
-                            'victime_nom' =>
-                                $etudiant->nom,
+                                'victime_type' =>
+                                    $this->determinerTypeVictime(
+                                        $user,
+                                        $etudiant
+                                    ),
 
-                            'victime_prenom' =>
-                                $etudiant->prenom,
+                                'victime_nom' =>
+                                    $etudiant->nom,
 
-                            'type_urgence' =>
-                                $request->input(
-                                    'type_urgence',
-                                    'autre'
-                                ),
+                                'victime_prenom' =>
+                                    $etudiant->prenom,
 
-                            /*
-                             * Localisation.
-                             */
-                            'localisation' =>
-                                $request->input(
-                                    'localisation'
-                                ),
+                                'type_urgence' =>
+                                    $request->input(
+                                        'type_urgence',
+                                        'autre'
+                                    ),
 
-                            'latitude' =>
-                                $request->input(
-                                    'latitude'
-                                ),
+                                /*
+                                 * Localisation.
+                                 */
+                                'localisation' =>
+                                    $request->input(
+                                        'localisation'
+                                    ),
 
-                            'longitude' =>
-                                $request->input(
-                                    'longitude'
-                                ),
+                                'latitude' =>
+                                    $request->input(
+                                        'latitude'
+                                    ),
 
-                            'precision_gps' =>
-                                $request->input(
-                                    'precision_gps'
-                                ),
+                                'longitude' =>
+                                    $request->input(
+                                        'longitude'
+                                    ),
 
-                            /*
-                             * Données médicales.
-                             */
-                            'description_etat' =>
-                                $request->input(
-                                    'description_etat'
-                                ),
+                                'precision_gps' =>
+                                    $request->input(
+                                        'precision_gps'
+                                    ),
 
-                            'premiers_soins' =>
-                                $request->input(
-                                    'premiers_soins'
-                                ),
+                                /*
+                                 * Données médicales déclaratives.
+                                 */
+                                'description_etat' =>
+                                    $request->input(
+                                        'description_etat'
+                                    ),
 
-                            /*
-                             * Niveau V1.
-                             */
-                            'niveau_urgence' =>
-                                $niveauSignale,
+                                'premiers_soins' =>
+                                    $request->input(
+                                        'premiers_soins'
+                                    ),
 
-                            /*
-                             * Niveau V2 signalé
-                             * par le demandeur.
-                             */
-                            'niveau_signale' =>
-                                $niveauSignale,
+                                /*
+                                 * Compatibilité V1.
+                                 *
+                                 * niveau_urgence reçoit désormais
+                                 * le résultat du pré-triage.
+                                 */
+                                'niveau_urgence' =>
+                                    $niveauCalcule,
 
-                            /*
-                             * Workflow.
-                             */
-                            'statut' =>
-                                'envoyee',
+                                /*
+                                 * V2 :
+                                 *
+                                 * niveau_signale représente ici
+                                 * la première classification
+                                 * automatiquement calculée à partir
+                                 * des éléments signalés.
+                                 */
+                                'niveau_signale' =>
+                                    $niveauCalcule,
 
-                            'statut_v2' =>
-                                'soumise',
+                                /*
+                                 * niveau_evalue reste volontairement
+                                 * libre pour une éventuelle réévaluation
+                                 * humaine ultérieure.
+                                 */
 
-                            /*
-                             * Contact.
-                             */
-                            'telephone_contact' =>
-                                $request->input(
-                                    'telephone_contact'
-                                )
-                                ?: $user->telephone
-                                ?: 'Non renseigné',
+                                /*
+                                 * Workflow.
+                                 */
+                                'statut' =>
+                                    'envoyee',
 
-                            'point_rdv' =>
-                                $request->input(
-                                    'point_rdv'
-                                ),
+                                'statut_v2' =>
+                                    'soumise',
 
-                            /*
-                             * Date.
-                             */
-                            'date_heure' =>
-                                now(),
+                                /*
+                                 * Contact.
+                                 */
+                                'telephone_contact' =>
+                                    $request->input(
+                                        'telephone_contact'
+                                    )
+                                    ?: $user->telephone
+                                    ?: 'Non renseigné',
 
-                            /*
-                             * IMPORTANT V2 :
-                             *
-                             * L'ambulance n'est jamais choisie
-                             * pendant la création.
-                             */
-                            'ambulance_id' =>
-                                null,
+                                'point_rdv' =>
+                                    $request->input(
+                                        'point_rdv'
+                                    ),
 
-                            'prise_en_charge_par' =>
-                                null,
-                        ]);
+                                /*
+                                 * Date.
+                                 */
+                                'date_heure' =>
+                                    now(),
 
-                    /*
-                     * soumise -> validee
-                     */
-                    $alerte =
-                        $this
-                            ->alerteWorkflowService
-                            ->transitionner(
-                                $alerte,
-                                'validee'
-                            );
+                                /*
+                                 * Dispatch automatique.
+                                 */
+                                'ambulance_id' =>
+                                    null,
 
-                    return $alerte->refresh();
-                },
-                attempts: 3
-            );
+                                'prise_en_charge_par' =>
+                                    null,
+                            ]);
+
+
+                        /*
+                         * soumise -> validee
+                         */
+                        $alerte =
+                            $this
+                                ->alerteWorkflowService
+                                ->transitionner(
+                                    $alerte,
+                                    'validee'
+                                );
+
+
+                        return $alerte
+                            ->refresh();
+
+                    },
+                    attempts: 3
+                );
+
 
             /*
             |--------------------------------------------------------------------------
-            | 4. SIGNALER LA NOUVELLE ALERTE
+            | 5. BROADCAST CRÉATION
             |--------------------------------------------------------------------------
-            |
-            | NouvelleAlerteEvent est l'événement correspondant
-            | à la CRÉATION.
-            |
-            | Il est volontairement envoyé avant le dispatch.
-            |
             */
 
             $this->broadcastNouvelleAlerte(
@@ -555,30 +653,19 @@ class AlerteController extends Controller
                 $user
             );
 
+
             /*
             |--------------------------------------------------------------------------
-            | 5. DISPATCH AUTOMATIQUE
+            | 6. DISPATCH
             |--------------------------------------------------------------------------
-            |
-            | IMPORTANT :
-            |
-            | DispatchService gère désormais lui-même :
-            |
-            | - affectation ;
-            | - notifications DB ;
-            | - changement d'état ;
-            | - broadcast Pusher ;
-            | - attente de ressource.
-            |
-            | Le controller NE rebroadcast donc PLUS
-            | StatutAlerteChangeEvent ici.
-            |
             */
 
             $intervention =
                 null;
 
+
             try {
+
                 $intervention =
                     $this
                         ->dispatchService
@@ -587,10 +674,7 @@ class AlerteController extends Controller
                         );
 
             } catch (Throwable $e) {
-                /*
-                 * Une erreur du dispatch ne doit jamais
-                 * supprimer l'alerte déjà créée.
-                 */
+
                 Log::error(
                     'Dispatch automatique impossible',
                     [
@@ -605,48 +689,50 @@ class AlerteController extends Controller
                     ]
                 );
 
-                /*
-                 * Cas de concurrence :
-                 *
-                 * une autre requête a éventuellement
-                 * réussi le dispatch.
-                 */
+
                 $intervention =
                     $alerte
                         ->interventions()
                         ->actives()
-                        ->latest('affectee_at')
+                        ->latest(
+                            'affectee_at'
+                        )
                         ->first();
             }
 
+
             /*
             |--------------------------------------------------------------------------
-            | 6. RECHARGER L'ÉTAT FINAL
+            | 7. ÉTAT FINAL
             |--------------------------------------------------------------------------
             */
 
-            $alerte->refresh();
+            $alerte
+                ->refresh();
 
-            $alerte->load([
-                'etudiant.user',
-                'demandeur',
-                'victimeEtudiant.user',
 
-                'interventions' => function ($query) {
-                    $query
-                        ->with([
-                            'ambulance',
-                            'ambulancier',
-                        ])
-                        ->latest('affectee_at');
-                },
-            ]);
+            $alerte
+                ->load([
+                    'etudiant.user',
+                    'demandeur',
+                    'victimeEtudiant.user',
 
-            /*
-             * Si une intervention active existe après un
-             * éventuel conflit concurrent, la récupérer.
-             */
-            if (!$intervention) {
+                    'interventions' => function ($query) {
+                        $query
+                            ->with([
+                                'ambulance',
+                                'ambulancier',
+                            ])
+                            ->latest(
+                                'affectee_at'
+                            );
+                    },
+                ]);
+
+
+            if (
+                !$intervention
+            ) {
                 $intervention =
                     $alerte
                         ->interventions
@@ -656,19 +742,23 @@ class AlerteController extends Controller
                         );
             }
 
+
             /*
             |--------------------------------------------------------------------------
-            | 7. MESSAGE UTILISATEUR
+            | 8. MESSAGE
             |--------------------------------------------------------------------------
             */
 
-            if ($intervention) {
+            if (
+                $intervention
+            ) {
                 $message =
                     'Alerte envoyée et ambulance affectée avec succès.';
 
             } elseif (
                 $alerte->statut_v2
-                === 'en_attente_ressource'
+                ===
+                'en_attente_ressource'
             ) {
                 $message =
                     'Alerte envoyée avec succès. Aucune ambulance n’est disponible immédiatement. Votre alerte reste active et en attente d’une ressource.';
@@ -678,15 +768,19 @@ class AlerteController extends Controller
                     'Alerte envoyée avec succès. Recherche d’une ambulance en cours.';
             }
 
+
             /*
             |--------------------------------------------------------------------------
-            | 8. RÉPONSE
+            | 9. RÉPONSE
             |--------------------------------------------------------------------------
             */
 
             if (
                 $request->expectsJson()
-                || $request->is('api/*')
+                ||
+                $request->is(
+                    'api/*'
+                )
             ) {
                 return response()->json([
                     'success' =>
@@ -700,8 +794,17 @@ class AlerteController extends Controller
 
                     'intervention' =>
                         $intervention,
+
+                    /*
+                     * Utile pour les interfaces/API.
+                     *
+                     * Ce niveau provient du serveur.
+                     */
+                    'niveau_calcule' =>
+                        $niveauCalcule,
                 ]);
             }
+
 
             return redirect()
                 ->route(
@@ -714,6 +817,7 @@ class AlerteController extends Controller
                 );
 
         } catch (Throwable $e) {
+
             Log::error(
                 'Erreur création alerte V2',
                 [
@@ -728,9 +832,13 @@ class AlerteController extends Controller
                 ]
             );
 
+
             if (
                 $request->expectsJson()
-                || $request->is('api/*')
+                ||
+                $request->is(
+                    'api/*'
+                )
             ) {
                 return response()->json([
                     'success' =>
@@ -741,6 +849,7 @@ class AlerteController extends Controller
                 ], 500);
             }
 
+
             return back()
                 ->withErrors([
                     'error' =>
@@ -748,6 +857,107 @@ class AlerteController extends Controller
                 ])
                 ->withInput();
         }
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | PRÉ-TRIAGE AUTOMATIQUE
+    |--------------------------------------------------------------------------
+    |
+    | IMPORTANT :
+    |
+    | Il s'agit d'un classement technique préliminaire.
+    | Ce code ne pose aucun diagnostic.
+    |
+    | La logique est volontairement conservatrice :
+    |
+    | CRITIQUE :
+    | - inconscience ;
+    | - respiration absente ou très anormale ;
+    | - saignement abondant.
+    |
+    | ÉLEVÉE :
+    | - conscience altérée ;
+    | - difficulté respiratoire ;
+    | - douleur très intense ;
+    | - traumatisme majeur.
+    |
+    | Sinon :
+    | - normale.
+    |
+    | Une future réévaluation clinique pourra utiliser
+    | niveau_evalue sans supprimer la classification initiale.
+    |
+    */
+
+    private function determinerNiveauCriticite(
+        Request $request
+    ): string {
+        $conscience =
+            (string)
+            $request->input(
+                'triage_conscience'
+            );
+
+
+        $respiration =
+            (string)
+            $request->input(
+                'triage_respiration'
+            );
+
+
+        $saignementAbondant =
+            $request->boolean(
+                'triage_saignement_abondant'
+            );
+
+
+        $douleurIntense =
+            $request->boolean(
+                'triage_douleur_intense'
+            );
+
+
+        $traumatismeMajeur =
+            $request->boolean(
+                'triage_traumatisme_majeur'
+            );
+
+
+        /*
+         * Signes signalés nécessitant une priorité
+         * maximale dans notre pré-triage.
+         */
+        if (
+            $conscience === 'inconsciente'
+            ||
+            $respiration === 'absente_ou_anormale'
+            ||
+            $saignementAbondant
+        ) {
+            return 'critique';
+        }
+
+
+        /*
+         * Signes préoccupants sans critère critique
+         * signalé ci-dessus.
+         */
+        if (
+            $conscience === 'alteree'
+            ||
+            $respiration === 'difficile'
+            ||
+            $douleurIntense
+            ||
+            $traumatismeMajeur
+        ) {
+            return 'elevee';
+        }
+
+
+        return 'normale';
     }
 
     /*
@@ -765,18 +975,14 @@ class AlerteController extends Controller
                     'demandeur',
                     'victimeEtudiant.user',
 
-                    /*
-                     * Historique alerte V1.
-                     */
                     'historique' => function ($query) {
                         $query
-                            ->with('utilisateur')
+                            ->with(
+                                'utilisateur'
+                            )
                             ->latest();
                     },
 
-                    /*
-                     * Interventions V2.
-                     */
                     'interventions' => function ($query) {
                         $query
                             ->with([
@@ -795,13 +1001,19 @@ class AlerteController extends Controller
                                         ->limit(100);
                                 },
                             ])
-                            ->latest('affectee_at');
+                            ->latest(
+                                'affectee_at'
+                            );
                     },
                 ])
-                ->findOrFail($id);
+                ->findOrFail(
+                    $id
+                );
+
 
         $user =
             auth()->user();
+
 
         if (
             !$this->utilisateurPeutVoirAlerte(
@@ -815,9 +1027,7 @@ class AlerteController extends Controller
             );
         }
 
-        /*
-         * Intervention actuellement active.
-         */
+
         $interventionActive =
             $alerte
                 ->interventions
@@ -826,14 +1036,12 @@ class AlerteController extends Controller
                         $intervention->estActive()
                 );
 
-        /*
-         * Intervention la plus récente,
-         * même si refusée, terminée ou annulée.
-         */
+
         $derniereIntervention =
             $alerte
                 ->interventions
                 ->first();
+
 
         return view(
             'alertes.show',
@@ -856,6 +1064,7 @@ class AlerteController extends Controller
         $user =
             $request->user();
 
+
         $query =
             Alerte::query()
                 ->with([
@@ -870,17 +1079,18 @@ class AlerteController extends Controller
                                 'ambulancier',
                             ])
                             ->actives()
-                            ->latest('affectee_at');
+                            ->latest(
+                                'affectee_at'
+                            );
                     },
                 ]);
 
-        /*
-         * Sécurité par rôle.
-         */
+
         $this->appliquerVisibilite(
             $query,
             $user
         );
+
 
         $query
             ->v2Actives()
@@ -888,12 +1098,17 @@ class AlerteController extends Controller
                 'date_heure'
             );
 
+
         $alertes =
             $query->get();
 
+
         if (
             $request->expectsJson()
-            || $request->is('api/*')
+            ||
+            $request->is(
+                'api/*'
+            )
         ) {
             return response()->json([
                 'success' =>
@@ -903,6 +1118,7 @@ class AlerteController extends Controller
                     $alertes,
             ]);
         }
+
 
         return view(
             'alertes.en-cours',
@@ -923,6 +1139,7 @@ class AlerteController extends Controller
         $user =
             $request->user();
 
+
         $query =
             Alerte::query()
                 ->with([
@@ -936,39 +1153,52 @@ class AlerteController extends Controller
                                 'ambulance',
                                 'ambulancier',
                             ])
-                            ->latest('affectee_at');
+                            ->latest(
+                                'affectee_at'
+                            );
                     },
                 ]);
 
-        /*
-         * Toujours filtrer la visibilité en premier.
-         */
+
         $this->appliquerVisibilite(
             $query,
             $user
         );
 
-        /*
-         * V2.
-         */
-        if ($request->filled('statut_v2')) {
+
+        if (
+            $request->filled(
+                'statut_v2'
+            )
+        ) {
             $query->where(
                 'statut_v2',
-                $request->input('statut_v2')
+                $request->input(
+                    'statut_v2'
+                )
             );
         }
 
-        /*
-         * Compatibilité V1.
-         */
-        if ($request->filled('statut')) {
+
+        if (
+            $request->filled(
+                'statut'
+            )
+        ) {
             $query->where(
                 'statut',
-                $request->input('statut')
+                $request->input(
+                    'statut'
+                )
             );
         }
 
-        if ($request->filled('niveau_urgence')) {
+
+        if (
+            $request->filled(
+                'niveau_urgence'
+            )
+        ) {
             $this->appliquerFiltreNiveauUrgence(
                 $query,
                 $request->input(
@@ -977,7 +1207,12 @@ class AlerteController extends Controller
             );
         }
 
-        if ($request->filled('date_debut')) {
+
+        if (
+            $request->filled(
+                'date_debut'
+            )
+        ) {
             $query->whereDate(
                 'date_heure',
                 '>=',
@@ -987,7 +1222,12 @@ class AlerteController extends Controller
             );
         }
 
-        if ($request->filled('date_fin')) {
+
+        if (
+            $request->filled(
+                'date_fin'
+            )
+        ) {
             $query->whereDate(
                 'date_heure',
                 '<=',
@@ -997,6 +1237,7 @@ class AlerteController extends Controller
             );
         }
 
+
         $alertes =
             $query
                 ->orderByDesc(
@@ -1004,6 +1245,7 @@ class AlerteController extends Controller
                 )
                 ->paginate(20)
                 ->withQueryString();
+
 
         return view(
             'alertes.historique',
@@ -1015,7 +1257,7 @@ class AlerteController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | STATISTIQUES ALERTES
+    | STATISTIQUES
     |--------------------------------------------------------------------------
     */
 
@@ -1024,45 +1266,53 @@ class AlerteController extends Controller
         $user =
             $request->user();
 
+
         $query =
             Alerte::query();
 
-        /*
-         * Les statistiques sont elles aussi
-         * limitées aux données accessibles.
-         */
+
         $this->appliquerVisibilite(
             $query,
             $user
         );
 
-        if ($request->filled('debut')) {
+
+        if (
+            $request->filled(
+                'debut'
+            )
+        ) {
             $query->whereDate(
                 'date_heure',
                 '>=',
-                $request->input('debut')
+                $request->input(
+                    'debut'
+                )
             );
         }
 
-        if ($request->filled('fin')) {
+
+        if (
+            $request->filled(
+                'fin'
+            )
+        ) {
             $query->whereDate(
                 'date_heure',
                 '<=',
-                $request->input('fin')
+                $request->input(
+                    'fin'
+                )
             );
         }
 
+
         $stats = [
-            /*
-             * Total.
-             */
+
             'total' =>
                 (clone $query)
                     ->count(),
 
-            /*
-             * Statuts V2.
-             */
             'par_statut_v2' =>
                 (clone $query)
                     ->select(
@@ -1076,9 +1326,6 @@ class AlerteController extends Controller
                     )
                     ->get(),
 
-            /*
-             * Compatibilité V1.
-             */
             'par_statut' =>
                 (clone $query)
                     ->select(
@@ -1092,11 +1339,6 @@ class AlerteController extends Controller
                     )
                     ->get(),
 
-            /*
-             * Niveau effectif :
-             *
-             * niveau_evalue > niveau_signale > niveau_urgence.
-             */
             'par_niveau_urgence' =>
                 (clone $query)
                     ->selectRaw(
@@ -1141,21 +1383,17 @@ class AlerteController extends Controller
                     )
                     ->count(),
 
-            /*
-             * Calculs V2 sur interventions.
-             */
             'temps_moyen_reponse' =>
-                $this
-                    ->calculerTempsMoyenReponseV2(
-                        clone $query
-                    ),
+                $this->calculerTempsMoyenReponseV2(
+                    clone $query
+                ),
 
             'temps_moyen_intervention' =>
-                $this
-                    ->calculerTempsMoyenInterventionV2(
-                        clone $query
-                    ),
+                $this->calculerTempsMoyenInterventionV2(
+                    clone $query
+                ),
         ];
+
 
         return response()->json([
             'success' =>
@@ -1179,7 +1417,10 @@ class AlerteController extends Controller
         $user =
             $request->user();
 
-        if (!$user->isAmbulancier()) {
+
+        if (
+            !$user->isAmbulancier()
+        ) {
             return $this->errorResponse(
                 $request,
                 'Seuls les ambulanciers peuvent accepter une intervention.',
@@ -1187,8 +1428,12 @@ class AlerteController extends Controller
             );
         }
 
+
         $alerte =
-            Alerte::findOrFail($id);
+            Alerte::findOrFail(
+                $id
+            );
+
 
         $intervention =
             $alerte
@@ -1201,10 +1446,15 @@ class AlerteController extends Controller
                     'statut',
                     Intervention::STATUT_AFFECTEE
                 )
-                ->latest('affectee_at')
+                ->latest(
+                    'affectee_at'
+                )
                 ->first();
 
-        if (!$intervention) {
+
+        if (
+            !$intervention
+        ) {
             return $this->errorResponse(
                 $request,
                 'Aucune intervention en attente d’acceptation ne vous est affectée pour cette alerte.',
@@ -1212,15 +1462,9 @@ class AlerteController extends Controller
             );
         }
 
+
         try {
-            /*
-             * InterventionService gère :
-             *
-             * - transaction ;
-             * - notification ;
-             * - audit ;
-             * - Pusher.
-             */
+
             $intervention =
                 $this
                     ->interventionService
@@ -1228,6 +1472,7 @@ class AlerteController extends Controller
                         $intervention,
                         $user
                     );
+
 
             return $this->legacySuccessResponse(
                 $request,
@@ -1237,6 +1482,7 @@ class AlerteController extends Controller
             );
 
         } catch (Throwable $e) {
+
             return $this->legacyExceptionResponse(
                 $request,
                 $alerte,
@@ -1256,10 +1502,14 @@ class AlerteController extends Controller
         $request =
             request();
 
+
         $user =
             $request->user();
 
-        if (!$user->isAmbulancier()) {
+
+        if (
+            !$user->isAmbulancier()
+        ) {
             return $this->errorResponse(
                 $request,
                 'Seuls les ambulanciers peuvent démarrer une intervention.',
@@ -1267,8 +1517,12 @@ class AlerteController extends Controller
             );
         }
 
+
         $alerte =
-            Alerte::findOrFail($id);
+            Alerte::findOrFail(
+                $id
+            );
+
 
         $intervention =
             $this->trouverInterventionActive(
@@ -1276,7 +1530,10 @@ class AlerteController extends Controller
                 $user
             );
 
-        if (!$intervention) {
+
+        if (
+            !$intervention
+        ) {
             return $this->errorResponse(
                 $request,
                 'Aucune intervention active trouvée.',
@@ -1284,7 +1541,9 @@ class AlerteController extends Controller
             );
         }
 
+
         try {
+
             $intervention =
                 $this
                     ->interventionService
@@ -1292,6 +1551,7 @@ class AlerteController extends Controller
                         $intervention,
                         $user
                     );
+
 
             return $this->legacySuccessResponse(
                 $request,
@@ -1301,6 +1561,7 @@ class AlerteController extends Controller
             );
 
         } catch (Throwable $e) {
+
             return $this->legacyExceptionResponse(
                 $request,
                 $alerte,
@@ -1320,10 +1581,14 @@ class AlerteController extends Controller
         $request =
             request();
 
+
         $user =
             $request->user();
 
-        if (!$user->isAmbulancier()) {
+
+        if (
+            !$user->isAmbulancier()
+        ) {
             return $this->errorResponse(
                 $request,
                 'Seuls les ambulanciers peuvent effectuer cette action.',
@@ -1331,8 +1596,12 @@ class AlerteController extends Controller
             );
         }
 
+
         $alerte =
-            Alerte::findOrFail($id);
+            Alerte::findOrFail(
+                $id
+            );
+
 
         $intervention =
             $this->trouverInterventionActive(
@@ -1340,7 +1609,10 @@ class AlerteController extends Controller
                 $user
             );
 
-        if (!$intervention) {
+
+        if (
+            !$intervention
+        ) {
             return $this->errorResponse(
                 $request,
                 'Aucune intervention active trouvée.',
@@ -1348,7 +1620,9 @@ class AlerteController extends Controller
             );
         }
 
+
         try {
+
             $intervention =
                 $this
                     ->interventionService
@@ -1356,6 +1630,7 @@ class AlerteController extends Controller
                         $intervention,
                         $user
                     );
+
 
             return $this->legacySuccessResponse(
                 $request,
@@ -1365,6 +1640,7 @@ class AlerteController extends Controller
             );
 
         } catch (Throwable $e) {
+
             return $this->legacyExceptionResponse(
                 $request,
                 $alerte,
@@ -1386,9 +1662,11 @@ class AlerteController extends Controller
         $user =
             $request->user();
 
+
         if (
             !$user->isAmbulancier()
-            && !$user->isAdmin()
+            &&
+            !$user->isAdmin()
         ) {
             return response()->json([
                 'success' =>
@@ -1399,28 +1677,34 @@ class AlerteController extends Controller
             ], 403);
         }
 
+
         $alerte =
-            Alerte::findOrFail($id);
+            Alerte::findOrFail(
+                $id
+            );
+
 
         $statut =
-            $request->input('statut');
+            $request->input(
+                'statut'
+            );
+
 
         try {
-            /*
-             * Annulation.
-             */
-            if ($statut === 'annulee') {
+
+            if (
+                $statut === 'annulee'
+            ) {
                 return $this->annulerDepuisAlerte(
                     $request,
                     $alerte
                 );
             }
 
-            /*
-             * Les transitions opérationnelles
-             * appartiennent à l'ambulancier affecté.
-             */
-            if (!$user->isAmbulancier()) {
+
+            if (
+                !$user->isAmbulancier()
+            ) {
                 return response()->json([
                     'success' =>
                         false,
@@ -1430,13 +1714,17 @@ class AlerteController extends Controller
                 ], 403);
             }
 
+
             $intervention =
                 $this->trouverInterventionActive(
                     $alerte,
                     $user
                 );
 
-            if (!$intervention) {
+
+            if (
+                !$intervention
+            ) {
                 return response()->json([
                     'success' =>
                         false,
@@ -1446,54 +1734,49 @@ class AlerteController extends Controller
                 ], 422);
             }
 
-            /*
-             * InterventionService diffuse lui-même
-             * les changements en temps réel.
-             */
-            $intervention = match ($statut) {
-                'recue' =>
-                    $this
-                        ->interventionService
-                        ->accepter(
-                            $intervention,
-                            $user
+
+            $intervention =
+                match (
+                    $statut
+                ) {
+                    'recue' =>
+                        $this
+                            ->interventionService
+                            ->accepter(
+                                $intervention,
+                                $user
+                            ),
+
+                    'en_route' =>
+                        $this
+                            ->interventionService
+                            ->demarrer(
+                                $intervention,
+                                $user
+                            ),
+
+                    'arrivee' =>
+                        $this
+                            ->interventionService
+                            ->arriverSurPlace(
+                                $intervention,
+                                $user
+                            ),
+
+                    'terminee' =>
+                        $this
+                            ->interventionService
+                            ->terminer(
+                                $intervention,
+                                $user
+                            ),
+
+                    default =>
+                        throw new RuntimeException(
+                            'Statut non pris en charge par le workflow V2.'
                         ),
+                };
 
-                'en_route' =>
-                    $this
-                        ->interventionService
-                        ->demarrer(
-                            $intervention,
-                            $user
-                        ),
-
-                'arrivee' =>
-                    $this
-                        ->interventionService
-                        ->arriverSurPlace(
-                            $intervention,
-                            $user
-                        ),
-
-                'terminee' =>
-                    $this
-                        ->interventionService
-                        ->terminer(
-                            $intervention,
-                            $user
-                        ),
-
-                default =>
-                    throw new RuntimeException(
-                        'Statut non pris en charge par le workflow V2.'
-                    ),
-            };
-
-            /*
-             * PAS de broadcast ici.
-             *
-             * Sinon chaque action serait envoyée deux fois.
-             */
 
             return response()->json([
                 'success' =>
@@ -1504,6 +1787,7 @@ class AlerteController extends Controller
             ]);
 
         } catch (Throwable $e) {
+
             Log::warning(
                 'Erreur route legacy updateStatut',
                 [
@@ -1517,6 +1801,7 @@ class AlerteController extends Controller
                         $e->getMessage(),
                 ]
             );
+
 
             return response()->json([
                 'success' =>
@@ -1539,10 +1824,14 @@ class AlerteController extends Controller
         $request =
             request();
 
+
         $user =
             $request->user();
 
-        if (!$user->isAmbulancier()) {
+
+        if (
+            !$user->isAmbulancier()
+        ) {
             return $this->errorResponse(
                 $request,
                 'Seuls les ambulanciers peuvent terminer une intervention.',
@@ -1550,8 +1839,12 @@ class AlerteController extends Controller
             );
         }
 
+
         $alerte =
-            Alerte::findOrFail($id);
+            Alerte::findOrFail(
+                $id
+            );
+
 
         $intervention =
             $this->trouverInterventionActive(
@@ -1559,7 +1852,10 @@ class AlerteController extends Controller
                 $user
             );
 
-        if (!$intervention) {
+
+        if (
+            !$intervention
+        ) {
             return $this->errorResponse(
                 $request,
                 'Aucune intervention active trouvée.',
@@ -1567,7 +1863,9 @@ class AlerteController extends Controller
             );
         }
 
+
         try {
+
             $intervention =
                 $this
                     ->interventionService
@@ -1575,6 +1873,7 @@ class AlerteController extends Controller
                         $intervention,
                         $user
                     );
+
 
             return $this->legacySuccessResponse(
                 $request,
@@ -1584,6 +1883,7 @@ class AlerteController extends Controller
             );
 
         } catch (Throwable $e) {
+
             return $this->legacyExceptionResponse(
                 $request,
                 $alerte,
@@ -1603,7 +1903,10 @@ class AlerteController extends Controller
         Request $request
     ) {
         $alerte =
-            Alerte::findOrFail($id);
+            Alerte::findOrFail(
+                $id
+            );
+
 
         return $this->annulerDepuisAlerte(
             $request,
@@ -1621,29 +1924,30 @@ class AlerteController extends Controller
         Builder $query,
         User $user
     ): Builder {
-        /*
-         * Administrateur :
-         * accès complet.
-         */
-        if ($user->isAdmin()) {
+        if (
+            $user->isAdmin()
+        ) {
             return $query;
         }
 
-        /*
-         * Étudiant :
-         *
-         * - alerte créée par lui ;
-         * - ou alerte créée pour lui par un administrateur.
-         */
-        if ($user->isEtudiant()) {
-            if (!$user->etudiant) {
+
+        if (
+            $user->isEtudiant()
+        ) {
+            if (
+                !$user->etudiant
+            ) {
                 return $query->whereRaw(
                     '1 = 0'
                 );
             }
 
+
             $etudiantId =
-                $user->etudiant->id;
+                $user
+                    ->etudiant
+                    ->id;
+
 
             return $query->where(
                 function ($query) use (
@@ -1663,13 +1967,10 @@ class AlerteController extends Controller
             );
         }
 
-        /*
-         * Ambulancier :
-         *
-         * uniquement les alertes associées
-         * à ses interventions.
-         */
-        if ($user->isAmbulancier()) {
+
+        if (
+            $user->isAmbulancier()
+        ) {
             return $query->whereHas(
                 'interventions',
                 function ($query) use (
@@ -1683,9 +1984,7 @@ class AlerteController extends Controller
             );
         }
 
-        /*
-         * Aucun autre rôle.
-         */
+
         return $query->whereRaw(
             '1 = 0'
         );
@@ -1693,7 +1992,7 @@ class AlerteController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | VÉRIFIER L'ACCÈS À UNE ALERTE
+    | ACCÈS À UNE ALERTE
     |--------------------------------------------------------------------------
     */
 
@@ -1701,26 +2000,47 @@ class AlerteController extends Controller
         User $user,
         Alerte $alerte
     ): bool {
-        if ($user->isAdmin()) {
+        if (
+            $user->isAdmin()
+        ) {
             return true;
         }
 
-        if ($user->isEtudiant()) {
-            if (!$user->etudiant) {
+
+        if (
+            $user->isEtudiant()
+        ) {
+            if (
+                !$user->etudiant
+            ) {
                 return false;
             }
 
+
             return
-                (int) $alerte->demandeur_user_id
-                    === (int) $user->id
+                (int)
+                $alerte
+                    ->demandeur_user_id
+                ===
+                (int)
+                $user->id
 
                 ||
 
-                (int) $alerte->victime_etudiant_id
-                    === (int) $user->etudiant->id;
+                (int)
+                $alerte
+                    ->victime_etudiant_id
+                ===
+                (int)
+                $user
+                    ->etudiant
+                    ->id;
         }
 
-        if ($user->isAmbulancier()) {
+
+        if (
+            $user->isAmbulancier()
+        ) {
             return $alerte
                 ->interventions()
                 ->where(
@@ -1729,6 +2049,7 @@ class AlerteController extends Controller
                 )
                 ->exists();
         }
+
 
         return false;
     }
@@ -1747,17 +2068,12 @@ class AlerteController extends Controller
             function ($query) use (
                 $niveau
             ) {
-                /*
-                 * Niveau évalué prioritaire.
-                 */
                 $query->where(
                     'niveau_evalue',
                     $niveau
                 );
 
-                /*
-                 * Sinon niveau signalé.
-                 */
+
                 $query->orWhere(
                     function ($query) use (
                         $niveau
@@ -1773,10 +2089,7 @@ class AlerteController extends Controller
                     }
                 );
 
-                /*
-                 * Compatibilité anciennes alertes :
-                 * ni niveau évalué ni niveau signalé.
-                 */
+
                 $query->orWhere(
                     function ($query) use (
                         $niveau
@@ -1808,16 +2121,12 @@ class AlerteController extends Controller
         Request $request,
         User $user
     ): ?Etudiant {
-        /*
-         * Étudiant connecté :
-         * sa propre fiche étudiant.
-         */
-        if ($user->isEtudiant()) {
-            /*
-             * Compatibilité avec les anciens comptes
-             * ne possédant pas encore de fiche étudiant.
-             */
-            if (!$user->etudiant) {
+        if (
+            $user->isEtudiant()
+        ) {
+            if (
+                !$user->etudiant
+            ) {
                 $nameParts =
                     preg_split(
                         '/\s+/',
@@ -1827,13 +2136,18 @@ class AlerteController extends Controller
                         2
                     );
 
+
                 $prenom =
                     $nameParts[0]
-                    ?? 'Étudiant';
+                    ??
+                    'Étudiant';
+
 
                 $nom =
                     $nameParts[1]
-                    ?? 'Inconnu';
+                    ??
+                    'Inconnu';
+
 
                 $etudiant =
                     Etudiant::create([
@@ -1861,22 +2175,23 @@ class AlerteController extends Controller
                             $user->email,
                     ]);
 
+
                 $user->setRelation(
                     'etudiant',
                     $etudiant
                 );
             }
 
-            return $user->etudiant;
+
+            return $user
+                ->etudiant;
         }
 
-        /*
-         * Administrateur :
-         * étudiant sélectionné explicitement.
-         */
+
         if (
             $user->isAdmin()
-            && $request->filled(
+            &&
+            $request->filled(
                 'etudiant_id'
             )
         ) {
@@ -1886,6 +2201,7 @@ class AlerteController extends Controller
                 )
             );
         }
+
 
         return null;
     }
@@ -1903,12 +2219,15 @@ class AlerteController extends Controller
         if (
             $demandeur->isEtudiant()
             &&
-            (int) $demandeur->id
-                ===
-            (int) $victime->user_id
+            (int)
+            $demandeur->id
+            ===
+            (int)
+            $victime->user_id
         ) {
             return 'soi_meme';
         }
+
 
         return 'autre_etudiant';
     }
@@ -1928,15 +2247,21 @@ class AlerteController extends Controller
                 ->interventions()
                 ->actives();
 
-        if ($ambulancier) {
+
+        if (
+            $ambulancier
+        ) {
             $query->where(
                 'ambulancier_user_id',
                 $ambulancier->id
             );
         }
 
+
         return $query
-            ->latest('affectee_at')
+            ->latest(
+                'affectee_at'
+            )
             ->first();
     }
 
@@ -1953,16 +2278,14 @@ class AlerteController extends Controller
         $user =
             $request->user();
 
+
         $intervention =
             null;
 
-        /*
-        |--------------------------------------------------------------------------
-        | ÉTUDIANT
-        |--------------------------------------------------------------------------
-        */
 
-        if ($user->isEtudiant()) {
+        if (
+            $user->isEtudiant()
+        ) {
             if (
                 !$this->utilisateurPeutVoirAlerte(
                     $user,
@@ -1976,57 +2299,41 @@ class AlerteController extends Controller
                 );
             }
 
+
             $intervention =
                 $this->trouverInterventionActive(
                     $alerte
                 );
-        }
 
-        /*
-        |--------------------------------------------------------------------------
-        | AMBULANCIER
-        |--------------------------------------------------------------------------
-        |
-        | IMPORTANT :
-        |
-        | uniquement SON intervention active.
-        |
-        | Un ambulancier ayant refusé précédemment
-        | ne peut donc pas annuler l'intervention
-        | réaffectée à quelqu'un d'autre.
-        |
-        */
-
-        elseif ($user->isAmbulancier()) {
+        } elseif (
+            $user->isAmbulancier()
+        ) {
             $intervention =
                 $this->trouverInterventionActive(
                     $alerte,
                     $user
                 );
 
-            if (!$intervention) {
+
+            if (
+                !$intervention
+            ) {
                 return $this->errorResponse(
                     $request,
                     'Aucune intervention active de cette alerte ne vous est affectée.',
                     403
                 );
             }
-        }
 
-        /*
-        |--------------------------------------------------------------------------
-        | ADMINISTRATEUR
-        |--------------------------------------------------------------------------
-        */
-
-        elseif ($user->isAdmin()) {
+        } elseif (
+            $user->isAdmin()
+        ) {
             $intervention =
                 $this->trouverInterventionActive(
                     $alerte
                 );
-        }
 
-        else {
+        } else {
             return $this->errorResponse(
                 $request,
                 'Accès non autorisé.',
@@ -2034,11 +2341,6 @@ class AlerteController extends Controller
             );
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | MOTIF
-        |--------------------------------------------------------------------------
-        */
 
         $motif =
             trim(
@@ -2052,29 +2354,20 @@ class AlerteController extends Controller
                 )
             );
 
-        if ($motif === '') {
+
+        if (
+            $motif === ''
+        ) {
             $motif =
                 'Annulation demandée par l’utilisateur.';
         }
 
-        try {
-            /*
-            |--------------------------------------------------------------------------
-            | INTERVENTION EXISTANTE
-            |--------------------------------------------------------------------------
-            |
-            | InterventionService prend alors en charge :
-            |
-            | - intervention ;
-            | - ambulance ;
-            | - alerte ;
-            | - notification ;
-            | - audit ;
-            | - Pusher.
-            |
-            */
 
-            if ($intervention) {
+        try {
+
+            if (
+                $intervention
+            ) {
                 $this
                     ->interventionService
                     ->annuler(
@@ -2083,19 +2376,12 @@ class AlerteController extends Controller
                         $motif
                     );
 
-                $alerte->refresh();
-            }
 
-            /*
-            |--------------------------------------------------------------------------
-            | AUCUNE INTERVENTION
-            |--------------------------------------------------------------------------
-            |
-            | L'alerte peut être annulée directement.
-            |
-            */
+                $alerte
+                    ->refresh();
 
-            else {
+            } else {
+
                 if (
                     !$this
                         ->alerteWorkflowService
@@ -2109,6 +2395,7 @@ class AlerteController extends Controller
                     );
                 }
 
+
                 $alerte =
                     $this
                         ->alerteWorkflowService
@@ -2118,27 +2405,19 @@ class AlerteController extends Controller
                         )
                         ->refresh();
 
-                /*
-                 * Ici uniquement, aucune InterventionService
-                 * n'a pu diffuser l'événement.
-                 *
-                 * Le Controller doit donc diffuser
-                 * l'annulation directe de l'alerte.
-                 */
+
                 $this->broadcastAlerteDirecte(
                     $alerte
                 );
             }
 
-            /*
-            |--------------------------------------------------------------------------
-            | RÉPONSE
-            |--------------------------------------------------------------------------
-            */
 
             if (
                 $request->expectsJson()
-                || $request->is('api/*')
+                ||
+                $request->is(
+                    'api/*'
+                )
             ) {
                 return response()->json([
                     'success' =>
@@ -2152,6 +2431,7 @@ class AlerteController extends Controller
                 ]);
             }
 
+
             return redirect()
                 ->route(
                     'alertes.index'
@@ -2164,6 +2444,7 @@ class AlerteController extends Controller
                 );
 
         } catch (Throwable $e) {
+
             Log::warning(
                 'Erreur annulation alerte',
                 [
@@ -2178,6 +2459,7 @@ class AlerteController extends Controller
                 ]
             );
 
+
             return $this->errorResponse(
                 $request,
                 $e->getMessage(),
@@ -2188,15 +2470,8 @@ class AlerteController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | TEMPS MOYEN DE RÉPONSE V2
+    | TEMPS MOYEN DE RÉPONSE
     |--------------------------------------------------------------------------
-    |
-    | Création de l'alerte ->
-    | première affectation d'une ambulance.
-    |
-    | On utilise interventions.affectee_at
-    | plutôt qu'un ancien champ de l'alerte.
-    |
     */
 
     private function calculerTempsMoyenReponseV2(
@@ -2220,9 +2495,13 @@ class AlerteController extends Controller
                     'date_heure',
                 ]);
 
-        if ($alertes->isEmpty()) {
+
+        if (
+            $alertes->isEmpty()
+        ) {
             return null;
         }
+
 
         $dureesSecondes =
             $alertes
@@ -2235,14 +2514,19 @@ class AlerteController extends Controller
                                 ->interventions
                                 ->first();
 
+
                         if (
                             !$premiereIntervention
-                            || !$premiereIntervention
+                            ||
+                            !$premiereIntervention
                                 ->affectee_at
-                            || !$alerte->date_heure
+                            ||
+                            !$alerte
+                                ->date_heure
                         ) {
                             return null;
                         }
+
 
                         return $alerte
                             ->date_heure
@@ -2257,12 +2541,17 @@ class AlerteController extends Controller
                         $value !== null
                 );
 
-        if ($dureesSecondes->isEmpty()) {
+
+        if (
+            $dureesSecondes->isEmpty()
+        ) {
             return null;
         }
 
+
         return round(
-            $dureesSecondes->average()
+            $dureesSecondes
+                ->average()
             / 60,
             2
         );
@@ -2270,12 +2559,8 @@ class AlerteController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | TEMPS MOYEN D'INTERVENTION V2
+    | TEMPS MOYEN D'INTERVENTION
     |--------------------------------------------------------------------------
-    |
-    | Création de l'alerte ->
-    | fin de l'intervention terminée.
-    |
     */
 
     private function calculerTempsMoyenInterventionV2(
@@ -2307,9 +2592,13 @@ class AlerteController extends Controller
                     'date_heure',
                 ]);
 
-        if ($alertes->isEmpty()) {
+
+        if (
+            $alertes->isEmpty()
+        ) {
             return null;
         }
+
 
         $dureesSecondes =
             $alertes
@@ -2322,14 +2611,19 @@ class AlerteController extends Controller
                                 ->interventions
                                 ->first();
 
+
                         if (
                             !$interventionTerminee
-                            || !$interventionTerminee
+                            ||
+                            !$interventionTerminee
                                 ->terminee_at
-                            || !$alerte->date_heure
+                            ||
+                            !$alerte
+                                ->date_heure
                         ) {
                             return null;
                         }
+
 
                         return $alerte
                             ->date_heure
@@ -2344,12 +2638,17 @@ class AlerteController extends Controller
                         $value !== null
                 );
 
-        if ($dureesSecondes->isEmpty()) {
+
+        if (
+            $dureesSecondes->isEmpty()
+        ) {
             return null;
         }
 
+
         return round(
-            $dureesSecondes->average()
+            $dureesSecondes
+                ->average()
             / 60,
             2
         );
@@ -2357,13 +2656,14 @@ class AlerteController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | GÉNÉRATION RÉFÉRENCE ALERTE
+    | RÉFÉRENCE ALERTE
     |--------------------------------------------------------------------------
     */
 
     private function genererReferenceAlerte(): string
     {
         do {
+
             $reference =
                 'ALT-'
                 . now()->format(
@@ -2389,12 +2689,13 @@ class AlerteController extends Controller
                 ->exists()
         );
 
+
         return $reference;
     }
 
     /*
     |--------------------------------------------------------------------------
-    | BROADCAST : NOUVELLE ALERTE
+    | BROADCAST NOUVELLE ALERTE
     |--------------------------------------------------------------------------
     */
 
@@ -2403,6 +2704,7 @@ class AlerteController extends Controller
         User $user
     ): void {
         try {
+
             broadcast(
                 new NouvelleAlerteEvent(
                     $alerte
@@ -2410,10 +2712,7 @@ class AlerteController extends Controller
             );
 
         } catch (Throwable $e) {
-            /*
-             * Pusher ne doit jamais empêcher
-             * l'enregistrement d'une urgence.
-             */
+
             Log::warning(
                 'Broadcast nouvelle alerte impossible',
                 [
@@ -2432,29 +2731,24 @@ class AlerteController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | BROADCAST DIRECT D'UNE ALERTE
+    | BROADCAST DIRECT
     |--------------------------------------------------------------------------
-    |
-    | À utiliser UNIQUEMENT lorsqu'aucun service d'intervention
-    | n'a déjà diffusé l'événement.
-    |
-    | Exemple :
-    |
-    | alerte annulée avant qu'une intervention existe.
-    |
     */
 
     private function broadcastAlerteDirecte(
         Alerte $alerte
     ): void {
         try {
+
             broadcast(
                 new StatutAlerteChangeEvent(
-                    $alerte->refresh()
+                    $alerte
+                        ->refresh()
                 )
             );
 
         } catch (Throwable $e) {
+
             Log::warning(
                 'Broadcast direct statut alerte impossible',
                 [
@@ -2473,7 +2767,7 @@ class AlerteController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | RÉPONSE LEGACY RÉUSSIE
+    | LEGACY SUCCESS
     |--------------------------------------------------------------------------
     */
 
@@ -2483,20 +2777,16 @@ class AlerteController extends Controller
         Intervention $intervention,
         string $message
     ) {
-        /*
-         * IMPORTANT :
-         *
-         * AUCUN broadcast ici.
-         *
-         * InterventionService vient déjà de diffuser
-         * la transition.
-         */
+        $alerte
+            ->refresh();
 
-        $alerte->refresh();
 
         if (
             $request->expectsJson()
-            || $request->is('api/*')
+            ||
+            $request->is(
+                'api/*'
+            )
         ) {
             return response()->json([
                 'success' =>
@@ -2509,6 +2799,7 @@ class AlerteController extends Controller
                     $intervention,
             ]);
         }
+
 
         return redirect()
             ->route(
@@ -2523,7 +2814,7 @@ class AlerteController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | ERREUR LEGACY
+    | LEGACY EXCEPTION
     |--------------------------------------------------------------------------
     */
 
@@ -2539,12 +2830,15 @@ class AlerteController extends Controller
                     $alerte->id,
 
                 'user_id' =>
-                    $request->user()?->id,
+                    $request
+                        ->user()
+                        ?->id,
 
                 'error' =>
                     $e->getMessage(),
             ]
         );
+
 
         return $this->errorResponse(
             $request,
@@ -2555,7 +2849,7 @@ class AlerteController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | RÉPONSE D'ERREUR
+    | ERROR RESPONSE
     |--------------------------------------------------------------------------
     */
 
@@ -2566,7 +2860,10 @@ class AlerteController extends Controller
     ) {
         if (
             $request->expectsJson()
-            || $request->is('api/*')
+            ||
+            $request->is(
+                'api/*'
+            )
         ) {
             return response()->json([
                 'success' =>
@@ -2576,6 +2873,7 @@ class AlerteController extends Controller
                     $message,
             ], $status);
         }
+
 
         return back()
             ->withErrors([
@@ -2587,7 +2885,7 @@ class AlerteController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | RÉPONSE VALIDATION
+    | VALIDATION RESPONSE
     |--------------------------------------------------------------------------
     */
 
@@ -2597,7 +2895,10 @@ class AlerteController extends Controller
     ) {
         if (
             $request->expectsJson()
-            || $request->is('api/*')
+            ||
+            $request->is(
+                'api/*'
+            )
         ) {
             return response()->json([
                 'success' =>
@@ -2610,6 +2911,7 @@ class AlerteController extends Controller
                     $errors,
             ], 422);
         }
+
 
         return back()
             ->withErrors(

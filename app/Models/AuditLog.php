@@ -7,6 +7,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class AuditLog extends Model
 {
+    /*
+    |--------------------------------------------------------------------------
+    | CONFIGURATION
+    |--------------------------------------------------------------------------
+    */
+
     protected $table = 'audit_logs';
 
     public $timestamps = false;
@@ -32,10 +38,27 @@ class AuditLog extends Model
         ];
     }
 
+
+    /*
+    |--------------------------------------------------------------------------
+    | RELATIONS
+    |--------------------------------------------------------------------------
+    */
+
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(
+            User::class,
+            'user_id'
+        );
     }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | SCOPES
+    |--------------------------------------------------------------------------
+    */
 
     public function scopeAction(
         $query,
@@ -46,6 +69,7 @@ class AuditLog extends Model
             $action
         );
     }
+
 
     public function scopeEntity(
         $query,
@@ -67,6 +91,7 @@ class AuditLog extends Model
         return $query;
     }
 
+
     public function scopePeriode(
         $query,
         $debut,
@@ -74,13 +99,28 @@ class AuditLog extends Model
     ) {
         return $query->whereBetween(
             'created_at',
-            [$debut, $fin]
+            [
+                $debut,
+                $fin,
+            ]
         );
     }
 
-    /**
-     * Helper pour enregistrer facilement une action.
-     */
+
+    /*
+    |--------------------------------------------------------------------------
+    | ENREGISTREMENT D'UNE ACTION
+    |--------------------------------------------------------------------------
+    |
+    | Cette méthode constitue le point d'entrée commun du journal métier.
+    |
+    | - une action HTTP conserve l'IP et le User-Agent ;
+    | - une commande Artisan / tâche automatique ne possède pas forcément
+    |   de requête HTTP et peut donc produire IP/User-Agent NULL ;
+    | - user_id peut également être NULL pour une action système.
+    |--------------------------------------------------------------------------
+    */
+
     public static function enregistrer(
         string $action,
         string $entityType,
@@ -89,15 +129,20 @@ class AuditLog extends Model
         ?array $newValues = null,
         ?User $user = null
     ): self {
+        $request = app()->runningInConsole()
+            ? null
+            : request();
+
         return self::create([
             'user_id' =>
-                $user?->id ?? auth()->id(),
+                $user?->id
+                ?? auth()->id(),
 
             'action' =>
-                $action,
+                trim($action),
 
             'entity_type' =>
-                $entityType,
+                trim($entityType),
 
             'entity_id' =>
                 $entityId,
@@ -109,10 +154,10 @@ class AuditLog extends Model
                 $newValues,
 
             'ip_address' =>
-                request()?->ip(),
+                $request?->ip(),
 
             'user_agent' =>
-                request()?->userAgent(),
+                $request?->userAgent(),
 
             'created_at' =>
                 now(),

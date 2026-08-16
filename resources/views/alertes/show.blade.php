@@ -2,7 +2,11 @@
 
 @extends('layouts.app')
 
-@section('title', 'Suivi de l\'alerte ' . ($alerte->reference ?? '#' . $alerte->id))
+@section(
+    'title',
+    'Suivi de l\'alerte '
+    . ($alerte->reference ?? '#' . $alerte->id)
+)
 
 @php
     /*
@@ -17,60 +21,155 @@
     $isAmbulancier = $user->isAmbulancier();
     $isAdmin = $user->isAdmin();
 
+
     /*
      * Le contrôleur charge déjà les interventions
      * de la plus récente à la plus ancienne.
      */
-    $interventions = $alerte->interventions ?? collect();
+    $interventions =
+        $alerte->interventions
+        ?? collect();
+
 
     /*
-     * Intervention active si elle existe.
+     * Intervention active.
      */
-    $interventionActive = $interventions->first(function ($item) {
-        return $item->estActive();
-    });
+    $interventionActive =
+        $interventions->first(
+            function ($item) {
+                return $item->estActive();
+            }
+        );
+
 
     /*
-     * Sinon on affiche la dernière intervention connue
-     * pour conserver le suivi historique.
+     * À défaut d'une intervention active,
+     * conserver la dernière intervention connue
+     * pour le suivi historique.
      */
-    $intervention = $interventionActive
+    $intervention =
+        $interventionActive
         ?: $interventions->first();
 
-    $ambulance = $intervention?->ambulance;
-    $ambulancier = $intervention?->ambulancier;
+
+    $ambulance =
+        $intervention?->ambulance;
+
+    $ambulancier =
+        $intervention?->ambulancier;
+
 
     /*
-     * Niveau d'urgence réellement affiché.
+    |--------------------------------------------------------------------------
+    | STATUT DE L'ALERTE
+    |--------------------------------------------------------------------------
+    */
+
+    $statutAlerte =
+        $alerte->statut_v2
+        ?? $alerte->statut;
+
+
+    $alerteAnnulee =
+        $statutAlerte === 'annulee';
+
+
+    $alerteCloturee =
+        $statutAlerte === 'cloturee';
+
+
+    $alerteFinale =
+        in_array(
+            $statutAlerte,
+            [
+                'cloturee',
+                'annulee',
+            ],
+            true
+        );
+
+
+    /*
+     * Libellé de secours lorsque l'accesseur
+     * statut_v2_label n'est pas disponible
+     * ou retourne une valeur vide.
      */
-    $niveauUrgence = $alerte->niveau_evalue
+    $statutAlerteLabel =
+        $alerte->statut_v2_label
+        ?? match ($statutAlerte) {
+            'soumise' =>
+                'Soumise',
+
+            'validee' =>
+                'Validée',
+
+            'en_dispatch' =>
+                'Recherche des secours',
+
+            'en_attente_ressource' =>
+                'En attente d’une ressource',
+
+            'affectee' =>
+                'Équipe affectée',
+
+            'en_intervention' =>
+                'Intervention en cours',
+
+            'cloturee' =>
+                'Clôturée',
+
+            'annulee' =>
+                'Annulée',
+
+            default =>
+                ucfirst(
+                    str_replace(
+                        '_',
+                        ' ',
+                        (string) $statutAlerte
+                    )
+                ),
+        };
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | NIVEAU D'URGENCE
+    |--------------------------------------------------------------------------
+    */
+
+    $niveauUrgence =
+        $alerte->niveau_evalue
         ?: $alerte->niveau_signale
         ?: $alerte->niveau_urgence
         ?: 'normale';
 
+
     /*
-     * L'ambulancier connecté ne peut agir que sur
-     * l'intervention qui lui est réellement affectée.
-     */
+    |--------------------------------------------------------------------------
+    | DROIT DE PILOTAGE INTERVENTION
+    |--------------------------------------------------------------------------
+    */
+
     $peutPiloterIntervention =
         $isAmbulancier
-        && $interventionActive
-        && $interventionActive->ambulancier_user_id === $user->id;
+        &&
+        $interventionActive
+        &&
+        $interventionActive->ambulancier_user_id
+            ===
+            $user->id;
+
 
     /*
-     * L'étudiant peut demander l'annulation tant que
-     * l'alerte n'est pas finale.
-     */
-    $alerteFinale = in_array(
-        $alerte->statut_v2,
-        ['cloturee', 'annulee'],
-        true
-    );
+    |--------------------------------------------------------------------------
+    | WORKFLOW INTERVENTION
+    |--------------------------------------------------------------------------
+    */
 
-    /*
-     * Statut opérationnel utilisé pour la timeline.
-     */
-    $statutIntervention = $intervention?->statut;
+    $statutIntervention =
+        $intervention?->statut;
+
 
     $workflowSteps = [
         'affectee' => 1,
@@ -82,19 +181,27 @@
         'terminee' => 7,
     ];
 
+
     $currentWorkflowStep =
-        $workflowSteps[$statutIntervention] ?? 0;
+        $workflowSteps[
+            $statutIntervention
+        ]
+        ?? 0;
+
 
     /*
-     * Intervention refusée/annulée :
-     * le workflow visuel courant ne doit pas prétendre
-     * qu'elle est arrivée plus loin.
+     * Une intervention refusée ou annulée
+     * n'est pas présentée comme ayant progressé.
      */
     if (
         $intervention
-        && in_array(
+        &&
+        in_array(
             $intervention->statut,
-            ['refusee', 'annulee'],
+            [
+                'refusee',
+                'annulee',
+            ],
             true
         )
     ) {
@@ -109,6 +216,7 @@
     rel="stylesheet"
     href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
 />
+
 
 <style>
     /*
@@ -250,9 +358,6 @@
 
         background:
             rgba(220, 38, 38, .25);
-
-        filter:
-            blur(2px);
     }
 
     .tracking-hero::after {
@@ -283,7 +388,6 @@
         gap: 7px;
 
         padding: 7px 13px;
-
         margin-bottom: 14px;
 
         border:
@@ -323,8 +427,7 @@
         color:
             rgba(255, 255, 255, .72);
 
-        font-size:
-            .95rem;
+        font-size: .95rem;
     }
 
     .hero-back {
@@ -332,8 +435,7 @@
         align-items: center;
         gap: 7px;
 
-        padding:
-            9px 14px;
+        padding: 9px 14px;
 
         border-radius: 999px;
 
@@ -384,8 +486,7 @@
         align-items: center;
         gap: 7px;
 
-        padding:
-            8px 13px;
+        padding: 8px 13px;
 
         border-radius: 999px;
 
@@ -405,21 +506,21 @@
     }
 
     .status-chip-critical {
-        color: #fff;
+        color: white;
 
         background:
             rgba(220, 38, 38, .82);
     }
 
     .status-chip-high {
-        color: #fff;
+        color: white;
 
         background:
             rgba(217, 119, 6, .85);
     }
 
     .status-chip-normal {
-        color: #fff;
+        color: white;
 
         background:
             rgba(5, 150, 105, .78);
@@ -490,11 +591,11 @@
         justify-content: space-between;
         gap: 12px;
 
-        padding:
-            18px 20px;
+        padding: 18px 20px;
 
         border-bottom:
-            1px solid var(--v2-border);
+            1px solid
+            var(--v2-border);
     }
 
     .v2-card-title {
@@ -510,8 +611,7 @@
     }
 
     .v2-card-body {
-        padding:
-            22px;
+        padding: 22px;
     }
 
 
@@ -525,13 +625,10 @@
         position: relative;
         overflow: hidden;
 
-        padding:
-            25px;
-
+        padding: 25px;
         margin-bottom: 20px;
 
-        border-radius:
-            20px;
+        border-radius: 20px;
 
         background:
             linear-gradient(
@@ -540,8 +637,18 @@
                 #ffffff
             );
 
-        border:
-            1px solid #dbeafe;
+        border: 1px solid #dbeafe;
+    }
+
+    .primary-state-card.cancelled {
+        background:
+            linear-gradient(
+                135deg,
+                #fef2f2,
+                #ffffff
+            );
+
+        border-color: #fecaca;
     }
 
     .primary-state-card::after {
@@ -561,6 +668,11 @@
             rgba(37, 99, 235, .06);
     }
 
+    .primary-state-card.cancelled::after {
+        background:
+            rgba(220, 38, 38, .06);
+    }
+
     .state-icon {
         width: 54px;
         height: 54px;
@@ -568,8 +680,7 @@
         display: grid;
         place-items: center;
 
-        border-radius:
-            16px;
+        border-radius: 16px;
 
         margin-bottom: 15px;
 
@@ -583,6 +694,16 @@
         box-shadow:
             0 10px 30px
             rgba(37, 99, 235, .22);
+    }
+
+    .primary-state-card.cancelled
+    .state-icon {
+        background:
+            var(--v2-red);
+
+        box-shadow:
+            0 10px 30px
+            rgba(220, 38, 38, .20);
     }
 
     .state-title {
@@ -631,15 +752,13 @@
     }
 
     .metric {
-        padding:
-            15px;
+        padding: 15px;
 
         border:
             1px solid
             var(--v2-border);
 
-        border-radius:
-            15px;
+        border-radius: 15px;
 
         background:
             var(--v2-bg);
@@ -822,11 +941,9 @@
     */
 
     .ambulance-hero {
-        padding:
-            20px;
+        padding: 20px;
 
-        border-radius:
-            18px;
+        border-radius: 18px;
 
         color: white;
 
@@ -865,8 +982,7 @@
         display: grid;
         place-items: center;
 
-        border-radius:
-            15px;
+        border-radius: 15px;
 
         margin-bottom: 14px;
 
@@ -1031,15 +1147,13 @@
     }
 
     .info-box {
-        padding:
-            15px;
+        padding: 15px;
 
         border:
             1px solid
             var(--v2-border);
 
-        border-radius:
-            15px;
+        border-radius: 15px;
 
         background:
             var(--v2-bg);
@@ -1097,8 +1211,7 @@
         flex-wrap: wrap;
         gap: 13px;
 
-        padding:
-            13px 17px;
+        padding: 13px 17px;
 
         border-top:
             1px solid
@@ -1139,15 +1252,13 @@
 
         margin-top: 22px;
 
-        padding:
-            14px;
+        padding: 14px;
 
         border:
             1px solid
             rgba(226, 232, 240, .92);
 
-        border-radius:
-            20px;
+        border-radius: 20px;
 
         background:
             rgba(255, 255, 255, .94);
@@ -1204,11 +1315,9 @@
 
         border: 0;
 
-        border-radius:
-            13px;
+        border-radius: 13px;
 
-        padding:
-            11px 16px;
+        padding: 11px 16px;
 
         font-weight: 850;
         font-size: .82rem;
@@ -1222,6 +1331,12 @@
     .v2-btn:hover {
         transform:
             translateY(-2px);
+    }
+
+    .v2-btn:disabled {
+        opacity: .65;
+        cursor: not-allowed;
+        transform: none;
     }
 
     .v2-btn-primary {
@@ -1304,8 +1419,7 @@
         display: flex;
         gap: 11px;
 
-        padding:
-            10px 0;
+        padding: 10px 0;
 
         border-bottom:
             1px solid #f1f5f9;
@@ -1365,8 +1479,7 @@
 
         border: 0;
 
-        border-radius:
-            25px;
+        border-radius: 25px;
 
         box-shadow:
             0 35px 100px
@@ -1405,8 +1518,7 @@
         margin:
             0 auto 17px;
 
-        border-radius:
-            21px;
+        border-radius: 21px;
 
         font-size: 1.65rem;
     }
@@ -1438,15 +1550,13 @@
     .modal-v2-input {
         width: 100%;
 
-        padding:
-            12px 14px;
+        padding: 12px 14px;
 
         border:
             1.5px solid
             var(--v2-border);
 
-        border-radius:
-            13px;
+        border-radius: 13px;
 
         outline: 0;
 
@@ -1487,18 +1597,15 @@
 
     @media (max-width: 767.98px) {
         .tracking-hero {
-            border-radius:
-                20px;
+            border-radius: 20px;
         }
 
         .info-grid {
-            grid-template-columns:
-                1fr;
+            grid-template-columns: 1fr;
         }
 
         .info-box.full {
-            grid-column:
-                auto;
+            grid-column: auto;
         }
 
         .metric-grid {
@@ -1507,18 +1614,15 @@
         }
 
         .action-panel-inner {
-            flex-direction:
-                column;
+            flex-direction: column;
 
-            align-items:
-                stretch;
+            align-items: stretch;
         }
 
         .action-buttons {
             display: grid;
 
-            grid-template-columns:
-                1fr;
+            grid-template-columns: 1fr;
         }
 
         .action-buttons .v2-btn {
@@ -1528,8 +1632,7 @@
 
     @media (max-width: 575.98px) {
         .metric-grid {
-            grid-template-columns:
-                1fr;
+            grid-template-columns: 1fr;
         }
 
         #tracking-map {
@@ -1573,14 +1676,21 @@
 
                         <i class="bi bi-shield-check"></i>
 
-                        {{ $alerte->reference ?? 'ALERTE #' . $alerte->id }}
+                        {{
+                            $alerte->reference
+                            ?? 'ALERTE #' . $alerte->id
+                        }}
 
                     </div>
 
 
                     <h1 class="hero-title">
 
-                        @if($alerteFinale)
+                        @if($alerteAnnulee)
+
+                            Alerte annulée
+
+                        @elseif($alerteCloturee)
 
                             Intervention terminée
 
@@ -1599,9 +1709,15 @@
 
                     <p class="hero-subtitle">
 
-                        @if($alerteFinale)
+                        @if($alerteAnnulee)
 
-                            Cette alerte a atteint son état final.
+                            Cette demande de secours a été annulée.
+                            Aucune nouvelle mobilisation ne sera
+                            effectuée pour cette alerte.
+
+                        @elseif($alerteCloturee)
+
+                            Cette alerte est clôturée.
                             Vous pouvez consulter les détails
                             et l'historique de l'intervention.
 
@@ -1644,7 +1760,7 @@
                         <span class="live-dot"></span>
                     @endif
 
-                    {{ $alerte->statut_v2_label ?: ucfirst($alerte->statut_v2 ?? $alerte->statut) }}
+                    {{ $statutAlerteLabel }}
 
                 </span>
 
@@ -1680,7 +1796,11 @@
 
                     <i class="bi bi-clock"></i>
 
-                    {{ $alerte->date_heure?->format('d/m/Y H:i') }}
+                    {{
+                        $alerte->date_heure
+                            ?->format('d/m/Y H:i')
+                        ?? '—'
+                    }}
 
                 </span>
 
@@ -1707,57 +1827,93 @@
 
                 <div class="v2-card-body">
 
-                    <div class="primary-state-card">
+                    <div
+                        class="
+                            primary-state-card
+                            @if($alerteAnnulee)
+                                cancelled
+                            @endif
+                        "
+                    >
 
                         <div class="state-icon">
 
-                            @switch($statutIntervention)
+                            @if($alerteAnnulee)
 
-                                @case('affectee')
-                                    <i class="bi bi-bell-fill"></i>
-                                    @break
+                                <i class="bi bi-x-circle-fill"></i>
 
-                                @case('acceptee')
-                                    <i class="bi bi-check2-circle"></i>
-                                    @break
+                            @else
 
-                                @case('en_route')
-                                    <i class="bi bi-truck-front-fill"></i>
-                                    @break
+                                @switch($statutIntervention)
 
-                                @case('sur_place')
-                                    <i class="bi bi-geo-fill"></i>
-                                    @break
+                                    @case('affectee')
+                                        <i class="bi bi-bell-fill"></i>
+                                        @break
 
-                                @case('prise_en_charge')
-                                    <i class="bi bi-person-heart"></i>
-                                    @break
+                                    @case('acceptee')
+                                        <i class="bi bi-check2-circle"></i>
+                                        @break
 
-                                @case('en_transport')
-                                    <i class="bi bi-hospital-fill"></i>
-                                    @break
+                                    @case('en_route')
+                                        <i class="bi bi-truck-front-fill"></i>
+                                        @break
 
-                                @case('terminee')
-                                    <i class="bi bi-check-circle-fill"></i>
-                                    @break
+                                    @case('sur_place')
+                                        <i class="bi bi-geo-fill"></i>
+                                        @break
 
-                                @default
-                                    <i class="bi bi-radar"></i>
+                                    @case('prise_en_charge')
+                                        <i class="bi bi-person-heart"></i>
+                                        @break
 
-                            @endswitch
+                                    @case('en_transport')
+                                        <i class="bi bi-hospital-fill"></i>
+                                        @break
+
+                                    @case('terminee')
+                                        <i class="bi bi-check-circle-fill"></i>
+                                        @break
+
+                                    @case('annulee')
+                                        <i class="bi bi-x-circle-fill"></i>
+                                        @break
+
+                                    @case('refusee')
+                                        <i class="bi bi-arrow-repeat"></i>
+                                        @break
+
+                                    @default
+                                        <i class="bi bi-radar"></i>
+
+                                @endswitch
+
+                            @endif
 
                         </div>
 
 
                         <div class="state-title">
 
-                            @if(!$intervention)
+                            @if($alerteAnnulee)
+
+                                Alerte annulée
+
+                            @elseif(!$intervention)
 
                                 Recherche d'une ambulance
 
                             @else
 
-                                {{ $intervention->statut_label }}
+                                {{
+                                    $intervention->statut_label
+                                    ?? ucfirst(
+                                        str_replace(
+                                            '_',
+                                            ' ',
+                                            $intervention->statut
+                                        )
+                                    )
+                                }}
 
                             @endif
 
@@ -1766,89 +1922,99 @@
 
                         <p class="state-description">
 
-                            @switch($statutIntervention)
+                            @if($alerteAnnulee)
 
-                                @case('affectee')
+                                Cette alerte a été annulée.
+                                Les secours ne sont plus recherchés
+                                pour cette demande.
 
-                                    Une ambulance et un ambulancier
-                                    ont été sélectionnés.
-                                    L'équipe doit maintenant confirmer
-                                    l'intervention.
+                            @else
 
-                                    @break
+                                @switch($statutIntervention)
 
+                                    @case('affectee')
 
-                                @case('acceptee')
+                                        Une ambulance et un ambulancier
+                                        ont été sélectionnés.
+                                        L'équipe doit maintenant confirmer
+                                        l'intervention.
 
-                                    L'ambulancier a accepté
-                                    l'intervention.
-                                    Le départ est en préparation.
-
-                                    @break
-
-
-                                @case('en_route')
-
-                                    L'ambulance est actuellement
-                                    en route vers le lieu de l'urgence.
-
-                                    @break
+                                        @break
 
 
-                                @case('sur_place')
+                                    @case('acceptee')
 
-                                    L'équipe de secours est arrivée
-                                    sur place.
+                                        L'ambulancier a accepté
+                                        l'intervention.
+                                        Le départ est en préparation.
 
-                                    @break
-
-
-                                @case('prise_en_charge')
-
-                                    La victime est actuellement
-                                    prise en charge par l'équipe.
-
-                                    @break
+                                        @break
 
 
-                                @case('en_transport')
+                                    @case('en_route')
 
-                                    La victime est actuellement
-                                    transportée.
+                                        L'ambulance est actuellement
+                                        en route vers le lieu de l'urgence.
 
-                                    @break
-
-
-                                @case('terminee')
-
-                                    L'intervention est terminée.
-
-                                    @break
+                                        @break
 
 
-                                @case('refusee')
+                                    @case('sur_place')
 
-                                    Cette affectation a été refusée.
-                                    Une autre ressource peut être
-                                    recherchée automatiquement.
+                                        L'équipe de secours est arrivée
+                                        sur place.
 
-                                    @break
-
-
-                                @case('annulee')
-
-                                    Cette intervention a été annulée.
-
-                                    @break
+                                        @break
 
 
-                                @default
+                                    @case('prise_en_charge')
 
-                                    Votre alerte est enregistrée.
-                                    Recherche automatique
-                                    d'une ressource disponible.
+                                        La victime est actuellement
+                                        prise en charge par l'équipe.
 
-                            @endswitch
+                                        @break
+
+
+                                    @case('en_transport')
+
+                                        La victime est actuellement
+                                        transportée.
+
+                                        @break
+
+
+                                    @case('terminee')
+
+                                        L'intervention est terminée.
+
+                                        @break
+
+
+                                    @case('refusee')
+
+                                        Cette affectation a été refusée.
+                                        Une autre ressource peut être
+                                        recherchée automatiquement.
+
+                                        @break
+
+
+                                    @case('annulee')
+
+                                        Cette intervention a été annulée.
+
+                                        @break
+
+
+                                    @default
+
+                                        Votre alerte est enregistrée.
+                                        Recherche automatique
+                                        d'une ressource disponible.
+
+                                @endswitch
+
+                            @endif
 
                         </p>
 
@@ -1859,404 +2025,487 @@
                     {{-- MÉTRIQUES --}}
                     {{-- ========================================= --}}
 
-                    <div class="metric-grid">
+                    @if(!$alerteAnnulee || $intervention)
 
-                        <div class="metric">
+                        <div class="metric-grid">
 
-                            <span class="metric-label">
-                                Distance estimée
-                            </span>
+                            <div class="metric">
 
-                            <span class="metric-value">
+                                <span class="metric-label">
+                                    Distance estimée
+                                </span>
 
-                                @if($intervention?->distance_estimee_km !== null)
+                                <span class="metric-value">
 
-                                    {{ number_format(
-                                        (float) $intervention->distance_estimee_km,
-                                        2,
-                                        ',',
-                                        ' '
-                                    ) }} km
+                                    @if(
+                                        $intervention?->distance_estimee_km
+                                        !== null
+                                    )
 
-                                @else
+                                        {{
+                                            number_format(
+                                                (float)
+                                                $intervention
+                                                    ->distance_estimee_km,
+                                                2,
+                                                ',',
+                                                ' '
+                                            )
+                                        }} km
 
-                                    —
+                                    @else
 
-                                @endif
+                                        —
 
-                            </span>
+                                    @endif
+
+                                </span>
+
+                            </div>
+
+
+                            <div class="metric">
+
+                                <span class="metric-label">
+                                    Durée estimée
+                                </span>
+
+                                <span class="metric-value">
+
+                                    @if(
+                                        $intervention?->duree_estimee_min
+                                        !== null
+                                    )
+
+                                        {{
+                                            number_format(
+                                                (float)
+                                                $intervention
+                                                    ->duree_estimee_min,
+                                                0,
+                                                ',',
+                                                ' '
+                                            )
+                                        }} min
+
+                                    @else
+
+                                        —
+
+                                    @endif
+
+                                </span>
+
+                            </div>
+
+
+                            <div class="metric">
+
+                                <span class="metric-label">
+                                    Arrivée estimée
+                                </span>
+
+                                <span class="metric-value">
+
+                                    @if($intervention?->eta_at)
+
+                                        {{
+                                            $intervention
+                                                ->eta_at
+                                                ->format('H:i')
+                                        }}
+
+                                    @else
+
+                                        —
+
+                                    @endif
+
+                                </span>
+
+                            </div>
 
                         </div>
 
-
-                        <div class="metric">
-
-                            <span class="metric-label">
-                                Durée estimée
-                            </span>
-
-                            <span class="metric-value">
-
-                                @if($intervention?->duree_estimee_min !== null)
-
-                                    {{ number_format(
-                                        (float) $intervention->duree_estimee_min,
-                                        0,
-                                        ',',
-                                        ' '
-                                    ) }} min
-
-                                @else
-
-                                    —
-
-                                @endif
-
-                            </span>
-
-                        </div>
-
-
-                        <div class="metric">
-
-                            <span class="metric-label">
-                                Arrivée estimée
-                            </span>
-
-                            <span class="metric-value">
-
-                                @if($intervention?->eta_at)
-
-                                    {{ $intervention->eta_at->format('H:i') }}
-
-                                @else
-
-                                    —
-
-                                @endif
-
-                            </span>
-
-                        </div>
-
-                    </div>
+                    @endif
 
 
                     {{-- ========================================= --}}
                     {{-- TIMELINE V2 --}}
                     {{-- ========================================= --}}
 
-                    <div class="workflow">
+                    @if(!$alerteAnnulee || $intervention)
 
-                        {{-- Affectée --}}
-                        <div
-                            class="
-                                workflow-step
+                        <div class="workflow">
 
-                                @if($currentWorkflowStep > 1)
-                                    done
-                                @elseif($currentWorkflowStep === 1)
-                                    current
-                                @endif
-                            "
-                        >
+                            {{-- Affectée --}}
+                            <div
+                                class="
+                                    workflow-step
 
-                            <div class="workflow-marker">
-
-                                @if($currentWorkflowStep > 1)
-                                    <i class="bi bi-check-lg"></i>
-                                @else
-                                    <i class="bi bi-bell-fill"></i>
-                                @endif
-
-                            </div>
-
-
-                            <div class="workflow-copy">
-
-                                <strong>
-                                    Ambulance affectée
-                                </strong>
-
-                                <span>
-                                    @if($intervention?->affectee_at)
-                                        {{ $intervention->affectee_at->format('d/m/Y H:i:s') }}
-                                    @else
-                                        En attente
+                                    @if($currentWorkflowStep > 1)
+                                        done
+                                    @elseif($currentWorkflowStep === 1)
+                                        current
                                     @endif
-                                </span>
+                                "
+                            >
 
-                            </div>
+                                <div class="workflow-marker">
 
-                        </div>
-
-
-                        {{-- Acceptée --}}
-                        <div
-                            class="
-                                workflow-step
-
-                                @if($currentWorkflowStep > 2)
-                                    done
-                                @elseif($currentWorkflowStep === 2)
-                                    current
-                                @endif
-                            "
-                        >
-
-                            <div class="workflow-marker">
-
-                                @if($currentWorkflowStep > 2)
-                                    <i class="bi bi-check-lg"></i>
-                                @else
-                                    <i class="bi bi-hand-thumbs-up-fill"></i>
-                                @endif
-
-                            </div>
-
-
-                            <div class="workflow-copy">
-
-                                <strong>
-                                    Intervention acceptée
-                                </strong>
-
-                                <span>
-                                    @if($intervention?->acceptee_at)
-                                        {{ $intervention->acceptee_at->format('d/m/Y H:i:s') }}
+                                    @if($currentWorkflowStep > 1)
+                                        <i class="bi bi-check-lg"></i>
                                     @else
-                                        En attente
+                                        <i class="bi bi-bell-fill"></i>
                                     @endif
-                                </span>
+
+                                </div>
+
+
+                                <div class="workflow-copy">
+
+                                    <strong>
+                                        Ambulance affectée
+                                    </strong>
+
+                                    <span>
+                                        @if($intervention?->affectee_at)
+
+                                            {{
+                                                $intervention
+                                                    ->affectee_at
+                                                    ->format(
+                                                        'd/m/Y H:i:s'
+                                                    )
+                                            }}
+
+                                        @else
+                                            En attente
+                                        @endif
+                                    </span>
+
+                                </div>
 
                             </div>
 
-                        </div>
 
+                            {{-- Acceptée --}}
+                            <div
+                                class="
+                                    workflow-step
 
-                        {{-- Route --}}
-                        <div
-                            class="
-                                workflow-step
+                                    @if($currentWorkflowStep > 2)
+                                        done
+                                    @elseif($currentWorkflowStep === 2)
+                                        current
+                                    @endif
+                                "
+                            >
 
-                                @if($currentWorkflowStep > 3)
-                                    done
-                                @elseif($currentWorkflowStep === 3)
-                                    current
-                                @endif
-                            "
-                        >
+                                <div class="workflow-marker">
 
-                            <div class="workflow-marker">
-
-                                @if($currentWorkflowStep > 3)
-                                    <i class="bi bi-check-lg"></i>
-                                @else
-                                    <i class="bi bi-truck-front-fill"></i>
-                                @endif
-
-                            </div>
-
-
-                            <div class="workflow-copy">
-
-                                <strong>
-                                    Ambulance en route
-                                </strong>
-
-                                <span>
-                                    @if($intervention?->depart_at)
-                                        {{ $intervention->depart_at->format('d/m/Y H:i:s') }}
+                                    @if($currentWorkflowStep > 2)
+                                        <i class="bi bi-check-lg"></i>
                                     @else
-                                        En attente
+                                        <i class="bi bi-hand-thumbs-up-fill"></i>
                                     @endif
-                                </span>
+
+                                </div>
+
+
+                                <div class="workflow-copy">
+
+                                    <strong>
+                                        Intervention acceptée
+                                    </strong>
+
+                                    <span>
+                                        @if($intervention?->acceptee_at)
+
+                                            {{
+                                                $intervention
+                                                    ->acceptee_at
+                                                    ->format(
+                                                        'd/m/Y H:i:s'
+                                                    )
+                                            }}
+
+                                        @else
+                                            En attente
+                                        @endif
+                                    </span>
+
+                                </div>
 
                             </div>
 
-                        </div>
 
+                            {{-- Route --}}
+                            <div
+                                class="
+                                    workflow-step
 
-                        {{-- Sur place --}}
-                        <div
-                            class="
-                                workflow-step
+                                    @if($currentWorkflowStep > 3)
+                                        done
+                                    @elseif($currentWorkflowStep === 3)
+                                        current
+                                    @endif
+                                "
+                            >
 
-                                @if($currentWorkflowStep > 4)
-                                    done
-                                @elseif($currentWorkflowStep === 4)
-                                    current
-                                @endif
-                            "
-                        >
+                                <div class="workflow-marker">
 
-                            <div class="workflow-marker">
-
-                                @if($currentWorkflowStep > 4)
-                                    <i class="bi bi-check-lg"></i>
-                                @else
-                                    <i class="bi bi-flag-fill"></i>
-                                @endif
-
-                            </div>
-
-
-                            <div class="workflow-copy">
-
-                                <strong>
-                                    Arrivée sur place
-                                </strong>
-
-                                <span>
-                                    @if($intervention?->arrivee_at)
-                                        {{ $intervention->arrivee_at->format('d/m/Y H:i:s') }}
+                                    @if($currentWorkflowStep > 3)
+                                        <i class="bi bi-check-lg"></i>
                                     @else
-                                        En attente
+                                        <i class="bi bi-truck-front-fill"></i>
                                     @endif
-                                </span>
+
+                                </div>
+
+
+                                <div class="workflow-copy">
+
+                                    <strong>
+                                        Ambulance en route
+                                    </strong>
+
+                                    <span>
+                                        @if($intervention?->depart_at)
+
+                                            {{
+                                                $intervention
+                                                    ->depart_at
+                                                    ->format(
+                                                        'd/m/Y H:i:s'
+                                                    )
+                                            }}
+
+                                        @else
+                                            En attente
+                                        @endif
+                                    </span>
+
+                                </div>
 
                             </div>
 
-                        </div>
 
+                            {{-- Sur place --}}
+                            <div
+                                class="
+                                    workflow-step
 
-                        {{-- Prise en charge --}}
-                        <div
-                            class="
-                                workflow-step
+                                    @if($currentWorkflowStep > 4)
+                                        done
+                                    @elseif($currentWorkflowStep === 4)
+                                        current
+                                    @endif
+                                "
+                            >
 
-                                @if($currentWorkflowStep > 5)
-                                    done
-                                @elseif($currentWorkflowStep === 5)
-                                    current
-                                @endif
-                            "
-                        >
+                                <div class="workflow-marker">
 
-                            <div class="workflow-marker">
-
-                                @if($currentWorkflowStep > 5)
-                                    <i class="bi bi-check-lg"></i>
-                                @else
-                                    <i class="bi bi-person-heart"></i>
-                                @endif
-
-                            </div>
-
-
-                            <div class="workflow-copy">
-
-                                <strong>
-                                    Victime prise en charge
-                                </strong>
-
-                                <span>
-                                    @if($intervention?->prise_en_charge_at)
-                                        {{ $intervention->prise_en_charge_at->format('d/m/Y H:i:s') }}
+                                    @if($currentWorkflowStep > 4)
+                                        <i class="bi bi-check-lg"></i>
                                     @else
-                                        En attente
+                                        <i class="bi bi-flag-fill"></i>
                                     @endif
-                                </span>
+
+                                </div>
+
+
+                                <div class="workflow-copy">
+
+                                    <strong>
+                                        Arrivée sur place
+                                    </strong>
+
+                                    <span>
+                                        @if($intervention?->arrivee_at)
+
+                                            {{
+                                                $intervention
+                                                    ->arrivee_at
+                                                    ->format(
+                                                        'd/m/Y H:i:s'
+                                                    )
+                                            }}
+
+                                        @else
+                                            En attente
+                                        @endif
+                                    </span>
+
+                                </div>
 
                             </div>
 
-                        </div>
+
+                            {{-- Prise en charge --}}
+                            <div
+                                class="
+                                    workflow-step
+
+                                    @if($currentWorkflowStep > 5)
+                                        done
+                                    @elseif($currentWorkflowStep === 5)
+                                        current
+                                    @endif
+                                "
+                            >
+
+                                <div class="workflow-marker">
+
+                                    @if($currentWorkflowStep > 5)
+                                        <i class="bi bi-check-lg"></i>
+                                    @else
+                                        <i class="bi bi-person-heart"></i>
+                                    @endif
+
+                                </div>
 
 
-                        {{-- Transport --}}
-                        <div
-                            class="
-                                workflow-step
+                                <div class="workflow-copy">
 
-                                @if($currentWorkflowStep > 6)
-                                    done
-                                @elseif($currentWorkflowStep === 6)
-                                    current
-                                @endif
-                            "
-                        >
+                                    <strong>
+                                        Victime prise en charge
+                                    </strong>
 
-                            <div class="workflow-marker">
+                                    <span>
+                                        @if(
+                                            $intervention
+                                                ?->prise_en_charge_at
+                                        )
 
-                                @if($currentWorkflowStep > 6)
-                                    <i class="bi bi-check-lg"></i>
-                                @else
-                                    <i class="bi bi-hospital-fill"></i>
-                                @endif
+                                            {{
+                                                $intervention
+                                                    ->prise_en_charge_at
+                                                    ->format(
+                                                        'd/m/Y H:i:s'
+                                                    )
+                                            }}
+
+                                        @else
+                                            En attente
+                                        @endif
+                                    </span>
+
+                                </div>
 
                             </div>
 
 
-                            <div class="workflow-copy">
+                            {{-- Transport --}}
+                            <div
+                                class="
+                                    workflow-step
 
-                                <strong>
-                                    Transport
-                                </strong>
+                                    @if($currentWorkflowStep > 6)
+                                        done
+                                    @elseif($currentWorkflowStep === 6)
+                                        current
+                                    @endif
+                                "
+                            >
 
-                                <span>
+                                <div class="workflow-marker">
 
-                                    @if($intervention?->transport_at)
+                                    @if($currentWorkflowStep > 6)
+                                        <i class="bi bi-check-lg"></i>
+                                    @else
+                                        <i class="bi bi-hospital-fill"></i>
+                                    @endif
 
-                                        {{ $intervention->transport_at->format('d/m/Y H:i:s') }}
+                                </div>
 
-                                        @if($intervention->destination)
-                                            • {{ $intervention->destination }}
+
+                                <div class="workflow-copy">
+
+                                    <strong>
+                                        Transport
+                                    </strong>
+
+                                    <span>
+
+                                        @if($intervention?->transport_at)
+
+                                            {{
+                                                $intervention
+                                                    ->transport_at
+                                                    ->format(
+                                                        'd/m/Y H:i:s'
+                                                    )
+                                            }}
+
+                                            @if($intervention->destination)
+                                                • {{ $intervention->destination }}
+                                            @endif
+
+                                        @else
+
+                                            En attente
+
                                         @endif
 
+                                    </span>
+
+                                </div>
+
+                            </div>
+
+
+                            {{-- Terminée --}}
+                            <div
+                                class="
+                                    workflow-step
+
+                                    @if($currentWorkflowStep >= 7)
+                                        done
+                                    @endif
+                                "
+                            >
+
+                                <div class="workflow-marker">
+
+                                    @if($currentWorkflowStep >= 7)
+                                        <i class="bi bi-check-lg"></i>
                                     @else
-
-                                        En attente
-
+                                        <i class="bi bi-check2-circle"></i>
                                     @endif
 
-                                </span>
+                                </div>
+
+
+                                <div class="workflow-copy">
+
+                                    <strong>
+                                        Intervention terminée
+                                    </strong>
+
+                                    <span>
+                                        @if($intervention?->terminee_at)
+
+                                            {{
+                                                $intervention
+                                                    ->terminee_at
+                                                    ->format(
+                                                        'd/m/Y H:i:s'
+                                                    )
+                                            }}
+
+                                        @else
+                                            En attente
+                                        @endif
+                                    </span>
+
+                                </div>
 
                             </div>
 
                         </div>
 
-
-                        {{-- Terminée --}}
-                        <div
-                            class="
-                                workflow-step
-
-                                @if($currentWorkflowStep >= 7)
-                                    done
-                                @endif
-                            "
-                        >
-
-                            <div class="workflow-marker">
-
-                                @if($currentWorkflowStep >= 7)
-                                    <i class="bi bi-check-lg"></i>
-                                @else
-                                    <i class="bi bi-check2-circle"></i>
-                                @endif
-
-                            </div>
-
-
-                            <div class="workflow-copy">
-
-                                <strong>
-                                    Intervention terminée
-                                </strong>
-
-                                <span>
-                                    @if($intervention?->terminee_at)
-                                        {{ $intervention->terminee_at->format('d/m/Y H:i:s') }}
-                                    @else
-                                        En attente
-                                    @endif
-                                </span>
-
-                            </div>
-
-                        </div>
-
-                    </div>
+                    @endif
 
                 </div>
 
@@ -2301,12 +2550,20 @@
                                 {{ $alerte->victime_prenom }}
                                 {{ $alerte->victime_nom }}
 
-                                @if($alerte->victimeEtudiant?->code_permanent)
+                                @if(
+                                    $alerte
+                                        ->victimeEtudiant
+                                        ?->code_permanent
+                                )
 
                                     <br>
 
                                     <small class="text-muted">
-                                        {{ $alerte->victimeEtudiant->code_permanent }}
+                                        {{
+                                            $alerte
+                                                ->victimeEtudiant
+                                                ->code_permanent
+                                        }}
                                     </small>
 
                                 @endif
@@ -2328,7 +2585,10 @@
 
                             <div class="info-value">
 
-                                {{ $alerte->telephone_contact ?: 'Non renseigné' }}
+                                {{
+                                    $alerte->telephone_contact
+                                    ?: 'Non renseigné'
+                                }}
 
                             </div>
 
@@ -2347,13 +2607,16 @@
 
                             <div class="info-value">
 
-                                {{ ucfirst(
-                                    str_replace(
-                                        '_',
-                                        ' ',
-                                        $alerte->type_urgence ?: 'autre'
+                                {{
+                                    ucfirst(
+                                        str_replace(
+                                            '_',
+                                            ' ',
+                                            $alerte->type_urgence
+                                            ?: 'autre'
+                                        )
                                     )
-                                ) }}
+                                }}
 
                             </div>
 
@@ -2372,7 +2635,10 @@
 
                             <div class="info-value">
 
-                                {{ $alerte->point_rdv ?: 'Non précisé' }}
+                                {{
+                                    $alerte->point_rdv
+                                    ?: 'Non précisé'
+                                }}
 
                             </div>
 
@@ -2391,7 +2657,10 @@
 
                             <div class="info-value">
 
-                                {{ $alerte->description_etat }}
+                                {{
+                                    $alerte->description_etat
+                                    ?: 'Non renseigné'
+                                }}
 
                             </div>
 
@@ -2410,7 +2679,10 @@
 
                             <div class="info-value">
 
-                                {{ $alerte->localisation }}
+                                {{
+                                    $alerte->localisation
+                                    ?: 'Non renseignée'
+                                }}
 
                             </div>
 
@@ -2473,7 +2745,11 @@
             {{-- CARTE --}}
             {{-- ================================================= --}}
 
-            @if($alerte->latitude && $alerte->longitude)
+            @if(
+                $alerte->latitude
+                &&
+                $alerte->longitude
+            )
 
                 <div class="v2-card">
 
@@ -2496,28 +2772,34 @@
                     <div class="map-legend">
 
                         <span>
+
                             <span
                                 class="map-dot"
                                 style="background:#dc2626;"
                             ></span>
 
                             Lieu de l'urgence
+
                         </span>
 
 
                         @if(
                             $ambulance
-                            && $ambulance->latitude
-                            && $ambulance->longitude
+                            &&
+                            $ambulance->latitude
+                            &&
+                            $ambulance->longitude
                         )
 
                             <span>
+
                                 <span
                                     class="map-dot"
                                     style="background:#2563eb;"
                                 ></span>
 
                                 Ambulance
+
                             </span>
 
                         @endif
@@ -2558,7 +2840,11 @@
 
                 <div class="v2-card-body">
 
-                    @if($intervention && $ambulance)
+                    @if(
+                        $intervention
+                        &&
+                        $ambulance
+                    )
 
                         <div class="ambulance-hero">
 
@@ -2578,8 +2864,13 @@
 
                             <div class="ambulance-model">
 
-                                {{ $ambulance->marque }}
-                                {{ $ambulance->modele }}
+                                {{
+                                    trim(
+                                        ($ambulance->marque ?? '')
+                                        . ' '
+                                        . ($ambulance->modele ?? '')
+                                    )
+                                }}
 
                             </div>
 
@@ -2590,13 +2881,16 @@
 
                                     <div class="driver-avatar">
 
-                                        {{ strtoupper(
-                                            mb_substr(
-                                                $ambulancier->name ?? 'A',
-                                                0,
-                                                1
+                                        {{
+                                            mb_strtoupper(
+                                                mb_substr(
+                                                    $ambulancier->name
+                                                    ?? 'A',
+                                                    0,
+                                                    1
+                                                )
                                             )
-                                        ) }}
+                                        }}
 
                                     </div>
 
@@ -2634,7 +2928,10 @@
 
                                 <div class="info-value">
 
-                                    {{ $intervention->reference }}
+                                    {{
+                                        $intervention->reference
+                                        ?? '#' . $intervention->id
+                                    }}
 
                                 </div>
 
@@ -2642,7 +2939,9 @@
 
                         </div>
 
-                    @elseif(!$alerteFinale)
+                    @elseif(
+                        !$alerteFinale
+                    )
 
                         <div class="resource-search">
 
@@ -2677,7 +2976,14 @@
                         <div class="text-center py-4 text-muted">
 
                             <i
-                                class="bi bi-truck"
+                                class="
+                                    bi
+                                    @if($alerteAnnulee)
+                                        bi-x-circle
+                                    @else
+                                        bi-truck
+                                    @endif
+                                "
                                 style="
                                     font-size:2.4rem;
                                     opacity:.25;
@@ -2685,7 +2991,18 @@
                             ></i>
 
                             <p class="mb-0 mt-2">
-                                Aucune ressource associée
+
+                                @if($alerteAnnulee)
+
+                                    Aucune ressource active :
+                                    l'alerte est annulée.
+
+                                @else
+
+                                    Aucune ressource associée
+
+                                @endif
+
                             </p>
 
                         </div>
@@ -2703,8 +3020,10 @@
 
             @if(
                 $intervention
-                && $intervention->historique
-                && $intervention->historique->count()
+                &&
+                $intervention->historique
+                &&
+                $intervention->historique->count()
             )
 
                 <div class="v2-card mb-4">
@@ -2725,7 +3044,8 @@
                     <div class="v2-card-body">
 
                         @foreach(
-                            $intervention->historique
+                            $intervention
+                                ->historique
                                 ->sortByDesc('created_at')
                                 ->take(8)
                             as $history
@@ -2746,38 +3066,53 @@
 
                                         @if($history->ancien_statut)
 
-                                            {{ ucfirst(
-                                                str_replace(
-                                                    '_',
-                                                    ' ',
-                                                    $history->ancien_statut
+                                            {{
+                                                ucfirst(
+                                                    str_replace(
+                                                        '_',
+                                                        ' ',
+                                                        $history
+                                                            ->ancien_statut
+                                                    )
                                                 )
-                                            ) }}
+                                            }}
 
                                             →
 
                                         @endif
 
-                                        {{ ucfirst(
-                                            str_replace(
-                                                '_',
-                                                ' ',
-                                                $history->nouveau_statut
+                                        {{
+                                            ucfirst(
+                                                str_replace(
+                                                    '_',
+                                                    ' ',
+                                                    $history
+                                                        ->nouveau_statut
+                                                )
                                             )
-                                        ) }}
+                                        }}
 
                                     </strong>
 
 
                                     <span>
 
-                                        {{ $history->created_at?->format('d/m/Y H:i:s') }}
+                                        {{
+                                            $history
+                                                ->created_at
+                                                ?->format(
+                                                    'd/m/Y H:i:s'
+                                                )
+                                        }}
 
                                         @if($history->commentaire)
 
                                             <br>
 
-                                            {{ $history->commentaire }}
+                                            {{
+                                                $history
+                                                    ->commentaire
+                                            }}
 
                                         @endif
 
@@ -2826,7 +3161,12 @@
                             </div>
 
                             <div class="info-value">
-                                {{ $alerte->reference }}
+
+                                {{
+                                    $alerte->reference
+                                    ?? '#' . $alerte->id
+                                }}
+
                             </div>
 
                         </div>
@@ -2841,7 +3181,12 @@
                                 </div>
 
                                 <div class="info-value">
-                                    {{ $intervention->reference }}
+
+                                    {{
+                                        $intervention->reference
+                                        ?? '#' . $intervention->id
+                                    }}
+
                                 </div>
 
                             </div>
@@ -2857,7 +3202,14 @@
 
                             <div class="info-value">
 
-                                {{ $alerte->created_at?->format('d/m/Y à H:i:s') }}
+                                {{
+                                    $alerte
+                                        ->created_at
+                                        ?->format(
+                                            'd/m/Y à H:i:s'
+                                        )
+                                    ?? '—'
+                                }}
 
                             </div>
 
@@ -2891,7 +3243,16 @@
                     </strong>
 
                     <span>
-                        {{ $interventionActive->statut_label }}
+                        {{
+                            $interventionActive->statut_label
+                            ?? ucfirst(
+                                str_replace(
+                                    '_',
+                                    ' ',
+                                    $interventionActive->statut
+                                )
+                            )
+                        }}
                     </span>
 
                 </div>
@@ -2899,16 +3260,20 @@
 
                 <div class="action-buttons">
 
-                    {{-- Affectée --}}
-                    @if($interventionActive->statut === 'affectee')
+                    @if(
+                        $interventionActive->statut
+                        === 'affectee'
+                    )
 
                         <button
                             type="button"
                             class="v2-btn v2-btn-success"
-                            onclick="executeSimpleAction(
-                                'accepter',
-                                'Accepter cette intervention ?'
-                            )"
+                            onclick="
+                                executeSimpleAction(
+                                    'accepter',
+                                    'Accepter cette intervention ?'
+                                )
+                            "
                         >
                             <i class="bi bi-check-lg"></i>
 
@@ -2929,16 +3294,20 @@
                     @endif
 
 
-                    {{-- Acceptée --}}
-                    @if($interventionActive->statut === 'acceptee')
+                    @if(
+                        $interventionActive->statut
+                        === 'acceptee'
+                    )
 
                         <button
                             type="button"
                             class="v2-btn v2-btn-primary"
-                            onclick="executeSimpleAction(
-                                'demarrer',
-                                'Confirmer le départ vers la victime ?'
-                            )"
+                            onclick="
+                                executeSimpleAction(
+                                    'demarrer',
+                                    'Confirmer le départ vers la victime ?'
+                                )
+                            "
                         >
                             <i class="bi bi-play-fill"></i>
 
@@ -2948,16 +3317,20 @@
                     @endif
 
 
-                    {{-- En route --}}
-                    @if($interventionActive->statut === 'en_route')
+                    @if(
+                        $interventionActive->statut
+                        === 'en_route'
+                    )
 
                         <button
                             type="button"
                             class="v2-btn v2-btn-success"
-                            onclick="executeSimpleAction(
-                                'arriver',
-                                'Confirmer votre arrivée sur place ?'
-                            )"
+                            onclick="
+                                executeSimpleAction(
+                                    'arriver',
+                                    'Confirmer votre arrivée sur place ?'
+                                )
+                            "
                         >
                             <i class="bi bi-flag-fill"></i>
 
@@ -2967,16 +3340,20 @@
                     @endif
 
 
-                    {{-- Sur place --}}
-                    @if($interventionActive->statut === 'sur_place')
+                    @if(
+                        $interventionActive->statut
+                        === 'sur_place'
+                    )
 
                         <button
                             type="button"
                             class="v2-btn v2-btn-success"
-                            onclick="executeSimpleAction(
-                                'prise-en-charge',
-                                'Confirmer la prise en charge de la victime ?'
-                            )"
+                            onclick="
+                                executeSimpleAction(
+                                    'prise-en-charge',
+                                    'Confirmer la prise en charge de la victime ?'
+                                )
+                            "
                         >
                             <i class="bi bi-person-heart"></i>
 
@@ -2986,8 +3363,10 @@
                     @endif
 
 
-                    {{-- Prise en charge --}}
-                    @if($interventionActive->statut === 'prise_en_charge')
+                    @if(
+                        $interventionActive->statut
+                        === 'prise_en_charge'
+                    )
 
                         <button
                             type="button"
@@ -3003,10 +3382,12 @@
                         <button
                             type="button"
                             class="v2-btn v2-btn-success"
-                            onclick="executeSimpleAction(
-                                'terminer',
-                                'Terminer cette intervention sans transport ?'
-                            )"
+                            onclick="
+                                executeSimpleAction(
+                                    'terminer',
+                                    'Terminer cette intervention sans transport ?'
+                                )
+                            "
                         >
                             <i class="bi bi-check-circle-fill"></i>
 
@@ -3016,16 +3397,20 @@
                     @endif
 
 
-                    {{-- En transport --}}
-                    @if($interventionActive->statut === 'en_transport')
+                    @if(
+                        $interventionActive->statut
+                        === 'en_transport'
+                    )
 
                         <button
                             type="button"
                             class="v2-btn v2-btn-success"
-                            onclick="executeSimpleAction(
-                                'terminer',
-                                'Confirmer la fin de l’intervention ?'
-                            )"
+                            onclick="
+                                executeSimpleAction(
+                                    'terminer',
+                                    'Confirmer la fin de l’intervention ?'
+                                )
+                            "
                         >
                             <i class="bi bi-check-circle-fill"></i>
 
@@ -3060,7 +3445,8 @@
 
     @if(
         $isEtudiant
-        && !$alerteFinale
+        &&
+        !$alerteFinale
     )
 
         <div class="action-panel">
@@ -3070,12 +3456,13 @@
                 <div class="action-description">
 
                     <strong>
-                        Besoin de modifier la demande ?
+                        Vous n'avez plus besoin des secours ?
                     </strong>
 
                     <span>
-                        N'annulez l'alerte que si les secours
-                        ne sont réellement plus nécessaires.
+                        N'annulez cette alerte que si
+                        l'assistance n'est réellement
+                        plus nécessaire.
                     </span>
 
                 </div>
@@ -3293,9 +3680,7 @@
 
 
                     <p class="text-muted mb-4">
-
                         Indiquez la destination si elle est connue.
-
                     </p>
 
                 </div>
@@ -3469,6 +3854,14 @@
                 </div>
 
 
+                <label
+                    for="alert_cancellation_reason"
+                    class="form-label fw-bold small"
+                >
+                    Motif de l'annulation
+                </label>
+
+
                 <textarea
                     id="alert_cancellation_reason"
                     class="modal-v2-input"
@@ -3481,9 +3874,12 @@
 
                     <button
                         type="button"
+                        id="alert-cancel-submit"
                         class="v2-btn v2-btn-danger"
                         onclick="submitAlertCancellation()"
                     >
+                        <i class="bi bi-x-circle-fill"></i>
+
                         Oui, annuler mon alerte
                     </button>
 
@@ -3515,6 +3911,7 @@
     src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
 ></script>
 
+
 <script>
 'use strict';
 
@@ -3528,25 +3925,44 @@
 const alertId =
     @json($alerte->id);
 
+
 const interventionId =
     @json($interventionActive?->id);
 
+
 const isAlertFinal =
     @json($alerteFinale);
+
+
+/*
+ * Route officielle Laravel.
+ *
+ * On évite ainsi une URL /alertes/... codée
+ * manuellement dans le JavaScript.
+ */
+const alertCancelUrl =
+    @json(
+        route(
+            'alertes.cancel',
+            [
+                'id' => $alerte->id
+            ]
+        )
+    );
 
 
 const alertPosition = {
 
     latitude:
         @json(
-            $alerte->latitude
+            $alerte->latitude !== null
                 ? (float) $alerte->latitude
                 : null
         ),
 
     longitude:
         @json(
-            $alerte->longitude
+            $alerte->longitude !== null
                 ? (float) $alerte->longitude
                 : null
         ),
@@ -3562,14 +3978,14 @@ const ambulancePosition = {
 
     latitude:
         @json(
-            $ambulance?->latitude
+            $ambulance?->latitude !== null
                 ? (float) $ambulance->latitude
                 : null
         ),
 
     longitude:
         @json(
-            $ambulance?->longitude
+            $ambulance?->longitude !== null
                 ? (float) $ambulance->longitude
                 : null
         ),
@@ -3609,23 +4025,28 @@ $(document).ready(
 
         initTrackingMap();
 
+
         /*
-         * Rafraîchissement léger de sécurité.
+         * Rafraîchissement de sécurité.
          *
-         * Tant que l'alerte est active, la page se recharge
-         * toutes les 30 secondes pour récupérer les dernières
-         * informations du backend.
-         *
-         * Nous remplacerons ensuite cela par du temps réel
-         * via broadcast / websocket.
+         * Les alertes finales ne se rechargent
+         * plus automatiquement.
          */
-        @if(!$alerteFinale)
+        if (!isAlertFinal) {
 
             setTimeout(
                 function () {
 
+                    /*
+                     * Ne pas recharger pendant que
+                     * l'utilisateur remplit un modal.
+                     */
                     if (
                         !document.hidden
+                        &&
+                        !document.querySelector(
+                            '.modal.show'
+                        )
                     ) {
                         window.location.reload();
                     }
@@ -3633,8 +4054,7 @@ $(document).ready(
                 },
                 30000
             );
-
-        @endif
+        }
 
     }
 );
@@ -3727,14 +4147,18 @@ function initModals()
                     return;
                 }
 
+
                 const action =
                     pendingAction;
+
 
                 pendingAction =
                     null;
 
+
                 actionConfirmModal
                     ?.hide();
+
 
                 performInterventionAction(
                     action
@@ -3758,11 +4182,19 @@ function initTrackingMap()
             'tracking-map'
         );
 
+
     if (
         !container
-        || alertPosition.latitude === null
-        || alertPosition.longitude === null
+        ||
+        alertPosition.latitude === null
+        ||
+        alertPosition.longitude === null
     ) {
+        return;
+    }
+
+
+    if (typeof L === 'undefined') {
         return;
     }
 
@@ -3790,7 +4222,9 @@ function initTrackingMap()
                 19
         }
     )
-    .addTo(map);
+    .addTo(
+        map
+    );
 
 
     const alertIcon =
@@ -3873,7 +4307,8 @@ function initTrackingMap()
         });
 
 
-    const markers = [];
+    const markers =
+        [];
 
 
     const alertMarker =
@@ -3887,7 +4322,9 @@ function initTrackingMap()
                     alertIcon
             }
         )
-        .addTo(map);
+        .addTo(
+            map
+        );
 
 
     alertMarker
@@ -3910,7 +4347,8 @@ function initTrackingMap()
 
     if (
         ambulancePosition.latitude !== null
-        && ambulancePosition.longitude !== null
+        &&
+        ambulancePosition.longitude !== null
     ) {
 
         const ambulanceMarker =
@@ -3924,7 +4362,9 @@ function initTrackingMap()
                         ambulanceIcon
                 }
             )
-            .addTo(map);
+            .addTo(
+                map
+            );
 
 
         ambulanceMarker
@@ -3948,8 +4388,7 @@ function initTrackingMap()
         /*
          * Ligne indicative ambulance → victime.
          *
-         * Ce n'est pas un itinéraire routier,
-         * seulement une indication géographique.
+         * Il ne s'agit pas d'un itinéraire routier.
          */
         L.polyline(
             [
@@ -3974,7 +4413,9 @@ function initTrackingMap()
                     '8, 8'
             }
         )
-        .addTo(map);
+        .addTo(
+            map
+        );
     }
 
 
@@ -3986,6 +4427,7 @@ function initTrackingMap()
             L.featureGroup(
                 markers
             );
+
 
         map.fitBounds(
             group
@@ -4068,7 +4510,9 @@ function performInterventionAction(
                 $(
                     'meta[name="csrf-token"]'
                 )
-                .attr('content')
+                .attr(
+                    'content'
+                )
         },
 
         data:
@@ -4080,7 +4524,8 @@ function performInterventionAction(
 
                 notifySuccess(
                     response.message
-                    || 'Action enregistrée.'
+                    ||
+                    'Action enregistrée.'
                 );
 
 
@@ -4100,8 +4545,10 @@ function performInterventionAction(
             function (xhr) {
 
                 notifyError(
-                    xhr.responseJSON?.message
-                    || 'Impossible d’effectuer cette action.'
+                    extractAjaxError(
+                        xhr,
+                        'Impossible d’effectuer cette action.'
+                    )
                 );
 
             }
@@ -4120,6 +4567,7 @@ function openRefusalModal()
 {
     $('#refusal_reason')
         .val('');
+
 
     refusalModal
         ?.show();
@@ -4169,6 +4617,7 @@ function openTransportModal()
     $('#transport_destination')
         .val('');
 
+
     transportModal
         ?.show();
 }
@@ -4206,6 +4655,7 @@ function openCancellationModal()
 {
     $('#cancellation_reason')
         .val('');
+
 
     cancellationModal
         ?.show();
@@ -4252,8 +4702,33 @@ function submitInterventionCancellation()
 
 function openAlertCancellationModal()
 {
+    if (isAlertFinal) {
+        return;
+    }
+
+
     $('#alert_cancellation_reason')
         .val('');
+
+
+    const button =
+        document.getElementById(
+            'alert-cancel-submit'
+        );
+
+
+    if (button) {
+
+        button.disabled =
+            false;
+
+        button.innerHTML =
+            `
+                <i class="bi bi-x-circle-fill"></i>
+                Oui, annuler mon alerte
+            `;
+    }
+
 
     alertCancellationModal
         ?.show();
@@ -4262,6 +4737,16 @@ function openAlertCancellationModal()
 
 function submitAlertCancellation()
 {
+    if (isAlertFinal) {
+
+        notifyError(
+            'Cette alerte est déjà terminée.'
+        );
+
+        return;
+    }
+
+
     const motif =
         $('#alert_cancellation_reason')
             .val()
@@ -4278,14 +4763,16 @@ function submitAlertCancellation()
     }
 
 
-    alertCancellationModal
-        ?.hide();
+    const button =
+        document.getElementById(
+            'alert-cancel-submit'
+        );
 
 
     $.ajax({
 
         url:
-            `/alertes/${alertId}/cancel`,
+            alertCancelUrl,
 
         method:
             'POST',
@@ -4299,7 +4786,9 @@ function submitAlertCancellation()
                 $(
                     'meta[name="csrf-token"]'
                 )
-                .attr('content')
+                .attr(
+                    'content'
+                )
         },
 
         data: {
@@ -4308,22 +4797,63 @@ function submitAlertCancellation()
         },
 
 
+        beforeSend:
+            function () {
+
+                if (button) {
+
+                    button.disabled =
+                        true;
+
+                    button.innerHTML =
+                        `
+                            <span
+                                class="
+                                    spinner-border
+                                    spinner-border-sm
+                                "
+                                aria-hidden="true"
+                            ></span>
+
+                            Annulation...
+                        `;
+                }
+
+            },
+
+
         success:
             function (response) {
 
+                $('#alert_cancellation_reason')
+                    .val('');
+
+
+                alertCancellationModal
+                    ?.hide();
+
+
                 notifySuccess(
                     response.message
-                    || 'Alerte annulée.'
+                    ||
+                    'Alerte annulée avec succès.'
                 );
 
 
+                /*
+                 * Le rechargement récupère l'état
+                 * "annulee" depuis le backend.
+                 *
+                 * Le panneau "Annuler l'alerte"
+                 * disparaîtra alors automatiquement.
+                 */
                 setTimeout(
                     function () {
 
                         window.location.reload();
 
                     },
-                    650
+                    700
                 );
 
             },
@@ -4332,14 +4862,99 @@ function submitAlertCancellation()
         error:
             function (xhr) {
 
+                if (button) {
+
+                    button.disabled =
+                        false;
+
+                    button.innerHTML =
+                        `
+                            <i class="bi bi-x-circle-fill"></i>
+                            Oui, annuler mon alerte
+                        `;
+                }
+
+
                 notifyError(
-                    xhr.responseJSON?.message
-                    || 'Impossible d’annuler cette alerte.'
+                    extractAjaxError(
+                        xhr,
+                        'Impossible d’annuler cette alerte.'
+                    )
                 );
 
             }
 
     });
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| EXTRACTION ERREUR AJAX
+|--------------------------------------------------------------------------
+*/
+
+function extractAjaxError(
+    xhr,
+    fallback
+) {
+    if (
+        xhr?.status === 419
+    ) {
+        return 'Votre session a expiré. Rechargez la page puis réessayez.';
+    }
+
+
+    const response =
+        xhr?.responseJSON;
+
+
+    if (
+        response?.message
+    ) {
+        return response.message;
+    }
+
+
+    if (
+        response?.errors
+        &&
+        typeof response.errors === 'object'
+    ) {
+
+        const firstErrors =
+            Object.values(
+                response.errors
+            );
+
+
+        if (
+            firstErrors.length
+        ) {
+
+            const first =
+                firstErrors[0];
+
+
+            if (
+                Array.isArray(first)
+                &&
+                first.length
+            ) {
+                return first[0];
+            }
+
+
+            if (
+                typeof first === 'string'
+            ) {
+                return first;
+            }
+        }
+    }
+
+
+    return fallback;
 }
 
 
@@ -4468,6 +5083,9 @@ function showLocalToast(
                     border-0
                     mb-2
                 "
+                role="alert"
+                aria-live="assertive"
+                aria-atomic="true"
                 style="
                     background:
                     ${backgrounds[type]
@@ -4477,9 +5095,7 @@ function showLocalToast(
                 <div class="d-flex">
 
                     <div class="toast-body">
-
                         ${escapeHtml(message)}
-
                     </div>
 
                     <button
@@ -4491,6 +5107,7 @@ function showLocalToast(
                             m-auto
                         "
                         data-bs-dismiss="toast"
+                        aria-label="Fermer"
                     ></button>
 
                 </div>
@@ -4501,6 +5118,11 @@ function showLocalToast(
 
     const element =
         wrapper.firstElementChild;
+
+
+    if (!element) {
+        return;
+    }
 
 
     container
@@ -4518,6 +5140,17 @@ function showLocalToast(
 
                 delay:
                     4000
+            }
+        );
+
+
+    element
+        .addEventListener(
+            'hidden.bs.toast',
+            function () {
+
+                element.remove();
+
             }
         );
 

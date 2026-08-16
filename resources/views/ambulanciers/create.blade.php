@@ -356,29 +356,6 @@
 
                     <div class="col-md-6">
                         <div class="amb-field">
-                            <label for="adresse">
-                                Adresse
-                            </label>
-
-                            <input
-                                type="text"
-                                id="adresse"
-                                name="adresse"
-                                value="{{ old('adresse') }}"
-                                class="amb-input @error('adresse') is-invalid @enderror"
-                                maxlength="255"
-                            >
-
-                            @error('adresse')
-                                <div class="invalid-feedback d-block">
-                                    {{ $message }}
-                                </div>
-                            @enderror
-                        </div>
-                    </div>
-
-                    <div class="col-md-6">
-                        <div class="amb-field">
 
                             <label for="password">
                                 Mot de passe

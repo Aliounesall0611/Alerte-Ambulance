@@ -224,7 +224,7 @@ class EtudiantController extends Controller
         */
 
         return view(
-            'etudiants.index',
+            'etudiant.index',
             compact(
                 'etudiants',
                 'stats',
@@ -437,7 +437,7 @@ class EtudiantController extends Controller
         */
 
         return view(
-            'etudiants.show',
+            'etudiant.show',
             compact(
                 'etudiant',
                 'alertesVictime',
@@ -471,7 +471,7 @@ class EtudiantController extends Controller
             $referentiels['filieres'];
 
         return view(
-            'etudiants.create',
+            'etudiant.create',
             compact(
                 'classes',
                 'filieres'
@@ -829,7 +829,7 @@ class EtudiantController extends Controller
             $referentiels['filieres'];
 
         return view(
-            'etudiants.edit',
+            'etudiant.edit',
             compact(
                 'etudiant',
                 'classes',

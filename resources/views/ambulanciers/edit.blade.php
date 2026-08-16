@@ -448,27 +448,7 @@
                                 </div>
                             </div>
 
-                            <div class="col-md-6">
-                                <div class="amb-edit-field">
-                                    <label for="adresse">
-                                        Adresse
-                                    </label>
-
-                                    <input
-                                        id="adresse"
-                                        name="adresse"
-                                        type="text"
-                                        value="{{ old('adresse', $ambulancier->adresse) }}"
-                                        class="amb-edit-input @error('adresse') is-invalid @enderror"
-                                    >
-
-                                    @error('adresse')
-                                        <div class="invalid-feedback d-block">
-                                            {{ $message }}
-                                        </div>
-                                    @enderror
-                                </div>
-                            </div>
+                        
 
                         </div>
 

@@ -6,7 +6,6 @@
     $sidebarUser = auth()->user();
 @endphp
 
-
 <style>
     /*
     |--------------------------------------------------------------------------
@@ -47,16 +46,43 @@
         display: flex;
         flex-direction: column;
 
+        width: 100%;
         min-height: 100%;
+        max-height: 100vh;
+
+        overflow-y: auto;
+        overflow-x: hidden;
 
         padding: 14px 11px;
 
         border-right:
             1px solid
-            #e2e8f0;
+            var(--sidebar-slate-200);
 
         background:
-            #ffffff;
+            var(--sidebar-white);
+
+        scrollbar-width: thin;
+        scrollbar-color:
+            var(--sidebar-slate-300)
+            transparent;
+    }
+
+    .app-sidebar-v2::-webkit-scrollbar {
+        width: 5px;
+    }
+
+    .app-sidebar-v2::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    .app-sidebar-v2::-webkit-scrollbar-thumb {
+        border-radius: 999px;
+        background: var(--sidebar-slate-300);
+    }
+
+    .app-sidebar-v2::-webkit-scrollbar-thumb:hover {
+        background: var(--sidebar-slate-400);
     }
 
 
@@ -78,18 +104,17 @@
 
         border:
             1px solid
-            #e2e8f0;
+            var(--sidebar-slate-200);
 
         border-radius: 13px;
 
         background:
             linear-gradient(
                 135deg,
-                #f8fafc,
-                #ffffff
+                var(--sidebar-slate-50),
+                var(--sidebar-white)
             );
     }
-
 
     .sidebar-user-avatar {
         width: 35px;
@@ -108,7 +133,7 @@
             linear-gradient(
                 135deg,
                 #ef4444,
-                #991b1b
+                var(--sidebar-red-dark)
             );
 
         font-size: .55rem;
@@ -119,18 +144,16 @@
             rgba(220, 38, 38, .18);
     }
 
-
     .sidebar-user-content {
         min-width: 0;
     }
-
 
     .sidebar-user-name {
         display: block;
 
         overflow: hidden;
 
-        color: #0f172a;
+        color: var(--sidebar-slate-900);
 
         font-size: .59rem;
         font-weight: 900;
@@ -138,7 +161,6 @@
         text-overflow: ellipsis;
         white-space: nowrap;
     }
-
 
     .sidebar-user-role {
         display: flex;
@@ -148,12 +170,11 @@
 
         margin-top: 2px;
 
-        color: #94a3b8;
+        color: var(--sidebar-slate-400);
 
         font-size: .45rem;
         font-weight: 700;
     }
-
 
     .sidebar-role-dot {
         width: 5px;
@@ -175,7 +196,7 @@
         margin:
             15px 10px 6px;
 
-        color: #94a3b8;
+        color: var(--sidebar-slate-400);
 
         font-size: .43rem;
         font-weight: 900;
@@ -212,7 +233,7 @@
 
         border-radius: 11px;
 
-        color: #64748b;
+        color: var(--sidebar-slate-500);
 
         text-decoration: none;
 
@@ -223,16 +244,15 @@
             all .22s ease;
     }
 
-
     .app-sidebar-v2 .sidebar-link-v2:hover {
-        color: #0f172a;
+        color: var(--sidebar-slate-900);
 
-        background: #f8fafc;
+        background:
+            var(--sidebar-slate-50);
 
         transform:
             translateX(2px);
     }
-
 
     .app-sidebar-v2
     .sidebar-link-v2.active {
@@ -243,11 +263,10 @@
         background:
             linear-gradient(
                 135deg,
-                #fef2f2,
-                #fff
+                var(--sidebar-red-soft),
+                #ffffff
             );
     }
-
 
     .app-sidebar-v2
     .sidebar-link-v2.active::before {
@@ -264,7 +283,8 @@
         border-radius:
             0 4px 4px 0;
 
-        background: #dc2626;
+        background:
+            var(--sidebar-red);
     }
 
 
@@ -285,35 +305,35 @@
 
         border-radius: 9px;
 
-        color: #64748b;
+        color: var(--sidebar-slate-500);
 
-        background: #f8fafc;
+        background:
+            var(--sidebar-slate-50);
 
         transition:
             all .22s ease;
     }
 
-
     .sidebar-link-v2:hover
     .sidebar-icon-v2 {
-        color: #dc2626;
+        color: var(--sidebar-red);
 
-        background: #fef2f2;
+        background:
+            var(--sidebar-red-soft);
     }
-
 
     .sidebar-link-v2.active
     .sidebar-icon-v2 {
-        color: #dc2626;
+        color: var(--sidebar-red);
 
         background: #fee2e2;
     }
 
-
     .sidebar-icon-v2.emergency {
-        color: #dc2626;
+        color: var(--sidebar-red);
 
-        background: #fef2f2;
+        background:
+            var(--sidebar-red-soft);
     }
 
 
@@ -330,7 +350,8 @@
 
         border-radius: 999px;
 
-        color: #991b1b;
+        color:
+            var(--sidebar-red-dark);
 
         background: #fee2e2;
 
@@ -364,7 +385,6 @@
             rgba(220, 38, 38, .16);
     }
 
-
     .sidebar-emergency-link
     .sidebar-icon-v2 {
         color:
@@ -374,7 +394,6 @@
             rgba(255, 255, 255, .12)
             !important;
     }
-
 
     .sidebar-emergency-link:hover {
         color:
@@ -396,21 +415,21 @@
         margin-top: auto;
 
         padding-top: 16px;
+        padding-bottom: 8px;
     }
-
 
     .sidebar-help-v2 {
         padding: 11px;
 
         border:
             1px solid
-            #e2e8f0;
+            var(--sidebar-slate-200);
 
         border-radius: 12px;
 
-        background: #f8fafc;
+        background:
+            var(--sidebar-slate-50);
     }
-
 
     .sidebar-help-v2 strong {
         display: flex;
@@ -418,23 +437,24 @@
 
         gap: 6px;
 
-        color: #334155;
+        color:
+            var(--sidebar-slate-700);
 
         font-size: .52rem;
     }
 
-
     .sidebar-help-v2 strong i {
-        color: #dc2626;
+        color:
+            var(--sidebar-red);
     }
-
 
     .sidebar-help-v2 span {
         display: block;
 
         margin-top: 4px;
 
-        color: #94a3b8;
+        color:
+            var(--sidebar-slate-400);
 
         font-size: .43rem;
 
@@ -451,25 +471,26 @@
     @media (max-width: 991.98px) {
 
         .app-sidebar-v2 {
+            max-height: none;
+
+            overflow-y: visible;
+
             border-right: 0;
 
             border-bottom:
                 1px solid
-                #e2e8f0;
+                var(--sidebar-slate-200);
         }
-
 
         .app-sidebar-v2
         .sidebar-link-v2.active::before {
             left: 5px;
         }
-
     }
 </style>
 
 
 <aside class="app-sidebar-v2">
-
 
     {{-- =========================================================
          UTILISATEUR
@@ -493,15 +514,11 @@
 
         </div>
 
-
         <div class="sidebar-user-content">
 
             <span class="sidebar-user-name">
-
                 {{ $sidebarUser->name }}
-
             </span>
-
 
             <span class="sidebar-user-role">
 
@@ -533,7 +550,7 @@
 
 
     {{-- =========================================================
-         PRINCIPAL
+         NAVIGATION
     ========================================================== --}}
 
     <nav class="nav flex-column">
@@ -556,9 +573,7 @@
         >
 
             <span class="sidebar-icon-v2">
-
                 <i class="bi bi-grid-fill"></i>
-
             </span>
 
             Tableau de bord
@@ -593,9 +608,7 @@
             >
 
                 <span class="sidebar-icon-v2 emergency">
-
                     <i class="bi bi-exclamation-triangle-fill"></i>
-
                 </span>
 
                 Signaler une urgence
@@ -618,9 +631,7 @@
             >
 
                 <span class="sidebar-icon-v2">
-
                     <i class="bi bi-clock-history"></i>
-
                 </span>
 
                 Mes alertes
@@ -643,9 +654,7 @@
             >
 
                 <span class="sidebar-icon-v2">
-
                     <i class="bi bi-bell-fill"></i>
-
                 </span>
 
                 Notifications
@@ -662,13 +671,9 @@
                 class="
                     sidebar-link-v2
                     {{
-                        request()->routeIs(
-                            'profile'
-                        )
+                        request()->routeIs('profile')
                         ||
-                        request()->routeIs(
-                            'profile.*'
-                        )
+                        request()->routeIs('profile.*')
                             ? 'active'
                             : ''
                     }}
@@ -677,9 +682,7 @@
             >
 
                 <span class="sidebar-icon-v2">
-
                     <i class="bi bi-person-fill"></i>
-
                 </span>
 
                 Mon profil
@@ -715,9 +718,7 @@
             >
 
                 <span class="sidebar-icon-v2">
-
                     <i class="bi bi-activity"></i>
-
                 </span>
 
                 Mes interventions
@@ -740,9 +741,7 @@
             >
 
                 <span class="sidebar-icon-v2">
-
                     <i class="bi bi-heart-pulse-fill"></i>
-
                 </span>
 
                 Alertes en cours
@@ -765,9 +764,7 @@
             >
 
                 <span class="sidebar-icon-v2">
-
                     <i class="bi bi-truck-front-fill"></i>
-
                 </span>
 
                 Mon ambulance
@@ -790,9 +787,7 @@
             >
 
                 <span class="sidebar-icon-v2">
-
                     <i class="bi bi-clock-history"></i>
-
                 </span>
 
                 Historique
@@ -820,9 +815,7 @@
             >
 
                 <span class="sidebar-icon-v2">
-
                     <i class="bi bi-bell-fill"></i>
-
                 </span>
 
                 Notifications
@@ -834,13 +827,9 @@
                 class="
                     sidebar-link-v2
                     {{
-                        request()->routeIs(
-                            'profile'
-                        )
+                        request()->routeIs('profile')
                         ||
-                        request()->routeIs(
-                            'profile.*'
-                        )
+                        request()->routeIs('profile.*')
                             ? 'active'
                             : ''
                     }}
@@ -849,9 +838,7 @@
             >
 
                 <span class="sidebar-icon-v2">
-
                     <i class="bi bi-person-fill"></i>
-
                 </span>
 
                 Mon profil
@@ -887,9 +874,7 @@
             >
 
                 <span class="sidebar-icon-v2">
-
                     <i class="bi bi-bell-fill"></i>
-
                 </span>
 
                 Alertes
@@ -912,9 +897,7 @@
             >
 
                 <span class="sidebar-icon-v2">
-
                     <i class="bi bi-activity"></i>
-
                 </span>
 
                 Interventions
@@ -942,60 +925,58 @@
             >
 
                 <span class="sidebar-icon-v2">
-
                     <i class="bi bi-truck-front-fill"></i>
-
                 </span>
 
                 Ambulances
 
             </a>
 
+
             <a
-    class="
-        sidebar-link-v2
-        {{
-            request()->routeIs(
-                'maintenances.*'
-            )
-                ? 'active'
-                : ''
-        }}
-    "
-    href="{{ route('maintenances.index') }}"
->
+                class="
+                    sidebar-link-v2
+                    {{
+                        request()->routeIs(
+                            'maintenances.*'
+                        )
+                            ? 'active'
+                            : ''
+                    }}
+                "
+                href="{{ route('maintenances.index') }}"
+            >
 
-    <span class="sidebar-icon-v2">
+                <span class="sidebar-icon-v2">
+                    <i class="bi bi-tools"></i>
+                </span>
 
-        <i class="bi bi-tools"></i>
+                Maintenance
 
-    </span>
+            </a>
 
-    Maintenance
 
-</a>
+            <a
+                class="
+                    sidebar-link-v2
+                    {{
+                        request()->routeIs(
+                            'equipements.*'
+                        )
+                            ? 'active'
+                            : ''
+                    }}
+                "
+                href="{{ route('equipements.index') }}"
+            >
 
-<a
-    class="
-        sidebar-link-v2
-        {{
-            request()->routeIs(
-                'equipements.*'
-            )
-                ? 'active'
-                : ''
-        }}
-    "
-    href="{{ route('equipements.index') }}"
->
+                <span class="sidebar-icon-v2">
+                    <i class="bi bi-box-seam-fill"></i>
+                </span>
 
-    <span class="sidebar-icon-v2">
-        <i class="bi bi-box-seam-fill"></i>
-    </span>
+                Équipements
 
-    Équipements
-
-</a>
+            </a>
 
 
             <a
@@ -1013,19 +994,13 @@
             >
 
                 <span class="sidebar-icon-v2">
-
                     <i class="bi bi-person-heart"></i>
-
                 </span>
 
                 Ambulanciers
 
             </a>
 
-
-            {{-- =================================================
-                 GARDES & SERVICES
-            ================================================== --}}
 
             <a
                 class="
@@ -1042,9 +1017,7 @@
             >
 
                 <span class="sidebar-icon-v2">
-
                     <i class="bi bi-calendar2-week-fill"></i>
-
                 </span>
 
                 Gardes & services
@@ -1067,9 +1040,7 @@
             >
 
                 <span class="sidebar-icon-v2">
-
                     <i class="bi bi-people-fill"></i>
-
                 </span>
 
                 Étudiants
@@ -1097,12 +1068,33 @@
             >
 
                 <span class="sidebar-icon-v2">
-
                     <i class="bi bi-bar-chart-fill"></i>
-
                 </span>
 
                 Statistiques
+
+            </a>
+
+
+            <a
+                class="
+                    sidebar-link-v2
+                    {{
+                        request()->routeIs(
+                            'audit.*'
+                        )
+                            ? 'active'
+                            : ''
+                    }}
+                "
+                href="{{ route('audit.index') }}"
+            >
+
+                <span class="sidebar-icon-v2">
+                    <i class="bi bi-journal-text"></i>
+                </span>
+
+                Journal d'activité
 
             </a>
 
@@ -1122,9 +1114,7 @@
             >
 
                 <span class="sidebar-icon-v2">
-
                     <i class="bi bi-bell-fill"></i>
-
                 </span>
 
                 Notifications
@@ -1141,13 +1131,9 @@
                 class="
                     sidebar-link-v2
                     {{
-                        request()->routeIs(
-                            'profile'
-                        )
+                        request()->routeIs('profile')
                         ||
-                        request()->routeIs(
-                            'profile.*'
-                        )
+                        request()->routeIs('profile.*')
                             ? 'active'
                             : ''
                     }}
@@ -1156,9 +1142,7 @@
             >
 
                 <span class="sidebar-icon-v2">
-
                     <i class="bi bi-person-fill"></i>
-
                 </span>
 
                 Mon profil
@@ -1171,7 +1155,7 @@
 
 
     {{-- =========================================================
-         FOOTER SIDEBAR
+         FOOTER
     ========================================================== --}}
 
     <div class="sidebar-bottom-v2">
@@ -1179,18 +1163,13 @@
         <div class="sidebar-help-v2">
 
             <strong>
-
                 <i class="bi bi-shield-check"></i>
-
                 Urgences UADB
-
             </strong>
 
             <span>
-
                 Plateforme de gestion et de suivi
                 des urgences universitaires.
-
             </span>
 
         </div>

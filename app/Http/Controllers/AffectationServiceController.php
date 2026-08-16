@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AffectationService;
 use App\Models\Ambulance;
+use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -33,7 +34,7 @@ class AffectationServiceController extends Controller
 
         /*
         |--------------------------------------------------------------------------
-        | FILTRES
+        | RECHERCHE
         |--------------------------------------------------------------------------
         */
 
@@ -86,22 +87,46 @@ class AffectationServiceController extends Controller
             );
         }
 
+        /*
+        |--------------------------------------------------------------------------
+        | FILTRE AMBULANCIER
+        |--------------------------------------------------------------------------
+        */
+
         if ($request->filled('ambulancier_id')) {
             $query->where(
                 'ambulancier_user_id',
-                (int) $request->input('ambulancier_id')
+                (int) $request->input(
+                    'ambulancier_id'
+                )
             );
         }
+
+        /*
+        |--------------------------------------------------------------------------
+        | FILTRE AMBULANCE
+        |--------------------------------------------------------------------------
+        */
 
         if ($request->filled('ambulance_id')) {
             $query->where(
                 'ambulance_id',
-                (int) $request->input('ambulance_id')
+                (int) $request->input(
+                    'ambulance_id'
+                )
             );
         }
 
+        /*
+        |--------------------------------------------------------------------------
+        | FILTRE STATUT
+        |--------------------------------------------------------------------------
+        */
+
         if ($request->filled('statut')) {
-            $statut = $request->input('statut');
+            $statut = (string) $request->input(
+                'statut'
+            );
 
             if (
                 in_array(
@@ -117,9 +142,8 @@ class AffectationServiceController extends Controller
             }
 
             /*
-             * Affectation dont la fenêtre horaire
-             * est terminée mais qui n'a pas encore
-             * été clôturée administrativement.
+             * Garde encore marquée active alors que
+             * sa fin planifiée est dépassée.
              */
             if ($statut === 'expire') {
                 $query
@@ -127,7 +151,9 @@ class AffectationServiceController extends Controller
                         'statut',
                         AffectationService::STATUT_ACTIF
                     )
-                    ->whereNotNull('fin_service')
+                    ->whereNotNull(
+                        'fin_service'
+                    )
                     ->where(
                         'fin_service',
                         '<',
@@ -138,7 +164,7 @@ class AffectationServiceController extends Controller
 
         /*
         |--------------------------------------------------------------------------
-        | TRI
+        | TRI / PAGINATION
         |--------------------------------------------------------------------------
         */
 
@@ -154,13 +180,15 @@ class AffectationServiceController extends Controller
                 END
                 "
             )
-            ->orderByDesc('debut_service')
+            ->orderByDesc(
+                'debut_service'
+            )
             ->paginate(20)
             ->withQueryString();
 
         /*
         |--------------------------------------------------------------------------
-        | FILTRES UI
+        | DONNÉES FILTRES
         |--------------------------------------------------------------------------
         */
 
@@ -175,7 +203,9 @@ class AffectationServiceController extends Controller
             ]);
 
         $ambulances = Ambulance::query()
-            ->orderBy('immatriculation')
+            ->orderBy(
+                'immatriculation'
+            )
             ->get([
                 'id',
                 'immatriculation',
@@ -184,12 +214,6 @@ class AffectationServiceController extends Controller
                 'statut_technique',
                 'statut_disponibilite',
             ]);
-
-        /*
-        |--------------------------------------------------------------------------
-        | KPI
-        |--------------------------------------------------------------------------
-        */
 
         $stats = $this->statistiques();
 
@@ -203,7 +227,6 @@ class AffectationServiceController extends Controller
             )
         );
     }
-
 
     /*
     |--------------------------------------------------------------------------
@@ -227,18 +250,20 @@ class AffectationServiceController extends Controller
             ]);
 
         /*
-         * Pour une planification future, une ambulance
-         * peut actuellement être occupée.
+         * Pour une garde future, l'ambulance peut être
+         * actuellement occupée.
          *
-         * Elle doit néanmoins être techniquement
-         * opérationnelle au moment de la planification.
+         * Elle doit toutefois être techniquement
+         * opérationnelle lors de la planification.
          */
         $ambulances = Ambulance::query()
             ->where(
                 'statut_technique',
                 'operationnelle'
             )
-            ->orderBy('immatriculation')
+            ->orderBy(
+                'immatriculation'
+            )
             ->get([
                 'id',
                 'immatriculation',
@@ -256,7 +281,6 @@ class AffectationServiceController extends Controller
             )
         );
     }
-
 
     /*
     |--------------------------------------------------------------------------
@@ -326,9 +350,9 @@ class AffectationServiceController extends Controller
         );
 
         /*
-         * Petite tolérance afin qu'un formulaire
-         * ouvert depuis quelques minutes ne soit
-         * pas rejeté inutilement.
+         * Tolérance de cinq minutes afin qu'un formulaire
+         * ouvert quelques minutes auparavant ne soit pas
+         * rejeté inutilement.
          */
         if (
             $debut->lt(
@@ -342,15 +366,15 @@ class AffectationServiceController extends Controller
         }
 
         try {
-            $affectation = DB::transaction(
+            DB::transaction(
                 function () use (
                     $validated,
                     $debut,
                     $fin
                 ) {
                     /*
-                     * Les verrous sur les ressources évitent
-                     * deux créations simultanées concurrentes.
+                     * Verrouillage des ressources pour réduire
+                     * les risques de planification concurrente.
                      */
                     $ambulance = Ambulance::query()
                         ->lockForUpdate()
@@ -365,16 +389,22 @@ class AffectationServiceController extends Controller
                         );
 
                     /*
-                     * Validation métier de l'ambulancier.
+                     * Validation de l'ambulancier.
                      */
-                    if (!$ambulancier->isAmbulancier()) {
+                    if (
+                        !$ambulancier
+                            ->isAmbulancier()
+                    ) {
                         throw ValidationException::withMessages([
                             'ambulancier_user_id' =>
                                 'L’utilisateur sélectionné n’est pas un ambulancier.',
                         ]);
                     }
 
-                    if (!$ambulancier->is_active) {
+                    if (
+                        !$ambulancier
+                            ->is_active
+                    ) {
                         throw ValidationException::withMessages([
                             'ambulancier_user_id' =>
                                 'Cet ambulancier est actuellement désactivé.',
@@ -382,11 +412,12 @@ class AffectationServiceController extends Controller
                     }
 
                     /*
-                     * Une ambulance hors service / maintenance
-                     * ne doit pas être planifiée.
+                     * Une ambulance techniquement non
+                     * opérationnelle ne peut pas être planifiée.
                      */
                     if (
-                        $ambulance->statut_technique
+                        $ambulance
+                            ->statut_technique
                         !== 'operationnelle'
                     ) {
                         throw ValidationException::withMessages([
@@ -396,31 +427,80 @@ class AffectationServiceController extends Controller
                     }
 
                     /*
-                     * Vérification des chevauchements.
+                     * Chevauchements.
                      */
                     $this->verifierChevauchements(
-                        ambulanceId: $ambulance->id,
-                        ambulancierId: $ambulancier->id,
-                        debut: $debut,
-                        fin: $fin
-                    );
-
-                    return AffectationService::create([
-                        'ambulance_id' =>
+                        ambulanceId:
                             $ambulance->id,
 
-                        'ambulancier_user_id' =>
+                        ambulancierId:
                             $ambulancier->id,
 
-                        'debut_service' =>
+                        debut:
                             $debut,
 
-                        'fin_service' =>
-                            $fin,
+                        fin:
+                            $fin
+                    );
 
-                        'statut' =>
-                            AffectationService::STATUT_PLANIFIE,
-                    ]);
+                    /*
+                     * Création de la garde.
+                     */
+                    $affectation =
+                        AffectationService::create([
+                            'ambulance_id' =>
+                                $ambulance->id,
+
+                            'ambulancier_user_id' =>
+                                $ambulancier->id,
+
+                            'debut_service' =>
+                                $debut,
+
+                            'fin_service' =>
+                                $fin,
+
+                            'statut' =>
+                                AffectationService::STATUT_PLANIFIE,
+                        ]);
+
+                    /*
+                     * Audit.
+                     */
+                    AuditLog::enregistrer(
+                        action:
+                            'garde_planifiee',
+
+                        entityType:
+                            'affectation_service',
+
+                        entityId:
+                            $affectation->id,
+
+                        oldValues:
+                            null,
+
+                        newValues: [
+                            'ambulance_id' =>
+                                $ambulance->id,
+
+                            'ambulancier_user_id' =>
+                                $ambulancier->id,
+
+                            'debut_service' =>
+                                $affectation
+                                    ->debut_service
+                                    ?->toIso8601String(),
+
+                            'fin_service' =>
+                                $affectation
+                                    ->fin_service
+                                    ?->toIso8601String(),
+
+                            'statut' =>
+                                $affectation->statut,
+                        ]
+                    );
                 },
                 3
             );
@@ -466,7 +546,6 @@ class AffectationServiceController extends Controller
         }
     }
 
-
     /*
     |--------------------------------------------------------------------------
     | DÉMARRER UNE GARDE
@@ -481,14 +560,20 @@ class AffectationServiceController extends Controller
 
         try {
             DB::transaction(
-                function () use ($affectation) {
-                    $service = AffectationService::query()
-                        ->lockForUpdate()
-                        ->findOrFail(
-                            $affectation->id
-                        );
+                function () use (
+                    $affectation
+                ) {
+                    $service =
+                        AffectationService::query()
+                            ->lockForUpdate()
+                            ->findOrFail(
+                                $affectation->id
+                            );
 
-                    if (!$service->estPlanifiee()) {
+                    if (
+                        !$service
+                            ->estPlanifiee()
+                    ) {
                         throw ValidationException::withMessages([
                             'service' =>
                                 'Seule une garde planifiée peut être démarrée.',
@@ -496,7 +581,7 @@ class AffectationServiceController extends Controller
                     }
 
                     /*
-                     * Une garde déjà arrivée après sa fin
+                     * Une garde dont la fin est déjà dépassée
                      * ne peut plus être démarrée.
                      */
                     if (
@@ -513,7 +598,7 @@ class AffectationServiceController extends Controller
                     }
 
                     /*
-                     * Pas de démarrage anticipé arbitraire.
+                     * Pas de démarrage trop anticipé.
                      */
                     if (
                         $service->debut_service
@@ -531,22 +616,31 @@ class AffectationServiceController extends Controller
                         ]);
                     }
 
-                    $ambulance = Ambulance::query()
-                        ->lockForUpdate()
-                        ->findOrFail(
-                            $service->ambulance_id
-                        );
+                    $ambulance =
+                        Ambulance::query()
+                            ->lockForUpdate()
+                            ->findOrFail(
+                                $service
+                                    ->ambulance_id
+                            );
 
-                    $ambulancier = User::query()
-                        ->lockForUpdate()
-                        ->findOrFail(
-                            $service->ambulancier_user_id
-                        );
+                    $ambulancier =
+                        User::query()
+                            ->lockForUpdate()
+                            ->findOrFail(
+                                $service
+                                    ->ambulancier_user_id
+                            );
 
+                    /*
+                     * Ambulancier valide.
+                     */
                     if (
-                        !$ambulancier->isAmbulancier()
+                        !$ambulancier
+                            ->isAmbulancier()
                         ||
-                        !$ambulancier->is_active
+                        !$ambulancier
+                            ->is_active
                     ) {
                         throw ValidationException::withMessages([
                             'service' =>
@@ -554,8 +648,12 @@ class AffectationServiceController extends Controller
                         ]);
                     }
 
+                    /*
+                     * Ambulance valide.
+                     */
                     if (
-                        $ambulance->statut_technique
+                        $ambulance
+                            ->statut_technique
                         !== 'operationnelle'
                     ) {
                         throw ValidationException::withMessages([
@@ -565,23 +663,26 @@ class AffectationServiceController extends Controller
                     }
 
                     /*
-                     * Pas deux gardes actives pour le même ambulancier.
+                     * Pas deux gardes actives
+                     * pour le même ambulancier.
                      */
                     $autreServiceAmbulancier =
-    AffectationService::query()
-        ->actives()
-        ->where(
-            'ambulancier_user_id',
-            $ambulancier->id
-        )
-        ->where(
-            'id',
-            '<>',
-            $service->id
-        )
-        ->exists();
+                        AffectationService::query()
+                            ->actives()
+                            ->where(
+                                'ambulancier_user_id',
+                                $ambulancier->id
+                            )
+                            ->where(
+                                'id',
+                                '<>',
+                                $service->id
+                            )
+                            ->exists();
 
-                    if ($autreServiceAmbulancier) {
+                    if (
+                        $autreServiceAmbulancier
+                    ) {
                         throw ValidationException::withMessages([
                             'service' =>
                                 'Cet ambulancier possède déjà une garde active.',
@@ -589,23 +690,26 @@ class AffectationServiceController extends Controller
                     }
 
                     /*
-                     * Pas deux équipes sur la même ambulance.
+                     * Pas deux gardes actives
+                     * sur la même ambulance.
                      */
                     $autreServiceAmbulance =
-    AffectationService::query()
-        ->actives()
-        ->where(
-            'ambulance_id',
-            $ambulance->id
-        )
-        ->where(
-            'id',
-            '<>',
-            $service->id
-        )
-        ->exists();
+                        AffectationService::query()
+                            ->actives()
+                            ->where(
+                                'ambulance_id',
+                                $ambulance->id
+                            )
+                            ->where(
+                                'id',
+                                '<>',
+                                $service->id
+                            )
+                            ->exists();
 
-                    if ($autreServiceAmbulance) {
+                    if (
+                        $autreServiceAmbulance
+                    ) {
                         throw ValidationException::withMessages([
                             'service' =>
                                 'Cette ambulance possède déjà une garde active.',
@@ -613,7 +717,8 @@ class AffectationServiceController extends Controller
                     }
 
                     /*
-                     * Incohérences opérationnelles.
+                     * Pas de démarrage si une intervention
+                     * est déjà active.
                      */
                     if (
                         $ambulance
@@ -636,7 +741,31 @@ class AffectationServiceController extends Controller
                     }
 
                     /*
-                     * La date devient le démarrage réel.
+                     * États avant modification.
+                     */
+                    $ancienEtatService = [
+                        'statut' =>
+                            $service->statut,
+
+                        'debut_service' =>
+                            $service
+                                ->debut_service
+                                ?->toIso8601String(),
+
+                        'fin_service' =>
+                            $service
+                                ->fin_service
+                                ?->toIso8601String(),
+                    ];
+
+                    $ancienEtatAmbulance = [
+                        'statut_disponibilite' =>
+                            $ambulance
+                                ->statut_disponibilite,
+                    ];
+
+                    /*
+                     * Activation.
                      */
                     $service->update([
                         'debut_service' =>
@@ -648,15 +777,70 @@ class AffectationServiceController extends Controller
 
                     /*
                      * Une ambulance opérationnelle couverte
-                     * par une garde active devient disponible
-                     * pour le dispatch.
+                     * par une garde active devient mobilisable.
                      *
-                     * chauffeur_id V1 n'est PAS modifié.
+                     * chauffeur_id V1 n'est pas modifié.
                      */
                     $ambulance->update([
                         'statut_disponibilite' =>
                             'disponible',
                     ]);
+
+                    /*
+                     * Audit.
+                     */
+                    AuditLog::enregistrer(
+                        action:
+                            'garde_demarrage',
+
+                        entityType:
+                            'affectation_service',
+
+                        entityId:
+                            $service->id,
+
+                        oldValues: [
+                            'service' =>
+                                $ancienEtatService,
+
+                            'ambulance' =>
+                                $ancienEtatAmbulance,
+                        ],
+
+                        newValues: [
+                            'service' => [
+                                'statut' =>
+                                    $service->statut,
+
+                                'debut_service' =>
+                                    $service
+                                        ->debut_service
+                                        ?->toIso8601String(),
+
+                                'fin_service' =>
+                                    $service
+                                        ->fin_service
+                                        ?->toIso8601String(),
+
+                                'ambulance_id' =>
+                                    $service
+                                        ->ambulance_id,
+
+                                'ambulancier_user_id' =>
+                                    $service
+                                        ->ambulancier_user_id,
+                            ],
+
+                            'ambulance' => [
+                                'id' =>
+                                    $ambulance->id,
+
+                                'statut_disponibilite' =>
+                                    $ambulance
+                                        ->statut_disponibilite,
+                            ],
+                        ]
+                    );
                 },
                 3
             );
@@ -694,7 +878,6 @@ class AffectationServiceController extends Controller
         }
     }
 
-
     /*
     |--------------------------------------------------------------------------
     | TERMINER UNE GARDE
@@ -709,16 +892,20 @@ class AffectationServiceController extends Controller
 
         try {
             DB::transaction(
-                function () use ($affectation) {
-                    $service = AffectationService::query()
-                        ->lockForUpdate()
-                        ->findOrFail(
-                            $affectation->id
-                        );
+                function () use (
+                    $affectation
+                ) {
+                    $service =
+                        AffectationService::query()
+                            ->lockForUpdate()
+                            ->findOrFail(
+                                $affectation->id
+                            );
 
                     if (
                         $service->statut
-                        !== AffectationService::STATUT_ACTIF
+                        !==
+                        AffectationService::STATUT_ACTIF
                     ) {
                         throw ValidationException::withMessages([
                             'service' =>
@@ -726,21 +913,25 @@ class AffectationServiceController extends Controller
                         ]);
                     }
 
-                    $ambulance = Ambulance::query()
-                        ->lockForUpdate()
-                        ->findOrFail(
-                            $service->ambulance_id
-                        );
+                    $ambulance =
+                        Ambulance::query()
+                            ->lockForUpdate()
+                            ->findOrFail(
+                                $service
+                                    ->ambulance_id
+                            );
 
-                    $ambulancier = User::query()
-                        ->lockForUpdate()
-                        ->findOrFail(
-                            $service->ambulancier_user_id
-                        );
+                    $ambulancier =
+                        User::query()
+                            ->lockForUpdate()
+                            ->findOrFail(
+                                $service
+                                    ->ambulancier_user_id
+                            );
 
                     /*
                      * On ne libère jamais une équipe
-                     * pendant une urgence active.
+                     * pendant une intervention.
                      */
                     if (
                         $ambulance
@@ -762,6 +953,33 @@ class AffectationServiceController extends Controller
                         ]);
                     }
 
+                    /*
+                     * États avant modification.
+                     */
+                    $ancienEtatService = [
+                        'statut' =>
+                            $service->statut,
+
+                        'debut_service' =>
+                            $service
+                                ->debut_service
+                                ?->toIso8601String(),
+
+                        'fin_service' =>
+                            $service
+                                ->fin_service
+                                ?->toIso8601String(),
+                    ];
+
+                    $ancienEtatAmbulance = [
+                        'statut_disponibilite' =>
+                            $ambulance
+                                ->statut_disponibilite,
+                    ];
+
+                    /*
+                     * Terminer la garde.
+                     */
                     $service->update([
                         'fin_service' =>
                             now(),
@@ -771,29 +989,87 @@ class AffectationServiceController extends Controller
                     ]);
 
                     /*
-                     * Sans garde active, l'ambulance ne doit
-                     * plus être proposée comme disponible.
+                     * Vérifier s'il existe malgré tout
+                     * une autre garde active sur l'ambulance.
                      */
                     $autreServiceActif =
-    AffectationService::query()
-        ->actives()
-        ->where(
-            'ambulance_id',
-            $ambulance->id
-        )
-        ->where(
-            'id',
-            '<>',
-            $service->id
-        )
-        ->exists();
+                        AffectationService::query()
+                            ->actives()
+                            ->where(
+                                'ambulance_id',
+                                $ambulance->id
+                            )
+                            ->where(
+                                'id',
+                                '<>',
+                                $service->id
+                            )
+                            ->exists();
 
-                    if (!$autreServiceActif) {
+                    if (
+                        !$autreServiceActif
+                    ) {
                         $ambulance->update([
                             'statut_disponibilite' =>
                                 'indisponible',
                         ]);
                     }
+
+                    /*
+                     * Audit.
+                     */
+                    AuditLog::enregistrer(
+                        action:
+                            'garde_terminee',
+
+                        entityType:
+                            'affectation_service',
+
+                        entityId:
+                            $service->id,
+
+                        oldValues: [
+                            'service' =>
+                                $ancienEtatService,
+
+                            'ambulance' =>
+                                $ancienEtatAmbulance,
+                        ],
+
+                        newValues: [
+                            'service' => [
+                                'statut' =>
+                                    $service->statut,
+
+                                'debut_service' =>
+                                    $service
+                                        ->debut_service
+                                        ?->toIso8601String(),
+
+                                'fin_service' =>
+                                    $service
+                                        ->fin_service
+                                        ?->toIso8601String(),
+
+                                'ambulance_id' =>
+                                    $service
+                                        ->ambulance_id,
+
+                                'ambulancier_user_id' =>
+                                    $service
+                                        ->ambulancier_user_id,
+                            ],
+
+                            'ambulance' => [
+                                'id' =>
+                                    $ambulance->id,
+
+                                'statut_disponibilite' =>
+                                    $ambulance
+                                        ->statut_disponibilite,
+                            ],
+                        ]
+                    );
                 },
                 3
             );
@@ -831,7 +1107,6 @@ class AffectationServiceController extends Controller
         }
     }
 
-
     /*
     |--------------------------------------------------------------------------
     | ANNULER UNE GARDE PLANIFIÉE
@@ -846,24 +1121,99 @@ class AffectationServiceController extends Controller
 
         try {
             DB::transaction(
-                function () use ($affectation) {
-                    $service = AffectationService::query()
-                        ->lockForUpdate()
-                        ->findOrFail(
-                            $affectation->id
-                        );
+                function () use (
+                    $affectation
+                ) {
+                    $service =
+                        AffectationService::query()
+                            ->lockForUpdate()
+                            ->findOrFail(
+                                $affectation->id
+                            );
 
-                    if (!$service->estPlanifiee()) {
+                    if (
+                        !$service
+                            ->estPlanifiee()
+                    ) {
                         throw ValidationException::withMessages([
                             'service' =>
                                 'Seule une garde planifiée peut être annulée.',
                         ]);
                     }
 
+                    /*
+                     * État avant modification.
+                     */
+                    $ancienEtat = [
+                        'statut' =>
+                            $service->statut,
+
+                        'debut_service' =>
+                            $service
+                                ->debut_service
+                                ?->toIso8601String(),
+
+                        'fin_service' =>
+                            $service
+                                ->fin_service
+                                ?->toIso8601String(),
+
+                        'ambulance_id' =>
+                            $service
+                                ->ambulance_id,
+
+                        'ambulancier_user_id' =>
+                            $service
+                                ->ambulancier_user_id,
+                    ];
+
+                    /*
+                     * Annulation.
+                     */
                     $service->update([
                         'statut' =>
                             AffectationService::STATUT_ANNULE,
                     ]);
+
+                    /*
+                     * Audit.
+                     */
+                    AuditLog::enregistrer(
+                        action:
+                            'garde_annulee',
+
+                        entityType:
+                            'affectation_service',
+
+                        entityId:
+                            $service->id,
+
+                        oldValues:
+                            $ancienEtat,
+
+                        newValues: [
+                            'statut' =>
+                                $service->statut,
+
+                            'debut_service' =>
+                                $service
+                                    ->debut_service
+                                    ?->toIso8601String(),
+
+                            'fin_service' =>
+                                $service
+                                    ->fin_service
+                                    ?->toIso8601String(),
+
+                            'ambulance_id' =>
+                                $service
+                                    ->ambulance_id,
+
+                            'ambulancier_user_id' =>
+                                $service
+                                    ->ambulancier_user_id,
+                        ]
+                    );
                 },
                 3
             );
@@ -901,7 +1251,6 @@ class AffectationServiceController extends Controller
         }
     }
 
-
     /*
     |--------------------------------------------------------------------------
     | STATISTIQUES
@@ -925,7 +1274,7 @@ class AffectationServiceController extends Controller
                 )
                 ->count();
 
-        $servicesExpirees =
+        $servicesExpires =
             AffectationService::query()
                 ->where(
                     'statut',
@@ -978,13 +1327,12 @@ class AffectationServiceController extends Controller
                 ->count();
 
         /*
-         * Même définition opérationnelle que le dispatch :
+         * Même définition que le dispatch :
          *
-         * - technique opérationnelle
-         * - disponibilité disponible
-         * - GPS
-         * - garde active
-         * - aucune intervention active
+         * - ambulance disponible ;
+         * - GPS connu ;
+         * - garde active ;
+         * - aucune intervention active.
          */
         $ambulancesDispatchables =
             Ambulance::query()
@@ -1015,7 +1363,7 @@ class AffectationServiceController extends Controller
                 $servicesPlanifies,
 
             'services_expires' =>
-                $servicesExpirees,
+                $servicesExpires,
 
             'ambulances_couvertes' =>
                 $ambulancesCouvertes,
@@ -1030,7 +1378,6 @@ class AffectationServiceController extends Controller
                 $ambulancesDispatchables,
         ];
     }
-
 
     /*
     |--------------------------------------------------------------------------
@@ -1053,32 +1400,33 @@ class AffectationServiceController extends Controller
          *
          * Une fin NULL est considérée comme sans limite.
          */
-        $periode = AffectationService::query()
-            ->whereIn(
-                'statut',
-                [
-                    AffectationService::STATUT_PLANIFIE,
-                    AffectationService::STATUT_ACTIF,
-                ]
-            )
-            ->where(
-                'debut_service',
-                '<',
-                $fin
-            )
-            ->where(
-                function (Builder $query) use ($debut) {
-                    $query
-                        ->whereNull(
-                            'fin_service'
-                        )
-                        ->orWhere(
-                            'fin_service',
-                            '>',
-                            $debut
-                        );
-                }
-            );
+        $periode =
+            AffectationService::query()
+                ->whereIn(
+                    'statut',
+                    [
+                        AffectationService::STATUT_PLANIFIE,
+                        AffectationService::STATUT_ACTIF,
+                    ]
+                )
+                ->where(
+                    'debut_service',
+                    '<',
+                    $fin
+                )
+                ->where(
+                    function (Builder $query) use ($debut) {
+                        $query
+                            ->whereNull(
+                                'fin_service'
+                            )
+                            ->orWhere(
+                                'fin_service',
+                                '>',
+                                $debut
+                            );
+                    }
+                );
 
         $conflitAmbulance =
             (clone $periode)
@@ -1088,7 +1436,9 @@ class AffectationServiceController extends Controller
                 )
                 ->exists();
 
-        if ($conflitAmbulance) {
+        if (
+            $conflitAmbulance
+        ) {
             throw ValidationException::withMessages([
                 'ambulance_id' =>
                     'Cette ambulance possède déjà une garde planifiée ou active sur cette période.',
@@ -1103,14 +1453,15 @@ class AffectationServiceController extends Controller
                 )
                 ->exists();
 
-        if ($conflitAmbulancier) {
+        if (
+            $conflitAmbulancier
+        ) {
             throw ValidationException::withMessages([
                 'ambulancier_user_id' =>
                     'Cet ambulancier possède déjà une garde planifiée ou active sur cette période.',
             ]);
         }
     }
-
 
     /*
     |--------------------------------------------------------------------------

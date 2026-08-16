@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AffectationService;
 use App\Models\Ambulance;
+use App\Models\AuditLog;
 use App\Models\Maintenance;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -29,6 +30,7 @@ class MaintenanceController extends Controller
             ->with([
                 'ambulance',
             ]);
+
 
         /*
         |--------------------------------------------------------------------------
@@ -79,6 +81,7 @@ class MaintenanceController extends Controller
             );
         }
 
+
         /*
         |--------------------------------------------------------------------------
         | AMBULANCE
@@ -88,9 +91,12 @@ class MaintenanceController extends Controller
         if ($request->filled('ambulance_id')) {
             $query->where(
                 'ambulance_id',
-                (int) $request->input('ambulance_id')
+                (int) $request->input(
+                    'ambulance_id'
+                )
             );
         }
+
 
         /*
         |--------------------------------------------------------------------------
@@ -99,7 +105,9 @@ class MaintenanceController extends Controller
         */
 
         if ($request->filled('statut')) {
-            $statut = (string) $request->input('statut');
+            $statut = (string) $request->input(
+                'statut'
+            );
 
             if (
                 in_array(
@@ -128,6 +136,13 @@ class MaintenanceController extends Controller
             }
         }
 
+
+        /*
+        |--------------------------------------------------------------------------
+        | PAGINATION
+        |--------------------------------------------------------------------------
+        */
+
         $maintenances = $query
             ->orderByRaw(
                 "
@@ -144,6 +159,13 @@ class MaintenanceController extends Controller
             ->paginate(20)
             ->withQueryString();
 
+
+        /*
+        |--------------------------------------------------------------------------
+        | AMBULANCES POUR FILTRE
+        |--------------------------------------------------------------------------
+        */
+
         $ambulances = Ambulance::query()
             ->orderBy('immatriculation')
             ->get([
@@ -155,7 +177,9 @@ class MaintenanceController extends Controller
                 'statut_disponibilite',
             ]);
 
+
         $stats = $this->statistiques();
+
 
         return view(
             'maintenances.index',
@@ -201,7 +225,7 @@ class MaintenanceController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | ENREGISTRER UNE MAINTENANCE PLANIFIÉE
+    | PLANIFIER UNE MAINTENANCE
     |--------------------------------------------------------------------------
     */
 
@@ -209,65 +233,69 @@ class MaintenanceController extends Controller
     {
         $this->verifierAdministrateur($request);
 
-        $validated = $request->validate(
-            [
-                'ambulance_id' => [
-                    'required',
-                    'integer',
-                    'exists:ambulances,id',
-                ],
+        $validated = $request->validate([
+            'ambulance_id' => [
+                'required',
+                'integer',
+                'exists:ambulances,id',
+            ],
 
-                'type_maintenance' => [
-                    'required',
-                    'string',
-                    'max:100',
-                ],
+            'type_maintenance' => [
+                'required',
+                'string',
+                'max:100',
+            ],
 
-                'description' => [
-                    'nullable',
-                    'string',
-                    'max:5000',
-                ],
+            'description' => [
+                'nullable',
+                'string',
+                'max:5000',
+            ],
 
-                'kilometrage' => [
-                    'nullable',
-                    'integer',
-                    'min:0',
-                ],
+            'kilometrage' => [
+                'nullable',
+                'integer',
+                'min:0',
+            ],
 
-                'date_debut' => [
-                    'required',
-                    'date',
-                ],
+            'date_debut' => [
+                'required',
+                'date',
+            ],
 
-                'date_fin' => [
-                    'nullable',
-                    'date',
-                    'after:date_debut',
-                ],
+            'date_fin' => [
+                'nullable',
+                'date',
+                'after:date_debut',
+            ],
 
-                'prochaine_echeance' => [
-                    'nullable',
-                    'date',
-                    'after_or_equal:date_debut',
-                ],
+            'prochaine_echeance' => [
+                'nullable',
+                'date',
+                'after_or_equal:date_debut',
+            ],
 
-                'cout' => [
-                    'nullable',
-                    'numeric',
-                    'min:0',
-                    'max:9999999999.99',
-                ],
-            ]
-        );
+            'cout' => [
+                'nullable',
+                'numeric',
+                'min:0',
+                'max:9999999999.99',
+            ],
+        ]);
+
 
         $debut = Carbon::parse(
             $validated['date_debut']
         );
 
-        $fin = !empty($validated['date_fin'])
-            ? Carbon::parse($validated['date_fin'])
+        $fin = !empty(
+            $validated['date_fin']
+        )
+            ? Carbon::parse(
+                $validated['date_fin']
+            )
             : null;
+
 
         try {
             DB::transaction(
@@ -282,11 +310,18 @@ class MaintenanceController extends Controller
                             $validated['ambulance_id']
                         );
 
+
                     /*
                      * Une maintenance planifiée/en cours
                      * ne doit pas chevaucher une autre
                      * maintenance de la même ambulance.
                      */
+                    $finComparaison = $fin
+                        ?? $debut
+                            ->copy()
+                            ->addYears(10);
+
+
                     $conflit = Maintenance::query()
                         ->where(
                             'ambulance_id',
@@ -302,12 +337,14 @@ class MaintenanceController extends Controller
                         ->where(
                             'date_debut',
                             '<',
-                            $fin ?? $debut->copy()->addYears(10)
+                            $finComparaison
                         )
                         ->where(
                             function (Builder $query) use ($debut) {
                                 $query
-                                    ->whereNull('date_fin')
+                                    ->whereNull(
+                                        'date_fin'
+                                    )
                                     ->orWhere(
                                         'date_fin',
                                         '>',
@@ -317,6 +354,7 @@ class MaintenanceController extends Controller
                         )
                         ->exists();
 
+
                     if ($conflit) {
                         throw ValidationException::withMessages([
                             'date_debut' =>
@@ -324,7 +362,11 @@ class MaintenanceController extends Controller
                         ]);
                     }
 
-                    Maintenance::create([
+
+                    /*
+                     * Création.
+                     */
+                    $maintenance = Maintenance::create([
                         'ambulance_id' =>
                             $ambulance->id,
 
@@ -334,8 +376,13 @@ class MaintenanceController extends Controller
                             ),
 
                         'description' =>
-                            $validated['description']
-                            ?? null,
+                            !empty(
+                                $validated['description']
+                            )
+                                ? trim(
+                                    $validated['description']
+                                )
+                                : null,
 
                         'kilometrage' =>
                             $validated['kilometrage']
@@ -358,12 +405,65 @@ class MaintenanceController extends Controller
                         'statut' =>
                             'planifiee',
                     ]);
+
+
+                    /*
+                     * Audit.
+                     */
+                    AuditLog::enregistrer(
+                        action:
+                            'maintenance_planifiee',
+
+                        entityType:
+                            'maintenance',
+
+                        entityId:
+                            $maintenance->id,
+
+                        oldValues:
+                            null,
+
+                        newValues: [
+                            'ambulance_id' =>
+                                $maintenance->ambulance_id,
+
+                            'type_maintenance' =>
+                                $maintenance->type_maintenance,
+
+                            'kilometrage' =>
+                                $maintenance->kilometrage,
+
+                            'date_debut' =>
+                                $maintenance
+                                    ->date_debut
+                                    ?->toIso8601String(),
+
+                            'date_fin' =>
+                                $maintenance
+                                    ->date_fin
+                                    ?->toIso8601String(),
+
+                            'prochaine_echeance' =>
+                                $maintenance
+                                    ->prochaine_echeance
+                                    ?->format('Y-m-d'),
+
+                            'cout' =>
+                                $maintenance->cout,
+
+                            'statut' =>
+                                $maintenance->statut,
+                        ]
+                    );
                 },
                 3
             );
 
+
             return redirect()
-                ->route('maintenances.index')
+                ->route(
+                    'maintenances.index'
+                )
                 ->with(
                     'success',
                     'La maintenance a été planifiée avec succès.'
@@ -387,6 +487,7 @@ class MaintenanceController extends Controller
                         $e->getMessage(),
                 ]
             );
+
 
             return back()
                 ->withInput()
@@ -412,12 +513,15 @@ class MaintenanceController extends Controller
 
         try {
             DB::transaction(
-                function () use ($maintenance) {
+                function () use (
+                    $maintenance
+                ) {
                     $maintenance = Maintenance::query()
                         ->lockForUpdate()
                         ->findOrFail(
                             $maintenance->id
                         );
+
 
                     if (
                         $maintenance->statut
@@ -429,15 +533,17 @@ class MaintenanceController extends Controller
                         ]);
                     }
 
+
                     $ambulance = Ambulance::query()
                         ->lockForUpdate()
                         ->findOrFail(
                             $maintenance->ambulance_id
                         );
 
+
                     /*
                      * Une ambulance engagée dans une urgence
-                     * ne peut jamais passer en maintenance.
+                     * ne peut pas entrer en maintenance.
                      */
                     if (
                         $ambulance
@@ -449,9 +555,10 @@ class MaintenanceController extends Controller
                         ]);
                     }
 
+
                     /*
-                     * Vérification supplémentaire contre
-                     * une autre maintenance active.
+                     * Protection contre une seconde
+                     * maintenance active.
                      */
                     $autreMaintenance =
                         Maintenance::query()
@@ -470,6 +577,7 @@ class MaintenanceController extends Controller
                             )
                             ->exists();
 
+
                     if ($autreMaintenance) {
                         throw ValidationException::withMessages([
                             'maintenance' =>
@@ -477,6 +585,38 @@ class MaintenanceController extends Controller
                         ]);
                     }
 
+
+                    /*
+                     * États avant modification.
+                     */
+                    $ancienEtatMaintenance = [
+                        'statut' =>
+                            $maintenance->statut,
+
+                        'date_debut' =>
+                            $maintenance
+                                ->date_debut
+                                ?->toIso8601String(),
+
+                        'date_fin' =>
+                            $maintenance
+                                ->date_fin
+                                ?->toIso8601String(),
+                    ];
+
+
+                    $ancienEtatAmbulance = [
+                        'statut_technique' =>
+                            $ambulance->statut_technique,
+
+                        'statut_disponibilite' =>
+                            $ambulance->statut_disponibilite,
+                    ];
+
+
+                    /*
+                     * Maintenance active.
+                     */
                     $maintenance->update([
                         'date_debut' =>
                             now(),
@@ -485,9 +625,9 @@ class MaintenanceController extends Controller
                             'en_cours',
                     ]);
 
+
                     /*
-                     * Une ambulance en maintenance ne peut
-                     * plus être proposée au dispatch.
+                     * L'ambulance devient indisponible.
                      */
                     $ambulance->update([
                         'statut_technique' =>
@@ -496,9 +636,63 @@ class MaintenanceController extends Controller
                         'statut_disponibilite' =>
                             'indisponible',
                     ]);
+
+
+                    /*
+                     * Audit.
+                     */
+                    AuditLog::enregistrer(
+                        action:
+                            'maintenance_demarrage',
+
+                        entityType:
+                            'maintenance',
+
+                        entityId:
+                            $maintenance->id,
+
+                        oldValues: [
+                            'maintenance' =>
+                                $ancienEtatMaintenance,
+
+                            'ambulance' =>
+                                $ancienEtatAmbulance,
+                        ],
+
+                        newValues: [
+                            'maintenance' => [
+                                'statut' =>
+                                    $maintenance->statut,
+
+                                'date_debut' =>
+                                    $maintenance
+                                        ->date_debut
+                                        ?->toIso8601String(),
+
+                                'date_fin' =>
+                                    $maintenance
+                                        ->date_fin
+                                        ?->toIso8601String(),
+                            ],
+
+                            'ambulance' => [
+                                'id' =>
+                                    $ambulance->id,
+
+                                'statut_technique' =>
+                                    $ambulance
+                                        ->statut_technique,
+
+                                'statut_disponibilite' =>
+                                    $ambulance
+                                        ->statut_disponibilite,
+                            ],
+                        ]
+                    );
                 },
                 3
             );
+
 
             return back()->with(
                 'success',
@@ -526,6 +720,7 @@ class MaintenanceController extends Controller
                 ]
             );
 
+
             return back()->withErrors([
                 'maintenance' =>
                     'Impossible de démarrer cette maintenance pour le moment.',
@@ -545,6 +740,7 @@ class MaintenanceController extends Controller
         Maintenance $maintenance
     ) {
         $this->verifierAdministrateur($request);
+
 
         $validated = $request->validate([
             'cout' => [
@@ -567,6 +763,7 @@ class MaintenanceController extends Controller
             ],
         ]);
 
+
         try {
             DB::transaction(
                 function () use (
@@ -579,6 +776,7 @@ class MaintenanceController extends Controller
                             $maintenance->id
                         );
 
+
                     if (
                         $maintenance->statut
                         !== 'en_cours'
@@ -589,21 +787,81 @@ class MaintenanceController extends Controller
                         ]);
                     }
 
+
                     $ambulance = Ambulance::query()
                         ->lockForUpdate()
                         ->findOrFail(
                             $maintenance->ambulance_id
                         );
 
+
+                    /*
+                     * État avant modification.
+                     */
+                    $ancienEtatMaintenance = [
+                        'statut' =>
+                            $maintenance->statut,
+
+                        'date_debut' =>
+                            $maintenance
+                                ->date_debut
+                                ?->toIso8601String(),
+
+                        'date_fin' =>
+                            $maintenance
+                                ->date_fin
+                                ?->toIso8601String(),
+
+                        'kilometrage' =>
+                            $maintenance->kilometrage,
+
+                        'cout' =>
+                            $maintenance->cout,
+
+                        'prochaine_echeance' =>
+                            $maintenance
+                                ->prochaine_echeance
+                                ?->format('Y-m-d'),
+                    ];
+
+
+                    $ancienEtatAmbulance = [
+                        'statut_technique' =>
+                            $ambulance->statut_technique,
+
+                        'statut_disponibilite' =>
+                            $ambulance->statut_disponibilite,
+
+                        'kilometrage' =>
+                            $ambulance->kilometrage,
+
+                        'derniere_maintenance' =>
+                            $ambulance
+                                ->derniere_maintenance
+                                ?->format('Y-m-d'),
+
+                        'prochaine_maintenance' =>
+                            $ambulance
+                                ->prochaine_maintenance
+                                ?->format('Y-m-d'),
+                    ];
+
+
                     $kilometrage =
                         $validated['kilometrage']
                         ?? $maintenance->kilometrage
                         ?? $ambulance->kilometrage;
 
+
                     $prochaineEcheance =
                         $validated['prochaine_echeance']
-                        ?? $maintenance->prochaine_echeance;
+                        ?? $maintenance
+                            ->prochaine_echeance;
 
+
+                    /*
+                     * Terminer la maintenance.
+                     */
                     $maintenance->update([
                         'date_fin' =>
                             now(),
@@ -622,18 +880,14 @@ class MaintenanceController extends Controller
                             'terminee',
                     ]);
 
+
                     /*
-                     * La maintenance terminée rend
-                     * techniquement l'ambulance opérationnelle.
+                     * Recalcul de la disponibilité.
                      */
                     $disponibilite =
                         'indisponible';
 
-                    /*
-                     * Situation théoriquement impossible,
-                     * mais on reste cohérent si une ancienne
-                     * donnée contient une intervention active.
-                     */
+
                     if (
                         $ambulance
                             ->aUneInterventionActive()
@@ -657,6 +911,11 @@ class MaintenanceController extends Controller
                         }
                     }
 
+
+                    /*
+                     * Remettre techniquement l'ambulance
+                     * en état opérationnel.
+                     */
                     $ambulance->update([
                         'statut_technique' =>
                             'operationnelle',
@@ -673,9 +932,82 @@ class MaintenanceController extends Controller
                         'prochaine_maintenance' =>
                             $prochaineEcheance,
                     ]);
+
+
+                    /*
+                     * Audit.
+                     */
+                    AuditLog::enregistrer(
+                        action:
+                            'maintenance_terminee',
+
+                        entityType:
+                            'maintenance',
+
+                        entityId:
+                            $maintenance->id,
+
+                        oldValues: [
+                            'maintenance' =>
+                                $ancienEtatMaintenance,
+
+                            'ambulance' =>
+                                $ancienEtatAmbulance,
+                        ],
+
+                        newValues: [
+                            'maintenance' => [
+                                'statut' =>
+                                    $maintenance->statut,
+
+                                'date_fin' =>
+                                    $maintenance
+                                        ->date_fin
+                                        ?->toIso8601String(),
+
+                                'kilometrage' =>
+                                    $maintenance->kilometrage,
+
+                                'cout' =>
+                                    $maintenance->cout,
+
+                                'prochaine_echeance' =>
+                                    $maintenance
+                                        ->prochaine_echeance
+                                        ?->format('Y-m-d'),
+                            ],
+
+                            'ambulance' => [
+                                'id' =>
+                                    $ambulance->id,
+
+                                'statut_technique' =>
+                                    $ambulance
+                                        ->statut_technique,
+
+                                'statut_disponibilite' =>
+                                    $ambulance
+                                        ->statut_disponibilite,
+
+                                'kilometrage' =>
+                                    $ambulance->kilometrage,
+
+                                'derniere_maintenance' =>
+                                    $ambulance
+                                        ->derniere_maintenance
+                                        ?->format('Y-m-d'),
+
+                                'prochaine_maintenance' =>
+                                    $ambulance
+                                        ->prochaine_maintenance
+                                        ?->format('Y-m-d'),
+                            ],
+                        ]
+                    );
                 },
                 3
             );
+
 
             return back()->with(
                 'success',
@@ -703,6 +1035,7 @@ class MaintenanceController extends Controller
                 ]
             );
 
+
             return back()->withErrors([
                 'maintenance' =>
                     'Impossible de terminer cette maintenance pour le moment.',
@@ -723,14 +1056,18 @@ class MaintenanceController extends Controller
     ) {
         $this->verifierAdministrateur($request);
 
+
         try {
             DB::transaction(
-                function () use ($maintenance) {
+                function () use (
+                    $maintenance
+                ) {
                     $maintenance = Maintenance::query()
                         ->lockForUpdate()
                         ->findOrFail(
                             $maintenance->id
                         );
+
 
                     if (
                         $maintenance->statut
@@ -742,13 +1079,64 @@ class MaintenanceController extends Controller
                         ]);
                     }
 
+
+                    $ancienEtat = [
+                        'statut' =>
+                            $maintenance->statut,
+
+                        'date_debut' =>
+                            $maintenance
+                                ->date_debut
+                                ?->toIso8601String(),
+
+                        'date_fin' =>
+                            $maintenance
+                                ->date_fin
+                                ?->toIso8601String(),
+                    ];
+
+
                     $maintenance->update([
                         'statut' =>
                             'annulee',
                     ]);
+
+
+                    AuditLog::enregistrer(
+                        action:
+                            'maintenance_annulee',
+
+                        entityType:
+                            'maintenance',
+
+                        entityId:
+                            $maintenance->id,
+
+                        oldValues:
+                            $ancienEtat,
+
+                        newValues: [
+                            'statut' =>
+                                $maintenance->statut,
+
+                            'date_debut' =>
+                                $maintenance
+                                    ->date_debut
+                                    ?->toIso8601String(),
+
+                            'date_fin' =>
+                                $maintenance
+                                    ->date_fin
+                                    ?->toIso8601String(),
+
+                            'ambulance_id' =>
+                                $maintenance->ambulance_id,
+                        ]
+                    );
                 },
                 3
             );
+
 
             return back()->with(
                 'success',
@@ -775,6 +1163,7 @@ class MaintenanceController extends Controller
                         $e->getMessage(),
                 ]
             );
+
 
             return back()->withErrors([
                 'maintenance' =>
