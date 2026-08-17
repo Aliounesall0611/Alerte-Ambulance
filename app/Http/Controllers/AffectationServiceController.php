@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\DispatchQueueService;
 use App\Models\AffectationService;
 use App\Models\Ambulance;
 use App\Models\AuditLog;
@@ -16,6 +17,13 @@ use Throwable;
 
 class AffectationServiceController extends Controller
 {
+    /*
+        __Constructeur
+    */
+    public function __construct(
+        protected DispatchQueueService $dispatchQueueService
+    ) {
+    }
     /*
     |--------------------------------------------------------------------------
     | LISTE / PILOTAGE
@@ -547,336 +555,437 @@ class AffectationServiceController extends Controller
     }
 
     /*
-    |--------------------------------------------------------------------------
-    | DÉMARRER UNE GARDE
-    |--------------------------------------------------------------------------
-    */
+|--------------------------------------------------------------------------
+| DÉMARRER UNE GARDE
+|--------------------------------------------------------------------------
+*/
 
-    public function demarrer(
-        Request $request,
-        AffectationService $affectation
-    ) {
-        $this->verifierAdministrateur($request);
+public function demarrer(
+    Request $request,
+    AffectationService $affectation
+) {
+    $this->verifierAdministrateur(
+        $request
+    );
 
-        try {
-            DB::transaction(
-                function () use (
-                    $affectation
+    try {
+        /*
+        |--------------------------------------------------------------------------
+        | 1. ACTIVER LA GARDE
+        |--------------------------------------------------------------------------
+        |
+        | La transaction ne s'occupe que de rendre
+        | la ressource opérationnellement disponible.
+        |
+        | Le traitement de la file sera exécuté
+        | uniquement APRÈS le commit.
+        |
+        */
+
+        DB::transaction(
+            function () use (
+                $affectation
+            ) {
+                $service =
+                    AffectationService::query()
+                        ->lockForUpdate()
+                        ->findOrFail(
+                            $affectation->id
+                        );
+
+                /*
+                |--------------------------------------------------------------------------
+                | GARDE PLANIFIÉE
+                |--------------------------------------------------------------------------
+                */
+
+                if (
+                    !$service->estPlanifiee()
                 ) {
-                    $service =
-                        AffectationService::query()
-                            ->lockForUpdate()
-                            ->findOrFail(
-                                $affectation->id
-                            );
+                    throw ValidationException::withMessages([
+                        'service' =>
+                            'Seule une garde planifiée peut être démarrée.',
+                    ]);
+                }
 
-                    if (
-                        !$service
-                            ->estPlanifiee()
-                    ) {
-                        throw ValidationException::withMessages([
-                            'service' =>
-                                'Seule une garde planifiée peut être démarrée.',
-                        ]);
-                    }
+                /*
+                |--------------------------------------------------------------------------
+                | PÉRIODE DE SERVICE
+                |--------------------------------------------------------------------------
+                */
 
-                    /*
-                     * Une garde dont la fin est déjà dépassée
-                     * ne peut plus être démarrée.
-                     */
-                    if (
+                if (
+                    $service->fin_service
+                    &&
+                    now()->gte(
                         $service->fin_service
-                        &&
-                        now()->gte(
-                            $service->fin_service
-                        )
-                    ) {
-                        throw ValidationException::withMessages([
-                            'service' =>
-                                'La période planifiée de cette garde est déjà terminée.',
-                        ]);
-                    }
-
-                    /*
-                     * Pas de démarrage trop anticipé.
-                     */
-                    if (
-                        $service->debut_service
-                        &&
-                        now()->lt(
-                            $service
-                                ->debut_service
-                                ->copy()
-                                ->subMinutes(5)
-                        )
-                    ) {
-                        throw ValidationException::withMessages([
-                            'service' =>
-                                'Cette garde ne peut pas encore être démarrée.',
-                        ]);
-                    }
-
-                    $ambulance =
-                        Ambulance::query()
-                            ->lockForUpdate()
-                            ->findOrFail(
-                                $service
-                                    ->ambulance_id
-                            );
-
-                    $ambulancier =
-                        User::query()
-                            ->lockForUpdate()
-                            ->findOrFail(
-                                $service
-                                    ->ambulancier_user_id
-                            );
-
-                    /*
-                     * Ambulancier valide.
-                     */
-                    if (
-                        !$ambulancier
-                            ->isAmbulancier()
-                        ||
-                        !$ambulancier
-                            ->is_active
-                    ) {
-                        throw ValidationException::withMessages([
-                            'service' =>
-                                'L’ambulancier associé à cette garde n’est pas disponible.',
-                        ]);
-                    }
-
-                    /*
-                     * Ambulance valide.
-                     */
-                    if (
-                        $ambulance
-                            ->statut_technique
-                        !== 'operationnelle'
-                    ) {
-                        throw ValidationException::withMessages([
-                            'service' =>
-                                'L’ambulance n’est pas techniquement opérationnelle.',
-                        ]);
-                    }
-
-                    /*
-                     * Pas deux gardes actives
-                     * pour le même ambulancier.
-                     */
-                    $autreServiceAmbulancier =
-                        AffectationService::query()
-                            ->actives()
-                            ->where(
-                                'ambulancier_user_id',
-                                $ambulancier->id
-                            )
-                            ->where(
-                                'id',
-                                '<>',
-                                $service->id
-                            )
-                            ->exists();
-
-                    if (
-                        $autreServiceAmbulancier
-                    ) {
-                        throw ValidationException::withMessages([
-                            'service' =>
-                                'Cet ambulancier possède déjà une garde active.',
-                        ]);
-                    }
-
-                    /*
-                     * Pas deux gardes actives
-                     * sur la même ambulance.
-                     */
-                    $autreServiceAmbulance =
-                        AffectationService::query()
-                            ->actives()
-                            ->where(
-                                'ambulance_id',
-                                $ambulance->id
-                            )
-                            ->where(
-                                'id',
-                                '<>',
-                                $service->id
-                            )
-                            ->exists();
-
-                    if (
-                        $autreServiceAmbulance
-                    ) {
-                        throw ValidationException::withMessages([
-                            'service' =>
-                                'Cette ambulance possède déjà une garde active.',
-                        ]);
-                    }
-
-                    /*
-                     * Pas de démarrage si une intervention
-                     * est déjà active.
-                     */
-                    if (
-                        $ambulance
-                            ->aUneInterventionActive()
-                    ) {
-                        throw ValidationException::withMessages([
-                            'service' =>
-                                'Cette ambulance possède déjà une intervention active.',
-                        ]);
-                    }
-
-                    if (
-                        $ambulancier
-                            ->interventionActive()
-                    ) {
-                        throw ValidationException::withMessages([
-                            'service' =>
-                                'Cet ambulancier possède déjà une intervention active.',
-                        ]);
-                    }
-
-                    /*
-                     * États avant modification.
-                     */
-                    $ancienEtatService = [
-                        'statut' =>
-                            $service->statut,
-
-                        'debut_service' =>
-                            $service
-                                ->debut_service
-                                ?->toIso8601String(),
-
-                        'fin_service' =>
-                            $service
-                                ->fin_service
-                                ?->toIso8601String(),
-                    ];
-
-                    $ancienEtatAmbulance = [
-                        'statut_disponibilite' =>
-                            $ambulance
-                                ->statut_disponibilite,
-                    ];
-
-                    /*
-                     * Activation.
-                     */
-                    $service->update([
-                        'debut_service' =>
-                            now(),
-
-                        'statut' =>
-                            AffectationService::STATUT_ACTIF,
+                    )
+                ) {
+                    throw ValidationException::withMessages([
+                        'service' =>
+                            'La période planifiée de cette garde est déjà terminée.',
                     ]);
+                }
 
-                    /*
-                     * Une ambulance opérationnelle couverte
-                     * par une garde active devient mobilisable.
-                     *
-                     * chauffeur_id V1 n'est pas modifié.
-                     */
-                    $ambulance->update([
-                        'statut_disponibilite' =>
-                            'disponible',
+                /*
+                 * Tolérance de cinq minutes avant
+                 * le début prévu.
+                 */
+                if (
+                    $service->debut_service
+                    &&
+                    now()->lt(
+                        $service
+                            ->debut_service
+                            ->copy()
+                            ->subMinutes(5)
+                    )
+                ) {
+                    throw ValidationException::withMessages([
+                        'service' =>
+                            'Cette garde ne peut pas encore être démarrée.',
                     ]);
+                }
 
-                    /*
-                     * Audit.
-                     */
-                    AuditLog::enregistrer(
-                        action:
-                            'garde_demarrage',
+                /*
+                |--------------------------------------------------------------------------
+                | VERROUILLER LES RESSOURCES
+                |--------------------------------------------------------------------------
+                */
 
-                        entityType:
-                            'affectation_service',
+                $ambulance =
+                    Ambulance::query()
+                        ->lockForUpdate()
+                        ->findOrFail(
+                            $service->ambulance_id
+                        );
 
-                        entityId:
-                            $service->id,
+                $ambulancier =
+                    User::query()
+                        ->lockForUpdate()
+                        ->findOrFail(
+                            $service->ambulancier_user_id
+                        );
 
-                        oldValues: [
-                            'service' =>
-                                $ancienEtatService,
+                /*
+                |--------------------------------------------------------------------------
+                | AMBULANCIER
+                |--------------------------------------------------------------------------
+                */
 
-                            'ambulance' =>
-                                $ancienEtatAmbulance,
+                if (
+                    !$ambulancier->isAmbulancier()
+                    ||
+                    !$ambulancier->is_active
+                ) {
+                    throw ValidationException::withMessages([
+                        'service' =>
+                            'L’ambulancier associé à cette garde n’est pas disponible.',
+                    ]);
+                }
+
+                /*
+                |--------------------------------------------------------------------------
+                | AMBULANCE
+                |--------------------------------------------------------------------------
+                */
+
+                if (
+                    $ambulance->statut_technique
+                    !==
+                    'operationnelle'
+                ) {
+                    throw ValidationException::withMessages([
+                        'service' =>
+                            'L’ambulance n’est pas techniquement opérationnelle.',
+                    ]);
+                }
+
+                /*
+                |--------------------------------------------------------------------------
+                | PAS DE DOUBLE GARDE AMBULANCIER
+                |--------------------------------------------------------------------------
+                */
+
+                $autreServiceAmbulancier =
+                    AffectationService::query()
+                        ->actives()
+                        ->where(
+                            'ambulancier_user_id',
+                            $ambulancier->id
+                        )
+                        ->where(
+                            'id',
+                            '<>',
+                            $service->id
+                        )
+                        ->exists();
+
+                if (
+                    $autreServiceAmbulancier
+                ) {
+                    throw ValidationException::withMessages([
+                        'service' =>
+                            'Cet ambulancier possède déjà une garde active.',
+                    ]);
+                }
+
+                /*
+                |--------------------------------------------------------------------------
+                | PAS DE DOUBLE GARDE AMBULANCE
+                |--------------------------------------------------------------------------
+                */
+
+                $autreServiceAmbulance =
+                    AffectationService::query()
+                        ->actives()
+                        ->where(
+                            'ambulance_id',
+                            $ambulance->id
+                        )
+                        ->where(
+                            'id',
+                            '<>',
+                            $service->id
+                        )
+                        ->exists();
+
+                if (
+                    $autreServiceAmbulance
+                ) {
+                    throw ValidationException::withMessages([
+                        'service' =>
+                            'Cette ambulance possède déjà une garde active.',
+                    ]);
+                }
+
+                /*
+                |--------------------------------------------------------------------------
+                | PAS D'INTERVENTION ACTIVE
+                |--------------------------------------------------------------------------
+                */
+
+                if (
+                    $ambulance
+                        ->aUneInterventionActive()
+                ) {
+                    throw ValidationException::withMessages([
+                        'service' =>
+                            'Cette ambulance possède déjà une intervention active.',
+                    ]);
+                }
+
+                if (
+                    $ambulancier
+                        ->interventionActive()
+                ) {
+                    throw ValidationException::withMessages([
+                        'service' =>
+                            'Cet ambulancier possède déjà une intervention active.',
+                    ]);
+                }
+
+                /*
+                |--------------------------------------------------------------------------
+                | ÉTATS AVANT MODIFICATION
+                |--------------------------------------------------------------------------
+                */
+
+                $ancienEtatService = [
+                    'statut' =>
+                        $service->statut,
+
+                    'debut_service' =>
+                        $service
+                            ->debut_service
+                            ?->toIso8601String(),
+
+                    'fin_service' =>
+                        $service
+                            ->fin_service
+                            ?->toIso8601String(),
+                ];
+
+                $ancienEtatAmbulance = [
+                    'statut_disponibilite' =>
+                        $ambulance
+                            ->statut_disponibilite,
+                ];
+
+                /*
+                |--------------------------------------------------------------------------
+                | ACTIVER LA GARDE
+                |--------------------------------------------------------------------------
+                */
+
+                $service->update([
+                    'debut_service' =>
+                        now(),
+
+                    'statut' =>
+                        AffectationService::STATUT_ACTIF,
+                ]);
+
+                /*
+                |--------------------------------------------------------------------------
+                | RENDRE L'AMBULANCE DISPONIBLE
+                |--------------------------------------------------------------------------
+                |
+                | La disponibilité réelle sera ensuite
+                | contrôlée par DispatchService.
+                |
+                */
+
+                $ambulance->update([
+                    'statut_disponibilite' =>
+                        'disponible',
+                ]);
+
+                /*
+                |--------------------------------------------------------------------------
+                | AUDIT
+                |--------------------------------------------------------------------------
+                */
+
+                AuditLog::enregistrer(
+                    action:
+                        'garde_demarrage',
+
+                    entityType:
+                        'affectation_service',
+
+                    entityId:
+                        $service->id,
+
+                    oldValues: [
+                        'service' =>
+                            $ancienEtatService,
+
+                        'ambulance' =>
+                            $ancienEtatAmbulance,
+                    ],
+
+                    newValues: [
+                        'service' => [
+                            'statut' =>
+                                $service->statut,
+
+                            'debut_service' =>
+                                $service
+                                    ->debut_service
+                                    ?->toIso8601String(),
+
+                            'fin_service' =>
+                                $service
+                                    ->fin_service
+                                    ?->toIso8601String(),
+
+                            'ambulance_id' =>
+                                $service
+                                    ->ambulance_id,
+
+                            'ambulancier_user_id' =>
+                                $service
+                                    ->ambulancier_user_id,
                         ],
 
-                        newValues: [
-                            'service' => [
-                                'statut' =>
-                                    $service->statut,
+                        'ambulance' => [
+                            'id' =>
+                                $ambulance->id,
 
-                                'debut_service' =>
-                                    $service
-                                        ->debut_service
-                                        ?->toIso8601String(),
+                            'statut_disponibilite' =>
+                                $ambulance
+                                    ->statut_disponibilite,
+                        ],
+                    ]
+                );
+            },
 
-                                'fin_service' =>
-                                    $service
-                                        ->fin_service
-                                        ?->toIso8601String(),
+            3
+        );
 
-                                'ambulance_id' =>
-                                    $service
-                                        ->ambulance_id,
+        /*
+        |--------------------------------------------------------------------------
+        | 2. TRANSACTION COMMITÉE
+        |--------------------------------------------------------------------------
+        |
+        | À partir d'ici :
+        |
+        | - la garde est active ;
+        | - l'ambulance est disponible ;
+        | - DispatchService peut donc la voir.
+        |
+        */
 
-                                'ambulancier_user_id' =>
-                                    $service
-                                        ->ambulancier_user_id,
-                            ],
 
-                            'ambulance' => [
-                                'id' =>
-                                    $ambulance->id,
+        /*
+        |--------------------------------------------------------------------------
+        | 3. RETRAITER LA FILE D'ATTENTE
+        |--------------------------------------------------------------------------
+        |
+        | Une nouvelle ressource vient d'être rendue
+        | potentiellement mobilisable.
+        |
+        | On donne immédiatement au moteur la possibilité
+        | d'affecter l'alerte prioritaire.
+        |
+        */
 
-                                'statut_disponibilite' =>
-                                    $ambulance
-                                        ->statut_disponibilite,
-                            ],
-                        ]
-                    );
-                },
-                3
-            );
+        $intervention =
+            $this
+                ->dispatchQueueService
+                ->traiter();
 
+
+        /*
+        |--------------------------------------------------------------------------
+        | 4. RÉPONSE
+        |--------------------------------------------------------------------------
+        */
+
+        if (
+            $intervention
+        ) {
             return back()->with(
                 'success',
-                'La garde est maintenant active. L’ambulance peut être mobilisée.'
+                'La garde est maintenant active. Une alerte en attente a été automatiquement affectée à cette équipe.'
             );
-
-        } catch (ValidationException $e) {
-            return back()
-                ->withErrors(
-                    $e->errors()
-                );
-
-        } catch (Throwable $e) {
-            Log::error(
-                'Erreur démarrage affectation service',
-                [
-                    'affectation_id' =>
-                        $affectation->id,
-
-                    'user_id' =>
-                        $request->user()?->id,
-
-                    'error' =>
-                        $e->getMessage(),
-                ]
-            );
-
-            return back()->withErrors([
-                'service' =>
-                    'Impossible de démarrer cette garde pour le moment.',
-            ]);
         }
+
+        return back()->with(
+            'success',
+            'La garde est maintenant active. L’ambulance peut être mobilisée et la file d’attente a été vérifiée.'
+        );
+
+    } catch (ValidationException $e) {
+        return back()
+            ->withErrors(
+                $e->errors()
+            );
+
+    } catch (Throwable $e) {
+        Log::error(
+            'Erreur démarrage affectation service',
+            [
+                'affectation_id' =>
+                    $affectation->id,
+
+                'user_id' =>
+                    $request
+                        ->user()
+                        ?->id,
+
+                'error' =>
+                    $e->getMessage(),
+            ]
+        );
+
+        return back()->withErrors([
+            'service' =>
+                'Impossible de démarrer cette garde pour le moment.',
+        ]);
     }
+}
 
     /*
     |--------------------------------------------------------------------------
