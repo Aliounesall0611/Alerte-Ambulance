@@ -4,12 +4,10 @@ use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\NoCache;
 use App\Http\Middleware\RoleMiddleware;
 
-use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\RateLimiter;
 
 return Application::configure(
     basePath: dirname(__DIR__)
@@ -29,113 +27,6 @@ return Application::configure(
 
         health: '/up',
 
-        then: function (): void {
-
-            /*
-            |--------------------------------------------------------------------------
-            | API
-            |--------------------------------------------------------------------------
-            |
-            | Limite générale appliquée au groupe API.
-            |
-            | - utilisateur authentifié : clé basée sur son id ;
-            | - invité : clé basée sur son adresse IP.
-            |
-            */
-
-            RateLimiter::for(
-                'api',
-                function (Request $request) {
-
-                    return Limit::perMinute(60)
-                        ->by(
-                            $request->user()?->id
-                            ?: $request->ip()
-                        );
-                }
-            );
-
-
-            /*
-            |--------------------------------------------------------------------------
-            | CRÉATION / ACTIONS ALERTES
-            |--------------------------------------------------------------------------
-            |
-            | Limiteur dédié aux opérations sensibles liées aux alertes.
-            |
-            */
-
-            RateLimiter::for(
-                'alertes',
-                function (Request $request) {
-
-                    return Limit::perMinute(5)
-                        ->by(
-                            $request->user()?->id
-                            ?: $request->ip()
-                        );
-                }
-            );
-
-
-            /*
-            |--------------------------------------------------------------------------
-            | MOT DE PASSE OUBLIÉ
-            |--------------------------------------------------------------------------
-            |
-            | Deux limites :
-            |
-            | - limite globale par IP ;
-            | - limite plus stricte par adresse e-mail.
-            |
-            */
-
-            RateLimiter::for(
-                'password-reset',
-                function (Request $request) {
-
-                    $email =
-                        strtolower(
-                            trim(
-                                (string) $request->input(
-                                    'email',
-                                    ''
-                                )
-                            )
-                        );
-
-
-                    return [
-
-                        /*
-                         * Protection globale par IP.
-                         */
-                        Limit::perMinute(5)
-                            ->by(
-                                'password-reset-ip:'
-                                . $request->ip()
-                            ),
-
-
-                        /*
-                         * Protection par adresse e-mail.
-                         *
-                         * On utilise un hash pour éviter de stocker
-                         * directement l'adresse dans la clé du cache.
-                         */
-                        Limit::perMinute(2)
-                            ->by(
-                                'password-reset-email:'
-                                . hash(
-                                    'sha256',
-                                    $email
-                                    ?: $request->ip()
-                                )
-                            ),
-                    ];
-                }
-            );
-        }
     )
 
 
@@ -331,10 +222,7 @@ return Application::configure(
     */
 
     ->withProviders(
-        array_merge(
             require __DIR__ . '/providers.php',
-
-        )
     )
 
 
