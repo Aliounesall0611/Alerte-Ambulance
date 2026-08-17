@@ -42,41 +42,199 @@ class InterventionController extends Controller
         }
     }
 
-    public function index(Request $request): JsonResponse
+  
+    /**
+ * Liste des interventions.
+ *
+ * WEB :
+ * - page opérationnelle ambulancier ;
+ * - interventions actives ;
+ * - historique récent ;
+ * - statistiques personnelles.
+ *
+ * API :
+ * - conserve le comportement V2 actuel ;
+ * - retourne uniquement les interventions actives.
+ */
+public function index(Request $request)
 {
-    $user = $request->user();
-
-    $query = Intervention::query()
-        ->with([
-            'alerte.victimeEtudiant',
-            'alerte.demandeur',
-            'ambulance',
-            'ambulancier',
-        ])
-        ->latest('affectee_at');
+    $user =
+        $request->user();
 
     /*
-     * Un ambulancier ne voit que ses propres interventions.
+    |--------------------------------------------------------------------------
+    | REQUÊTE DE BASE
+    |--------------------------------------------------------------------------
+    */
+
+    $baseQuery =
+        Intervention::query();
+
+    /*
+     * Ambulancier :
+     * uniquement ses propres missions.
      */
-    if ($user->isAmbulancier()) {
-        $query->where(
+    if (
+        $user->isAmbulancier()
+    ) {
+        $baseQuery->where(
             'ambulancier_user_id',
             $user->id
         );
     }
 
     /*
-     * Pour le dashboard opérationnel,
-     * on ne retourne que les interventions actives.
-     */
-    $interventions = $query
-        ->actives()
-        ->get();
+    |--------------------------------------------------------------------------
+    | API
+    |--------------------------------------------------------------------------
+    |
+    | Pour l'API, on conserve le contrat actuel :
+    | uniquement les interventions actives.
+    |
+    */
 
-    return response()->json([
-        'success' => true,
-        'data' => $interventions,
-    ]);
+    if (
+        $request->is('api/*')
+        ||
+        $request->expectsJson()
+    ) {
+        $interventions =
+            (clone $baseQuery)
+                ->with([
+                    'alerte.victimeEtudiant',
+                    'alerte.demandeur',
+                    'ambulance',
+                    'ambulancier',
+                ])
+                ->actives()
+                ->latest('affectee_at')
+                ->get();
+
+        return response()->json([
+            'success' =>
+                true,
+
+            'data' =>
+                $interventions,
+        ]);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | STATISTIQUES WEB
+    |--------------------------------------------------------------------------
+    */
+
+    $stats = [
+        /*
+         * Toutes les missions actuellement actives.
+         */
+        'actives' =>
+            (clone $baseQuery)
+                ->actives()
+                ->count(),
+
+        /*
+         * Missions reçues mais pas encore acceptées.
+         */
+        'a_accepter' =>
+            (clone $baseQuery)
+                ->where(
+                    'statut',
+                    'affectee'
+                )
+                ->count(),
+
+        /*
+         * Missions dont le déplacement a commencé.
+         */
+        'deplacement' =>
+            (clone $baseQuery)
+                ->whereIn(
+                    'statut',
+                    [
+                        'acceptee',
+                        'en_route',
+                    ]
+                )
+                ->count(),
+
+        /*
+         * Historique des missions terminées.
+         */
+        'terminees' =>
+            (clone $baseQuery)
+                ->where(
+                    'statut',
+                    'terminee'
+                )
+                ->count(),
+    ];
+
+    /*
+    |--------------------------------------------------------------------------
+    | INTERVENTIONS ACTIVES
+    |--------------------------------------------------------------------------
+    */
+
+    $interventions =
+        (clone $baseQuery)
+            ->with([
+                'alerte.victimeEtudiant',
+                'alerte.etudiant',
+                'alerte.demandeur',
+                'ambulance',
+                'ambulancier',
+            ])
+            ->actives()
+            ->latest('affectee_at')
+            ->get();
+
+    /*
+    |--------------------------------------------------------------------------
+    | HISTORIQUE RÉCENT
+    |--------------------------------------------------------------------------
+    |
+    | Une intervention terminée, refusée ou annulée
+    | ne doit pas disparaître de l'espace ambulancier.
+    |
+    */
+
+    $historique =
+        (clone $baseQuery)
+            ->with([
+                'alerte.victimeEtudiant',
+                'alerte.etudiant',
+                'ambulance',
+                'ambulancier',
+            ])
+            ->whereIn(
+                'statut',
+                [
+                    'terminee',
+                    'refusee',
+                    'annulee',
+                ]
+            )
+            ->latest('updated_at')
+            ->limit(20)
+            ->get();
+
+    /*
+    |--------------------------------------------------------------------------
+    | VUE
+    |--------------------------------------------------------------------------
+    */
+
+    return view(
+        'alertes.en-cours',
+        compact(
+            'interventions',
+            'historique',
+            'stats'
+        )
+    );
+
 }
 
     /**

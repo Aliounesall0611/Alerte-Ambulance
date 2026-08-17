@@ -368,6 +368,12 @@
         animation: interventionPulse 1.5s ease infinite;
     }
 
+    .intervention-status.terminee .status-dot,
+.intervention-status.refusee .status-dot,
+.intervention-status.annulee .status-dot {
+    animation: none;
+}
+
     @keyframes interventionPulse {
 
         0%,
@@ -789,110 +795,33 @@
 
     /*
     |--------------------------------------------------------------------------
-    | EXTRACTION DES INTERVENTIONS
+    | DONNÉES
     |--------------------------------------------------------------------------
     |
-    | AlerteController::enCours() charge :
+    | InterventionController@index fournit maintenant :
     |
-    | alertes -> interventions -> actives()
+    | - $interventions : missions actives ;
+    | - $historique    : missions terminées/refusées/annulées ;
+    | - $stats         : indicateurs de l'ambulancier.
     |
     */
 
     $interventions =
-        $alertes
-            ->flatMap(
-                function ($alerte) {
+        $interventions
+        ?? collect();
 
-                    return $alerte
-                        ->interventions
-                        ->map(
-                            function ($intervention) use ($alerte) {
+    $historique =
+        $historique
+        ?? collect();
 
-                                $intervention
-                                    ->setRelation(
-                                        'alerte',
-                                        $alerte
-                                    );
-
-                                return $intervention;
-                            }
-                        );
-                }
-            )
-            ->sortByDesc(
-                fn ($intervention) =>
-                    $intervention->affectee_at
-                    ?? $intervention->created_at
-            )
-            ->values();
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | INTERVENTIONS DE L'AMBULANCIER CONNECTÉ
-    |--------------------------------------------------------------------------
-    */
-
-    if (
-        $currentUser
-        && $currentUser->isAmbulancier()
-    ) {
-
-        $interventions =
-            $interventions
-                ->filter(
-                    fn ($intervention) =>
-                        (int) $intervention->ambulancier_user_id
-                        ===
-                        (int) $currentUser->id
-                )
-                ->values();
-    }
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | STATISTIQUES
-    |--------------------------------------------------------------------------
-    */
-
-    $stats = [
-
-        'total' =>
-            $interventions->count(),
-
-        'affectees' =>
-            $interventions
-                ->where(
-                    'statut',
-                    'affectee'
-                )
-                ->count(),
-
-        'en_route' =>
-            $interventions
-                ->whereIn(
-                    'statut',
-                    [
-                        'acceptee',
-                        'en_route',
-                    ]
-                )
-                ->count(),
-
-        'prise_en_charge' =>
-            $interventions
-                ->whereIn(
-                    'statut',
-                    [
-                        'sur_place',
-                        'prise_en_charge',
-                        'en_transport',
-                    ]
-                )
-                ->count(),
-
-    ];
+    $stats =
+        $stats
+        ?? [
+            'actives' => 0,
+            'a_accepter' => 0,
+            'deplacement' => 0,
+            'terminees' => 0,
+        ];
 
 
     /*
@@ -967,112 +896,120 @@
     </div>
 
 
-    {{-- =====================================================
-         STATS
-    ====================================================== --}}
+   {{-- =====================================================
+     STATS
+====================================================== --}}
 
-    <div class="intervention-stats">
+<div class="intervention-stats">
 
-        <div class="intervention-stat-card">
+    {{-- ACTIVES --}}
 
-            <div class="intervention-stat-top">
+    <div class="intervention-stat-card">
 
-                <div>
+        <div class="intervention-stat-top">
 
-                    <div class="intervention-stat-number">
-                        {{ $stats['total'] }}
-                    </div>
+            <div>
 
-                    <div class="intervention-stat-label">
-                        Interventions actives
-                    </div>
-
+                <div class="intervention-stat-number">
+                    {{ $stats['actives'] }}
                 </div>
 
-                <div class="intervention-stat-icon red">
-                    <i class="bi bi-activity"></i>
+                <div class="intervention-stat-label">
+                    Interventions actives
                 </div>
 
             </div>
 
-        </div>
-
-
-        <div class="intervention-stat-card">
-
-            <div class="intervention-stat-top">
-
-                <div>
-
-                    <div class="intervention-stat-number">
-                        {{ $stats['affectees'] }}
-                    </div>
-
-                    <div class="intervention-stat-label">
-                        À accepter
-                    </div>
-
-                </div>
-
-                <div class="intervention-stat-icon orange">
-                    <i class="bi bi-hourglass-split"></i>
-                </div>
-
-            </div>
-
-        </div>
-
-
-        <div class="intervention-stat-card">
-
-            <div class="intervention-stat-top">
-
-                <div>
-
-                    <div class="intervention-stat-number">
-                        {{ $stats['en_route'] }}
-                    </div>
-
-                    <div class="intervention-stat-label">
-                        Départ / trajet
-                    </div>
-
-                </div>
-
-                <div class="intervention-stat-icon blue">
-                    <i class="bi bi-truck-front-fill"></i>
-                </div>
-
-            </div>
-
-        </div>
-
-
-        <div class="intervention-stat-card">
-
-            <div class="intervention-stat-top">
-
-                <div>
-
-                    <div class="intervention-stat-number">
-                        {{ $stats['prise_en_charge'] }}
-                    </div>
-
-                    <div class="intervention-stat-label">
-                        Prise en charge
-                    </div>
-
-                </div>
-
-                <div class="intervention-stat-icon green">
-                    <i class="bi bi-heart-pulse-fill"></i>
-                </div>
-
+            <div class="intervention-stat-icon red">
+                <i class="bi bi-activity"></i>
             </div>
 
         </div>
 
     </div>
+
+
+    {{-- À ACCEPTER --}}
+
+    <div class="intervention-stat-card">
+
+        <div class="intervention-stat-top">
+
+            <div>
+
+                <div class="intervention-stat-number">
+                    {{ $stats['a_accepter'] }}
+                </div>
+
+                <div class="intervention-stat-label">
+                    À accepter
+                </div>
+
+            </div>
+
+            <div class="intervention-stat-icon orange">
+                <i class="bi bi-hourglass-split"></i>
+            </div>
+
+        </div>
+
+    </div>
+
+
+    {{-- DÉPLACEMENT --}}
+
+    <div class="intervention-stat-card">
+
+        <div class="intervention-stat-top">
+
+            <div>
+
+                <div class="intervention-stat-number">
+                    {{ $stats['deplacement'] }}
+                </div>
+
+                <div class="intervention-stat-label">
+                    En déplacement
+                </div>
+
+            </div>
+
+            <div class="intervention-stat-icon blue">
+                <i class="bi bi-truck-front-fill"></i>
+            </div>
+
+        </div>
+
+    </div>
+
+
+    {{-- TERMINÉES --}}
+
+    <div class="intervention-stat-card">
+
+        <div class="intervention-stat-top">
+
+            <div>
+
+                <div class="intervention-stat-number">
+                    {{ $stats['terminees'] }}
+                </div>
+
+                <div class="intervention-stat-label">
+                    Missions terminées
+                </div>
+
+            </div>
+
+            <div class="intervention-stat-icon green">
+                <i class="bi bi-check-circle-fill"></i>
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
 
 
     {{-- =====================================================
@@ -1875,6 +1812,365 @@
         </div>
 
     @endif
+
+    {{-- =========================================================
+     HISTORIQUE RÉCENT
+========================================================= --}}
+
+@if($historique->isNotEmpty())
+
+    <section
+        class="mt-4"
+        aria-labelledby="historiqueInterventionsTitle"
+    >
+
+        <div
+            class="d-flex align-items-center justify-content-between gap-3 flex-wrap mb-3"
+        >
+
+            <div>
+
+                <div class="interventions-eyebrow">
+
+                    <i class="bi bi-clock-history"></i>
+
+                    Activité récente
+
+                </div>
+
+                <h2
+                    id="historiqueInterventionsTitle"
+                    class="interventions-title"
+                    style="font-size:1.1rem;"
+                >
+                    Historique des missions
+                </h2>
+
+                <p
+                    class="interventions-subtitle"
+                    style="margin-top:4px;"
+                >
+                    Vos dernières interventions terminées,
+                    refusées ou annulées.
+                </p>
+
+            </div>
+
+        </div>
+
+
+        <div class="interventions-grid">
+
+            @foreach($historique as $intervention)
+
+                @php
+
+                    $alerte =
+                        $intervention->alerte;
+
+                    $status =
+                        $intervention->statut;
+
+
+                    $victimePrenom =
+                        $alerte?->victime_prenom
+                        ?? $alerte
+                            ?->victimeEtudiant
+                            ?->prenom
+                        ?? $alerte
+                            ?->etudiant
+                            ?->prenom
+                        ?? '';
+
+
+                    $victimeNom =
+                        $alerte?->victime_nom
+                        ?? $alerte
+                            ?->victimeEtudiant
+                            ?->nom
+                        ?? $alerte
+                            ?->etudiant
+                            ?->nom
+                        ?? '';
+
+
+                    $victime =
+                        trim(
+                            $victimePrenom
+                            . ' '
+                            . $victimeNom
+                        );
+
+
+                    $initials =
+                        mb_strtoupper(
+                            mb_substr(
+                                $victimePrenom,
+                                0,
+                                1
+                            )
+                            .
+                            mb_substr(
+                                $victimeNom,
+                                0,
+                                1
+                            )
+                        );
+
+
+                    $niveau =
+                        $alerte?->niveau_evalue
+                        ?? $alerte?->niveau_signale
+                        ?? $alerte?->niveau_urgence
+                        ?? 'normale';
+
+
+                    $niveauLabel =
+                        match ($niveau) {
+                            'critique' =>
+                                'Critique',
+
+                            'elevee' =>
+                                'Élevée',
+
+                            default =>
+                                'Normale',
+                        };
+
+                @endphp
+
+
+                <article class="intervention-card">
+
+                    <div class="intervention-card-header">
+
+                        <div class="intervention-person">
+
+                            <div class="intervention-avatar">
+
+                                {{ $initials ?: 'UR' }}
+
+                            </div>
+
+
+                            <div class="min-w-0">
+
+                                <div class="intervention-reference">
+
+                                    {{ $intervention->reference }}
+
+                                </div>
+
+                                <div class="intervention-victim">
+
+                                    {{
+                                        $victime !== ''
+                                            ? $victime
+                                            : 'Victime'
+                                    }}
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
+
+                        <span
+                            class="
+                                intervention-status
+                                {{ $status }}
+                            "
+                        >
+
+                            <span class="status-dot"></span>
+
+                            {{ $intervention->statut_label }}
+
+                        </span>
+
+                    </div>
+
+
+                    <div class="intervention-card-body">
+
+                        <span
+                            class="
+                                urgency-pill
+                                {{ $niveau }}
+                            "
+                        >
+
+                            <i class="bi bi-exclamation-triangle-fill"></i>
+
+                            {{ $niveauLabel }}
+
+                        </span>
+
+
+                        <div class="intervention-info-list">
+
+                            @if($intervention->ambulance)
+
+                                <div class="intervention-info-row">
+
+                                    <i class="bi bi-truck-front-fill"></i>
+
+                                    <span>
+
+                                        Ambulance
+                                        {{ $intervention->ambulance->immatriculation }}
+
+                                    </span>
+
+                                </div>
+
+                            @endif
+
+
+                            @if($alerte?->localisation)
+
+                                <div class="intervention-info-row">
+
+                                    <i class="bi bi-geo-alt-fill"></i>
+
+                                    <span>
+
+                                        {{
+                                            \Illuminate\Support\Str::limit(
+                                                $alerte->localisation,
+                                                65
+                                            )
+                                        }}
+
+                                    </span>
+
+                                </div>
+
+                            @endif
+
+
+                            @if(
+                                $status === 'terminee'
+                                &&
+                                $intervention->terminee_at
+                            )
+
+                                <div class="intervention-info-row">
+
+                                    <i class="bi bi-check-circle-fill"></i>
+
+                                    <span>
+
+                                        Terminée le
+                                        {{
+                                            $intervention
+                                                ->terminee_at
+                                                ->format(
+                                                    'd/m/Y à H:i'
+                                                )
+                                        }}
+
+                                    </span>
+
+                                </div>
+
+                            @elseif(
+                                $status === 'refusee'
+                                &&
+                                $intervention->refusee_at
+                            )
+
+                                <div class="intervention-info-row">
+
+                                    <i class="bi bi-x-circle-fill"></i>
+
+                                    <span>
+
+                                        Refusée le
+                                        {{
+                                            $intervention
+                                                ->refusee_at
+                                                ->format(
+                                                    'd/m/Y à H:i'
+                                                )
+                                        }}
+
+                                    </span>
+
+                                </div>
+
+                            @else
+
+                                <div class="intervention-info-row">
+
+                                    <i class="bi bi-clock-history"></i>
+
+                                    <span>
+
+                                        {{
+                                            $intervention
+                                                ->updated_at
+                                                ?->diffForHumans()
+                                        }}
+
+                                    </span>
+
+                                </div>
+
+                            @endif
+
+
+                            @if($intervention->destination)
+
+                                <div class="intervention-info-row">
+
+                                    <i class="bi bi-hospital-fill"></i>
+
+                                    <span>
+
+                                        Destination :
+                                        {{ $intervention->destination }}
+
+                                    </span>
+
+                                </div>
+
+                            @endif
+
+                        </div>
+
+
+                        @if($alerte)
+
+                            <div class="intervention-card-actions">
+
+                                <a
+                                    href="{{ route('alertes.show', $alerte->id) }}"
+                                    class="intervention-detail-action"
+                                >
+
+                                    <i class="bi bi-eye-fill"></i>
+
+                                    Consulter la mission
+
+                                </a>
+
+                            </div>
+
+                        @endif
+
+                    </div>
+
+                </article>
+
+            @endforeach
+
+        </div>
+
+    </section>
+
+@endif
 
 </div>
 

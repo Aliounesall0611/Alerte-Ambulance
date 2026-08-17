@@ -2179,7 +2179,7 @@
 
 
                     <a
-                        href="{{ route('alertes.en-cours') }}"
+                        href="{{ route('interventions.index') }}"
                         class="
                             sidebar-link
                             {{
