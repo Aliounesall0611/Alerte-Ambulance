@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -71,7 +72,11 @@ class DashboardController extends Controller
         |--------------------------------------------------------------------------
         */
 
-        $stats = [
+        $stats = Cache::remember(
+            'dashboard:admin:kpis:v1',
+            now()->addSeconds(5),
+            function (): array {
+                return [
             'alertes_total' =>
                 Alerte::count(),
 
@@ -179,7 +184,9 @@ class DashboardController extends Controller
             'temps_moyen_intervention' =>
                 $this
                     ->getTempsMoyenIntervention(),
-        ];
+                ];
+            }
+        );
 
         /*
         |--------------------------------------------------------------------------

@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Barryvdh\DomPDF\Facade\Pdf;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
@@ -1924,18 +1925,22 @@ class StatistiqueController extends Controller
      */
     private function buildStats(): array
     {
-        return [
-            'alertes' => $this->getAlerteStats(),
-            'interventions' => $this->getInterventionStats(),
-            'ambulances' => $this->getAmbulanceStats(),
-            'etudiants' => $this->getEtudiantStats(),
-            'ambulanciers' => $this->getAmbulancierStats(),
-            'temps_moyen' => $this->calculerTempsMoyen(),
-            'periodes' => $this->getPeriodStats(),
-            'top_etudiants' => $this->getTopEtudiants(),
-            'top_ambulances' => $this->getTopAmbulances(),
-            'top_ambulanciers' => $this->getTopAmbulanciers(),
-        ];
+        return Cache::remember(
+            'statistiques:rapport:v1',
+            now()->addSeconds(30),
+            fn (): array => [
+                'alertes' => $this->getAlerteStats(),
+                'interventions' => $this->getInterventionStats(),
+                'ambulances' => $this->getAmbulanceStats(),
+                'etudiants' => $this->getEtudiantStats(),
+                'ambulanciers' => $this->getAmbulancierStats(),
+                'temps_moyen' => $this->calculerTempsMoyen(),
+                'periodes' => $this->getPeriodStats(),
+                'top_etudiants' => $this->getTopEtudiants(),
+                'top_ambulances' => $this->getTopAmbulances(),
+                'top_ambulanciers' => $this->getTopAmbulanciers(),
+            ]
+        );
     }
 
 

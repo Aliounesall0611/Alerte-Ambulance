@@ -1224,7 +1224,7 @@
             <h1>
 
                 Statistiques
-                <strong>V2</strong>
+                <strong>Administratives</strong>
 
             </h1>
 

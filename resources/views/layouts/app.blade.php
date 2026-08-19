@@ -41,6 +41,21 @@
         )
     </title>
 
+    @php
+        $needsLeaflet = request()->routeIs(
+            'dashboard',
+            'alertes.create',
+            'alertes.show',
+            'alertes.en-cours',
+            'ambulances.index'
+        );
+        $needsCharts = request()->routeIs(
+            'dashboard',
+            'statistiques.index'
+        );
+        $needsRealtime = auth()->check();
+    @endphp
+
 
     {{-- =====================================================
          SECURITY
@@ -66,9 +81,12 @@
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
-    <link rel="preconnect" href="https://unpkg.com" crossorigin>
-    <link rel="preconnect" href="https://js.pusher.com" crossorigin>
+    @if ($needsLeaflet)
+        <link rel="preconnect" href="https://unpkg.com" crossorigin>
+    @endif
+    @if ($needsRealtime)
+        <link rel="preconnect" href="https://js.pusher.com" crossorigin>
+    @endif
 
     <link
         href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"
@@ -85,19 +103,12 @@
         rel="stylesheet"
     >
 
-    <link
-        rel="stylesheet"
-        href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"
-    >
-
-    <link
-        rel="stylesheet"
-        href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-    >
-
-    <script
-        src="https://js.pusher.com/8.2.0/pusher.min.js"
-    ></script>
+    @if ($needsLeaflet)
+        <link
+            rel="stylesheet"
+            href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        >
+    @endif
 
 
     <style>
@@ -3331,17 +3342,23 @@
     src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"
 ></script>
 
-<script
-    src="https://code.jquery.com/jquery-3.7.1.min.js"
-></script>
+@if ($needsCharts)
+    <script
+        src="https://cdn.jsdelivr.net/npm/chart.js"
+    ></script>
+@endif
 
-<script
-    src="https://cdn.jsdelivr.net/npm/chart.js"
-></script>
+@if ($needsLeaflet)
+    <script
+        src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    ></script>
+@endif
 
-<script
-    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-></script>
+@if ($needsRealtime)
+    <script
+        src="https://js.pusher.com/8.2.0/pusher.min.js"
+    ></script>
+@endif
 
 
 @include('partials.notification')
