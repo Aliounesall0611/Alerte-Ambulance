@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\StatisticsExcelExportService;
+use App\Support\SafeSqlIdentifier;
 use App\Models\AffectationService;
 use App\Models\Alerte;
 use App\Models\Ambulance;
@@ -20,6 +21,15 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class StatistiqueController extends Controller
 {
+    /**
+     * Colonnes autorisées dans les expressions SQL statistiques internes.
+     * Les noms de colonnes ne peuvent pas être liés par PDO comme les valeurs.
+     */
+    private const SQL_DATE_COLUMNS = [
+        'date_heure',
+        'affectee_at',
+    ];
+
     /*
     |--------------------------------------------------------------------------
     | PAGE PRINCIPALE
@@ -2063,6 +2073,8 @@ class StatistiqueController extends Controller
     private function dateExpression(
         string $column
     ): string {
+        $column = $this->safeDateColumn($column);
+
         return match (
             $this->databaseDriver()
         ) {
@@ -2080,6 +2092,8 @@ class StatistiqueController extends Controller
     private function hourExpression(
         string $column
     ): string {
+        $column = $this->safeDateColumn($column);
+
         return match (
             $this->databaseDriver()
         ) {
@@ -2101,6 +2115,8 @@ class StatistiqueController extends Controller
     private function dayOfWeekExpression(
         string $column
     ): string {
+        $column = $this->safeDateColumn($column);
+
         return match (
             $this->databaseDriver()
         ) {
@@ -2122,6 +2138,8 @@ class StatistiqueController extends Controller
     private function monthExpression(
         string $column
     ): string {
+        $column = $this->safeDateColumn($column);
+
         return match (
             $this->databaseDriver()
         ) {
@@ -2143,6 +2161,8 @@ class StatistiqueController extends Controller
     private function yearExpression(
         string $column
     ): string {
+        $column = $this->safeDateColumn($column);
+
         return match (
             $this->databaseDriver()
         ) {
@@ -2158,5 +2178,15 @@ class StatistiqueController extends Controller
             default =>
                 "TO_CHAR({$column}, 'YYYY')",
         };
+    }
+
+
+    private function safeDateColumn(string $column): string
+    {
+        return SafeSqlIdentifier::column(
+            DB::connection(),
+            $column,
+            self::SQL_DATE_COLUMNS
+        );
     }
 }
