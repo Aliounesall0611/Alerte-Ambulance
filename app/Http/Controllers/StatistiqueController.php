@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\StatisticsExcelExportService;
 use App\Models\AffectationService;
 use App\Models\Alerte;
 use App\Models\Ambulance;
@@ -13,6 +14,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Barryvdh\DomPDF\Facade\Pdf;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class StatistiqueController extends Controller
 {
@@ -24,21 +27,7 @@ class StatistiqueController extends Controller
 
     public function index()
     {
-        $stats = [
-            'alertes' => $this->getAlerteStats(),
-            'interventions' => $this->getInterventionStats(),
-            'ambulances' => $this->getAmbulanceStats(),
-            'etudiants' => $this->getEtudiantStats(),
-            'ambulanciers' => $this->getAmbulancierStats(),
-
-            'temps_moyen' => $this->calculerTempsMoyen(),
-
-            'periodes' => $this->getPeriodStats(),
-
-            'top_etudiants' => $this->getTopEtudiants(),
-            'top_ambulances' => $this->getTopAmbulances(),
-            'top_ambulanciers' => $this->getTopAmbulanciers(),
-        ];
+        $stats = $this->buildStats();
 
         return view(
             'statistiques',
@@ -1881,23 +1870,72 @@ class StatistiqueController extends Controller
 
     public function exportPDF()
     {
-        return redirect()
-            ->back()
-            ->with(
-                'info',
-                'L’export PDF sera activé dans une prochaine étape.'
-            );
+        $generatedAt = now();
+        $filename = 'rapport-statistiques-'
+            .$generatedAt->format('Y-m-d-His')
+            .'.pdf';
+
+        return Pdf::loadView(
+            'exports.statistiques-pdf',
+            [
+                'stats' => $this->buildStats(),
+                'generatedAt' => $generatedAt,
+            ]
+        )
+            ->setPaper('a4', 'portrait')
+            ->download($filename);
     }
 
 
-    public function exportExcel()
+    public function exportExcel(
+        StatisticsExcelExportService $exportService
+    )
     {
-        return redirect()
-            ->back()
-            ->with(
-                'info',
-                'L’export Excel sera activé dans une prochaine étape.'
-            );
+        $generatedAt = now();
+        $filename = 'rapport-statistiques-'
+            .$generatedAt->format('Y-m-d-His')
+            .'.xlsx';
+
+        $spreadsheet = $exportService->build(
+            $this->buildStats(),
+            $generatedAt
+        );
+
+        return response()->streamDownload(
+            function () use ($spreadsheet): void {
+                (new Xlsx($spreadsheet))
+                    ->save('php://output');
+
+                $spreadsheet->disconnectWorksheets();
+            },
+            $filename,
+            [
+                'Content-Type' =>
+                    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'Cache-Control' =>
+                    'private, no-store, max-age=0',
+            ]
+        );
+    }
+
+
+    /**
+     * Construit la même photographie statistique pour la page et les exports.
+     */
+    private function buildStats(): array
+    {
+        return [
+            'alertes' => $this->getAlerteStats(),
+            'interventions' => $this->getInterventionStats(),
+            'ambulances' => $this->getAmbulanceStats(),
+            'etudiants' => $this->getEtudiantStats(),
+            'ambulanciers' => $this->getAmbulancierStats(),
+            'temps_moyen' => $this->calculerTempsMoyen(),
+            'periodes' => $this->getPeriodStats(),
+            'top_etudiants' => $this->getTopEtudiants(),
+            'top_ambulances' => $this->getTopAmbulances(),
+            'top_ambulanciers' => $this->getTopAmbulanciers(),
+        ];
     }
 
 

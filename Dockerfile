@@ -3,10 +3,17 @@ FROM php:8.4-fpm
 # Installation des dépendances système
 RUN apt-get update && apt-get install -y \
     libpq-dev \
+    libzip-dev \
+    libpng-dev \
+    libjpeg62-turbo-dev \
+    libfreetype6-dev \
+    libonig-dev \
+    libxml2-dev \
     nginx \
     zip \
     unzip \
-    && docker-php-ext-install pdo_pgsql opcache
+    && docker-php-ext-configure gd --with-freetype --with-jpeg \
+    && docker-php-ext-install pdo_pgsql opcache zip gd mbstring dom xml
 
 # Précompiler et conserver le bytecode PHP en mémoire en production.
 RUN printf '%s\n' \
