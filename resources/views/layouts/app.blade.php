@@ -46,17 +46,6 @@
          SECURITY
     ====================================================== --}}
 
-    <meta
-        http-equiv="Content-Security-Policy"
-        content="
-            default-src 'self' https: 'unsafe-inline' 'unsafe-eval';
-            img-src 'self' data: blob: https:;
-            connect-src 'self' https: wss:;
-            script-src 'self' https: 'unsafe-inline' 'unsafe-eval';
-            style-src 'self' https: 'unsafe-inline';
-            font-src 'self' https: data:;
-        "
-    >
 
     <meta
         http-equiv="X-Content-Type-Options"
@@ -72,6 +61,14 @@
     {{-- =====================================================
          LIBRARIES
     ====================================================== --}}
+
+    {{-- Réduit le coût des connexions TLS vers les CDN utilisés ci-dessous. --}}
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+    <link rel="preconnect" href="https://unpkg.com" crossorigin>
+    <link rel="preconnect" href="https://js.pusher.com" crossorigin>
 
     <link
         href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"
@@ -3353,24 +3350,29 @@
 <script>
     'use strict';
 
-
-    window.Laravel = {
-
+   window.Laravel = {
         csrfToken:
-            @json(
+            {{ \Illuminate\Support\Js::from(
                 csrf_token()
-            ),
+            ) }},
 
         user:
-            @json(
-                auth()->user()
-            ),
+            {{ \Illuminate\Support\Js::from(
+                auth()->check()
+                    ? [
+                        'id' =>
+                            (int) auth()->id(),
+
+                        'role' =>
+                            auth()->user()->role,
+                    ]
+                    : null
+            ) }},
 
         baseUrl:
-            @json(
+            {{ \Illuminate\Support\Js::from(
                 config('app.url')
-            )
-
+            ) }}
     };
 
 

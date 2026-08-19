@@ -2,12 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Resources\InterventionResource;
 use App\Models\Intervention;
+use App\Models\User;
 use App\Services\InterventionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use RuntimeException;
-use Throwable;
 
 class InterventionController extends Controller
 {
@@ -16,459 +17,673 @@ class InterventionController extends Controller
     ) {
     }
 
-    /**
-     * Accepter une intervention.
-     */
-    public function accepter(
-        Request $request,
-        Intervention $intervention
-    ): JsonResponse {
-        try {
-            $intervention = $this->interventionService->accepter(
-                $intervention,
-                $request->user()
+    /*
+    |--------------------------------------------------------------------------
+    | INDEX
+    |--------------------------------------------------------------------------
+    */
+
+    public function index(
+        Request $request
+    ) {
+        $user =
+            $request->user();
+
+        if (
+            !$user
+            ||
+            !(
+                $user->isAdmin()
+                ||
+                $user->isAmbulancier()
+            )
+        ) {
+            abort(
+                403,
+                'Accès non autorisé.'
             );
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Intervention acceptée.',
-                'data' => $intervention,
-            ]);
-        } catch (RuntimeException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage(),
-            ], 422);
         }
-    }
 
-  
-    /**
- * Liste des interventions.
- *
- * WEB :
- * - page opérationnelle ambulancier ;
- * - interventions actives ;
- * - historique récent ;
- * - statistiques personnelles.
- *
- * API :
- * - conserve le comportement V2 actuel ;
- * - retourne uniquement les interventions actives.
- */
-public function index(Request $request)
-{
-    $user =
-        $request->user();
+        $baseQuery =
+            Intervention::query();
 
-    /*
-    |--------------------------------------------------------------------------
-    | REQUÊTE DE BASE
-    |--------------------------------------------------------------------------
-    */
+        /*
+         * Ambulancier :
+         * uniquement ses propres missions.
+         */
+        if ($user->isAmbulancier()) {
+            $baseQuery->where(
+                'ambulancier_user_id',
+                $user->id
+            );
+        }
 
-    $baseQuery =
-        Intervention::query();
+        /*
+        |--------------------------------------------------------------------------
+        | API
+        |--------------------------------------------------------------------------
+        */
 
-    /*
-     * Ambulancier :
-     * uniquement ses propres missions.
-     */
-    if (
-        $user->isAmbulancier()
-    ) {
-        $baseQuery->where(
-            'ambulancier_user_id',
-            $user->id
-        );
-    }
+        if ($this->veutJson($request)) {
+            $interventions =
+                (clone $baseQuery)
+                    ->with([
+                        'alerte',
+                        'ambulance',
+                        'ambulancier',
+                    ])
+                    ->actives()
+                    ->latest(
+                        'affectee_at'
+                    )
+                    ->get();
 
-    /*
-    |--------------------------------------------------------------------------
-    | API
-    |--------------------------------------------------------------------------
-    |
-    | Pour l'API, on conserve le contrat actuel :
-    | uniquement les interventions actives.
-    |
-    */
+            return response()->json([
+                'success' =>
+                    true,
 
-    if (
-        $request->is('api/*')
-        ||
-        $request->expectsJson()
-    ) {
+                'data' =>
+                    InterventionResource::collection(
+                        $interventions
+                    )->resolve(
+                        $request
+                    ),
+            ]);
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | STATISTIQUES WEB
+        |--------------------------------------------------------------------------
+        */
+
+        $stats = [
+            'actives' =>
+                (clone $baseQuery)
+                    ->actives()
+                    ->count(),
+
+            'a_accepter' =>
+                (clone $baseQuery)
+                    ->where(
+                        'statut',
+                        Intervention::STATUT_AFFECTEE
+                    )
+                    ->count(),
+
+            'deplacement' =>
+                (clone $baseQuery)
+                    ->whereIn(
+                        'statut',
+                        [
+                            Intervention::STATUT_ACCEPTEE,
+                            Intervention::STATUT_EN_ROUTE,
+                        ]
+                    )
+                    ->count(),
+
+            'terminees' =>
+                (clone $baseQuery)
+                    ->where(
+                        'statut',
+                        Intervention::STATUT_TERMINEE
+                    )
+                    ->count(),
+        ];
+
+        /*
+        |--------------------------------------------------------------------------
+        | ACTIVES
+        |--------------------------------------------------------------------------
+        */
+
         $interventions =
             (clone $baseQuery)
                 ->with([
                     'alerte.victimeEtudiant',
+                    'alerte.etudiant',
                     'alerte.demandeur',
                     'ambulance',
                     'ambulancier',
                 ])
                 ->actives()
-                ->latest('affectee_at')
+                ->latest(
+                    'affectee_at'
+                )
                 ->get();
 
-        return response()->json([
-            'success' =>
-                true,
-
-            'data' =>
-                $interventions,
-        ]);
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | STATISTIQUES WEB
-    |--------------------------------------------------------------------------
-    */
-
-    $stats = [
         /*
-         * Toutes les missions actuellement actives.
-         */
-        'actives' =>
-            (clone $baseQuery)
-                ->actives()
-                ->count(),
+        |--------------------------------------------------------------------------
+        | HISTORIQUE
+        |--------------------------------------------------------------------------
+        |
+        | Pour un ambulancier, une ancienne tentative dont l'alerte est
+        | encore active et désormais prise en charge par quelqu'un d'autre
+        | ne doit pas réexposer les données actuelles de cette alerte.
+        |
+        */
 
-        /*
-         * Missions reçues mais pas encore acceptées.
-         */
-        'a_accepter' =>
-            (clone $baseQuery)
-                ->where(
-                    'statut',
-                    'affectee'
-                )
-                ->count(),
-
-        /*
-         * Missions dont le déplacement a commencé.
-         */
-        'deplacement' =>
+        $historiqueQuery =
             (clone $baseQuery)
                 ->whereIn(
                     'statut',
                     [
-                        'acceptee',
-                        'en_route',
+                        Intervention::STATUT_TERMINEE,
+                        Intervention::STATUT_REFUSEE,
+                        Intervention::STATUT_ANNULEE,
                     ]
+                );
+
+        if ($user->isAmbulancier()) {
+            $historiqueQuery
+                ->whereHas(
+                    'alerte',
+                    function ($query) {
+                        $query->where(
+                            function ($query) {
+                                /*
+                                 * Finale V2.
+                                 */
+                                $query
+                                    ->whereIn(
+                                        'statut_v2',
+                                        [
+                                            'cloturee',
+                                            'annulee',
+                                        ]
+                                    )
+
+                                    /*
+                                     * Finale V1.
+                                     */
+                                    ->orWhere(
+                                        function ($query) {
+                                            $query
+                                                ->whereNull(
+                                                    'statut_v2'
+                                                )
+                                                ->whereIn(
+                                                    'statut',
+                                                    [
+                                                        'terminee',
+                                                        'annulee',
+                                                    ]
+                                                );
+                                        }
+                                    );
+                            }
+                        );
+                    }
+                );
+        }
+
+        $historique =
+            $historiqueQuery
+                ->with([
+                    'alerte.victimeEtudiant',
+                    'alerte.etudiant',
+                    'ambulance',
+                    'ambulancier',
+                ])
+                ->latest(
+                    'updated_at'
                 )
-                ->count(),
+                ->limit(20)
+                ->get();
 
-        /*
-         * Historique des missions terminées.
-         */
-        'terminees' =>
-            (clone $baseQuery)
-                ->where(
-                    'statut',
-                    'terminee'
-                )
-                ->count(),
-    ];
-
-    /*
-    |--------------------------------------------------------------------------
-    | INTERVENTIONS ACTIVES
-    |--------------------------------------------------------------------------
-    */
-
-    $interventions =
-        (clone $baseQuery)
-            ->with([
-                'alerte.victimeEtudiant',
-                'alerte.etudiant',
-                'alerte.demandeur',
-                'ambulance',
-                'ambulancier',
-            ])
-            ->actives()
-            ->latest('affectee_at')
-            ->get();
-
-    /*
-    |--------------------------------------------------------------------------
-    | HISTORIQUE RÉCENT
-    |--------------------------------------------------------------------------
-    |
-    | Une intervention terminée, refusée ou annulée
-    | ne doit pas disparaître de l'espace ambulancier.
-    |
-    */
-
-    $historique =
-        (clone $baseQuery)
-            ->with([
-                'alerte.victimeEtudiant',
-                'alerte.etudiant',
-                'ambulance',
-                'ambulancier',
-            ])
-            ->whereIn(
-                'statut',
-                [
-                    'terminee',
-                    'refusee',
-                    'annulee',
-                ]
+        return view(
+            'alertes.en-cours',
+            compact(
+                'interventions',
+                'historique',
+                'stats'
             )
-            ->latest('updated_at')
-            ->limit(20)
-            ->get();
+        );
+    }
 
     /*
     |--------------------------------------------------------------------------
-    | VUE
+    | ACCEPTER
     |--------------------------------------------------------------------------
     */
 
-    return view(
-        'alertes.en-cours',
-        compact(
-            'interventions',
-            'historique',
-            'stats'
-        )
-    );
+    public function accepter(
+        Request $request,
+        Intervention $intervention
+    ): JsonResponse {
+        $this->autoriserAmbulancier(
+            $request->user(),
+            $intervention
+        );
 
-}
+        try {
+            $intervention =
+                $this
+                    ->interventionService
+                    ->accepter(
+                        $intervention,
+                        $request->user()
+                    );
 
-    /**
-     * Refuser une intervention.
-     */
+            return $this->reponseIntervention(
+                $request,
+                $intervention,
+                'Intervention acceptée.'
+            );
+
+        } catch (RuntimeException $e) {
+            return $this->reponseErreurMetier(
+                $e
+            );
+        }
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | REFUSER
+    |--------------------------------------------------------------------------
+    */
+
     public function refuser(
         Request $request,
         Intervention $intervention
     ): JsonResponse {
-        $validated = $request->validate([
-            'motif' => [
-                'required',
-                'string',
-                'max:1000',
-            ],
-        ]);
+        $this->autoriserAmbulancier(
+            $request->user(),
+            $intervention
+        );
 
-        try {
-            $intervention = $this->interventionService->refuser(
-                $intervention,
-                $request->user(),
-                $validated['motif']
-            );
-
-            return response()->json([
-                'success' => true,
-                'message' =>
-                    'Intervention refusée. Un redispatch automatique a été lancé.',
-                'data' => [
-                    'intervention_refusee' =>
-                        $intervention,
-
-                    'intervention_active' =>
-                        $intervention
-                            ->alerte
-                            ?->interventions()
-                            ->actives()
-                            ->first(),
+        $validated =
+            $request->validate([
+                'motif' => [
+                    'required',
+                    'string',
+                    'max:1000',
                 ],
             ]);
-        } catch (RuntimeException $e) {
+
+        try {
+            $intervention =
+                $this
+                    ->interventionService
+                    ->refuser(
+                        $intervention,
+                        $request->user(),
+                        $validated['motif']
+                    );
+
+            /*
+             * IMPORTANT :
+             *
+             * On ne renvoie PAS l'intervention active
+             * éventuellement créée après redispatch.
+             *
+             * Elle pourrait appartenir à un autre ambulancier.
+             */
             return response()->json([
-                'success' => false,
-                'message' => $e->getMessage(),
-            ], 422);
+                'success' =>
+                    true,
+
+                'message' =>
+                    'Intervention refusée. La file prioritaire a été relancée.',
+
+                'data' => [
+                    'intervention_refusee' =>
+                        (new InterventionResource(
+                            $intervention
+                        ))->resolve(
+                            $request
+                        ),
+                ],
+            ]);
+
+        } catch (RuntimeException $e) {
+            return $this->reponseErreurMetier(
+                $e
+            );
         }
     }
 
-    /**
-     * Démarrer le déplacement.
-     */
+    /*
+    |--------------------------------------------------------------------------
+    | DÉMARRER
+    |--------------------------------------------------------------------------
+    */
+
     public function demarrer(
         Request $request,
         Intervention $intervention
     ): JsonResponse {
+        $this->autoriserAmbulancier(
+            $request->user(),
+            $intervention
+        );
+
         try {
-            $intervention = $this->interventionService->demarrer(
+            $intervention =
+                $this
+                    ->interventionService
+                    ->demarrer(
+                        $intervention,
+                        $request->user()
+                    );
+
+            return $this->reponseIntervention(
+                $request,
                 $intervention,
-                $request->user()
+                'Intervention démarrée.'
             );
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Intervention démarrée.',
-                'data' => $intervention,
-            ]);
         } catch (RuntimeException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage(),
-            ], 422);
+            return $this->reponseErreurMetier(
+                $e
+            );
         }
     }
 
-    /**
-     * Signaler l'arrivée sur place.
-     */
+    /*
+    |--------------------------------------------------------------------------
+    | ARRIVÉE SUR PLACE
+    |--------------------------------------------------------------------------
+    */
+
     public function arriverSurPlace(
         Request $request,
         Intervention $intervention
     ): JsonResponse {
+        $this->autoriserAmbulancier(
+            $request->user(),
+            $intervention
+        );
+
         try {
             $intervention =
-                $this->interventionService
+                $this
+                    ->interventionService
                     ->arriverSurPlace(
                         $intervention,
                         $request->user()
                     );
 
-            return response()->json([
-                'success' => true,
-                'message' =>
-                    'Arrivée sur place enregistrée.',
-                'data' => $intervention,
-            ]);
+            return $this->reponseIntervention(
+                $request,
+                $intervention,
+                'Arrivée sur place enregistrée.'
+            );
+
         } catch (RuntimeException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage(),
-            ], 422);
+            return $this->reponseErreurMetier(
+                $e
+            );
         }
     }
 
-    /**
-     * Signaler la prise en charge de la victime.
-     */
+    /*
+    |--------------------------------------------------------------------------
+    | PRISE EN CHARGE
+    |--------------------------------------------------------------------------
+    */
+
     public function prendreEnCharge(
         Request $request,
         Intervention $intervention
     ): JsonResponse {
+        $this->autoriserAmbulancier(
+            $request->user(),
+            $intervention
+        );
+
         try {
             $intervention =
-                $this->interventionService
+                $this
+                    ->interventionService
                     ->prendreEnCharge(
                         $intervention,
                         $request->user()
                     );
 
-            return response()->json([
-                'success' => true,
-                'message' =>
-                    'Prise en charge enregistrée.',
-                'data' => $intervention,
-            ]);
+            return $this->reponseIntervention(
+                $request,
+                $intervention,
+                'Prise en charge enregistrée.'
+            );
+
         } catch (RuntimeException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage(),
-            ], 422);
+            return $this->reponseErreurMetier(
+                $e
+            );
         }
     }
 
-    /**
-     * Commencer le transport.
-     */
+    /*
+    |--------------------------------------------------------------------------
+    | TRANSPORT
+    |--------------------------------------------------------------------------
+    */
+
     public function commencerTransport(
         Request $request,
         Intervention $intervention
     ): JsonResponse {
-        $validated = $request->validate([
-            'destination' => [
-                'nullable',
-                'string',
-                'max:255',
-            ],
-        ]);
+        $this->autoriserAmbulancier(
+            $request->user(),
+            $intervention
+        );
+
+        $validated =
+            $request->validate([
+                'destination' => [
+                    'nullable',
+                    'string',
+                    'max:255',
+                ],
+            ]);
 
         try {
             $intervention =
-                $this->interventionService
+                $this
+                    ->interventionService
                     ->commencerTransport(
                         $intervention,
                         $request->user(),
-                        $validated['destination'] ?? null
+                        $validated['destination']
+                            ?? null
                     );
 
-            return response()->json([
-                'success' => true,
-                'message' =>
-                    'Transport commencé.',
-                'data' => $intervention,
-            ]);
+            return $this->reponseIntervention(
+                $request,
+                $intervention,
+                'Transport commencé.'
+            );
+
         } catch (RuntimeException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage(),
-            ], 422);
+            return $this->reponseErreurMetier(
+                $e
+            );
         }
     }
 
-    /**
-     * Terminer une intervention.
-     */
+    /*
+    |--------------------------------------------------------------------------
+    | TERMINER
+    |--------------------------------------------------------------------------
+    */
+
     public function terminer(
         Request $request,
         Intervention $intervention
     ): JsonResponse {
+        $this->autoriserAmbulancier(
+            $request->user(),
+            $intervention
+        );
+
         try {
             $intervention =
-                $this->interventionService
+                $this
+                    ->interventionService
                     ->terminer(
                         $intervention,
                         $request->user()
                     );
 
-            return response()->json([
-                'success' => true,
-                'message' =>
-                    'Intervention terminée.',
-                'data' => $intervention,
-            ]);
+            return $this->reponseIntervention(
+                $request,
+                $intervention,
+                'Intervention terminée.'
+            );
+
         } catch (RuntimeException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage(),
-            ], 422);
+            return $this->reponseErreurMetier(
+                $e
+            );
         }
     }
 
-    /**
-     * Annuler une intervention.
-     */
+    /*
+    |--------------------------------------------------------------------------
+    | ANNULER
+    |--------------------------------------------------------------------------
+    */
+
     public function annuler(
         Request $request,
         Intervention $intervention
     ): JsonResponse {
-        $validated = $request->validate([
-            'motif' => [
-                'required',
-                'string',
-                'max:1000',
-            ],
-        ]);
+        /*
+         * CRITIQUE :
+         *
+         * InterventionService::annuler() ne réalise pas lui-même
+         * actuellement cette vérification d'ownership.
+         */
+        $this->autoriserAmbulancier(
+            $request->user(),
+            $intervention
+        );
+
+        $validated =
+            $request->validate([
+                'motif' => [
+                    'required',
+                    'string',
+                    'max:1000',
+                ],
+            ]);
 
         try {
             $intervention =
-                $this->interventionService
+                $this
+                    ->interventionService
                     ->annuler(
                         $intervention,
                         $request->user(),
                         $validated['motif']
                     );
 
-            return response()->json([
-                'success' => true,
-                'message' =>
-                    'Intervention annulée.',
-                'data' => $intervention,
-            ]);
+            return $this->reponseIntervention(
+                $request,
+                $intervention,
+                'Intervention annulée.'
+            );
+
         } catch (RuntimeException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage(),
-            ], 422);
+            return $this->reponseErreurMetier(
+                $e
+            );
         }
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | AUTORISATION
+    |--------------------------------------------------------------------------
+    */
+
+    private function autoriserAmbulancier(
+        ?User $user,
+        Intervention $intervention
+    ): void {
+        if (
+            !$user
+            ||
+            !$user->isAmbulancier()
+        ) {
+            abort(
+                403,
+                'Accès réservé aux ambulanciers.'
+            );
+        }
+
+        if (
+            (int) $intervention
+                ->ambulancier_user_id
+            !==
+            (int) $user->id
+        ) {
+            abort(
+                403,
+                'Cette intervention ne vous est pas affectée.'
+            );
+        }
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | RESOURCE
+    |--------------------------------------------------------------------------
+    */
+
+    private function reponseIntervention(
+        Request $request,
+        Intervention $intervention,
+        string $message
+    ): JsonResponse {
+        return response()->json([
+            'success' =>
+                true,
+
+            'message' =>
+                $message,
+
+            'data' =>
+                (new InterventionResource(
+                    $intervention
+                ))->resolve(
+                    $request
+                ),
+        ]);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | ERREUR MÉTIER
+    |--------------------------------------------------------------------------
+    */
+
+    private function reponseErreurMetier(
+        RuntimeException $exception
+    ): JsonResponse {
+        return response()->json([
+            'success' =>
+                false,
+
+            'message' =>
+                $exception->getMessage(),
+        ], 422);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | JSON ?
+    |--------------------------------------------------------------------------
+    */
+
+    private function veutJson(
+        Request $request
+    ): bool {
+        return
+            $request->is('api/*')
+            ||
+            $request->expectsJson();
     }
 }

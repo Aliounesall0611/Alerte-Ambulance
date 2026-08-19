@@ -31,37 +31,53 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for(
             'api',
-            function (Request $request) {
-                return Limit::perMinute(60)
-                    ->by(
-                        $request->user()?->id
-                        ?: $request->ip()
-                    );
+            function (
+                Request $request
+            ) {
+                $key =
+                    $request->user()
+                        ? 'user:'
+                            . $request
+                                ->user()
+                                ->id
+                        : 'ip:'
+                            . $request->ip();
+
+                return Limit::perMinute(
+                    60
+                )->by(
+                    $key
+                );
             }
         );
-
 
         /*
         |--------------------------------------------------------------------------
         | CRÉATION D'ALERTES
         |--------------------------------------------------------------------------
-        |
-        | Empêche un utilisateur ou une adresse IP
-        | d'envoyer trop d'alertes dans un intervalle court.
-        |
         */
 
         RateLimiter::for(
             'alertes',
-            function (Request $request) {
-                return Limit::perMinute(5)
-                    ->by(
-                        $request->user()?->id
-                        ?: $request->ip()
-                    );
+            function (
+                Request $request
+            ) {
+                $key =
+                    $request->user()
+                        ? 'user:'
+                            . $request
+                                ->user()
+                                ->id
+                        : 'ip:'
+                            . $request->ip();
+
+                return Limit::perMinute(
+                    5
+                )->by(
+                    $key
+                );
             }
         );
-
 
         /*
         |--------------------------------------------------------------------------
@@ -71,20 +87,41 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for(
             'password-reset',
-            function (Request $request) {
+            function (
+                Request $request
+            ) {
+                $email =
+                    Str::lower(
+                        trim(
+                            (string)
+                            $request->input(
+                                'email'
+                            )
+                        )
+                    );
+
                 return [
-                    Limit::perMinute(5)
+                    /*
+                     * Protection d'une IP.
+                     */
+                    Limit::perMinute(
+                        5
+                    )
                         ->by(
-                            $request->ip()
+                            'password-reset-ip:'
+                            . $request->ip()
                         ),
 
-                    Limit::perMinute(2)
+                    /*
+                     * Protection d'une adresse e-mail
+                     * contre le spam de récupération.
+                     */
+                    Limit::perMinute(
+                        2
+                    )
                         ->by(
-                            Str::lower(
-                                (string) $request->input(
-                                    'email'
-                                )
-                            )
+                            'password-reset-email:'
+                            . $email
                         ),
                 ];
             }

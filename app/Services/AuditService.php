@@ -7,6 +7,24 @@ use App\Models\User;
 
 class AuditService
 {
+    /*
+    |--------------------------------------------------------------------------
+    | ENREGISTRER
+    |--------------------------------------------------------------------------
+    |
+    | Toute création d'un journal d'audit passe par AuditLog::enregistrer().
+    |
+    | Cela centralise :
+    |
+    | - le nettoyage des secrets ;
+    | - l'utilisateur courant ;
+    | - l'adresse IP ;
+    | - le User-Agent ;
+    | - le contexte console / HTTP ;
+    | - l'horodatage.
+    |
+    */
+
     public function enregistrer(
         string $action,
         string $entityType,
@@ -15,24 +33,24 @@ class AuditService
         ?array $newValues = null,
         ?User $user = null
     ): AuditLog {
-        return AuditLog::create([
-            'user_id' => $user?->id ?? auth()->id(),
+        return AuditLog::enregistrer(
+            action:
+                $action,
 
-            'action' => $action,
+            entityType:
+                $entityType,
 
-            'entity_type' => $entityType,
+            entityId:
+                $entityId,
 
-            'entity_id' => $entityId,
+            oldValues:
+                $oldValues,
 
-            'old_values' => $oldValues,
+            newValues:
+                $newValues,
 
-            'new_values' => $newValues,
-
-            'ip_address' => request()?->ip(),
-
-            'user_agent' => request()?->userAgent(),
-
-            'created_at' => now(),
-        ]);
+            user:
+                $user
+        );
     }
 }

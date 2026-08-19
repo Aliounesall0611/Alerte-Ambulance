@@ -16,9 +16,9 @@ class StatutAlerteChangeEvent implements ShouldBroadcastNow
     use InteractsWithSockets;
     use SerializesModels;
 
-    public Alerte $alerte;
+    protected Alerte $alerte;
 
-    public ?Intervention $intervention;
+    protected ?Intervention $intervention;
 
     /*
     |--------------------------------------------------------------------------
@@ -30,150 +30,111 @@ class StatutAlerteChangeEvent implements ShouldBroadcastNow
         Alerte $alerte,
         ?Intervention $intervention = null
     ) {
-        /*
-         * Toujours repartir de l'état réellement enregistré
-         * en base au moment du broadcast.
-         */
-        $this->alerte = Alerte::query()
-            ->with([
-                'demandeur',
-                'victimeEtudiant.user',
+        $this->alerte =
+            Alerte::query()
+                ->with([
+                    'demandeur',
+                    'victimeEtudiant',
 
-                'interventions' => function ($query) {
-                    $query
-                        ->with([
-                            'ambulance',
-                            'ambulancier',
-                        ])
-                        ->latest('affectee_at')
-                        ->latest('id');
-                },
-            ])
-            ->findOrFail(
-                $alerte->id
-            );
+                    'interventions' =>
+                        function ($query) {
+                            $query
+                                ->with([
+                                    'ambulance',
+                                ])
+                                ->latest(
+                                    'affectee_at'
+                                )
+                                ->latest(
+                                    'id'
+                                );
+                        },
+                ])
+                ->findOrFail(
+                    $alerte->id
+                );
 
         /*
         |--------------------------------------------------------------------------
         | INTERVENTION EXPLICITE
         |--------------------------------------------------------------------------
-        |
-        | Lorsque InterventionService ou DispatchService nous transmet
-        | précisément l'intervention ayant changé, il faut impérativement
-        | utiliser celle-ci.
-        |
-        | Exemple :
-        |
-        | - intervention A refusée
-        | - intervention B créée lors du redispatch
-        |
-        | Un événement concernant A ne doit pas accidentellement afficher B.
-        |
         */
 
-        if ($intervention) {
-            /*
-             * Vérifier que l'intervention appartient bien
-             * à l'alerte concernée.
-             */
-            if (
-                (int) $intervention->alerte_id
-                ===
-                (int) $this->alerte->id
-            ) {
-                $this->intervention = Intervention::query()
-                    ->with([
-                        'ambulance',
-                        'ambulancier',
-                    ])
+        if (
+            $intervention
+            &&
+            (int) $intervention
+                ->alerte_id
+            ===
+            (int) $this
+                ->alerte
+                ->id
+        ) {
+            $this->intervention =
+                Intervention::query()
+                    ->with(
+                        'ambulance'
+                    )
                     ->find(
                         $intervention->id
                     );
 
-                return;
-            }
+            return;
         }
 
         /*
         |--------------------------------------------------------------------------
-        | AUCUNE INTERVENTION EXPLICITE
+        | INTERVENTION ACTIVE
         |--------------------------------------------------------------------------
-        |
-        | On recherche uniquement une intervention actuellement active.
-        |
-        | C'est important pour :
-        |
-        | statut_v2 = en_attente_ressource
-        |
-        | Dans ce cas, une ancienne intervention refusée ou annulée
-        | ne doit surtout pas être présentée comme l'intervention actuelle.
-        |
         */
 
-        $this->intervention = $this->alerte
-            ->interventions
-            ->first(
-                function (Intervention $item) {
-                    return $item->estActive();
-                }
-            );
+        $this->intervention =
+            $this->alerte
+                ->interventions
+                ->first(
+                    fn (
+                        Intervention $item
+                    ) =>
+                        $item->estActive()
+                );
     }
 
     /*
     |--------------------------------------------------------------------------
     | CANAUX
     |--------------------------------------------------------------------------
+    |
+    | On ne diffuse plus sur alerte.{id}.
+    |
+    | Cela empêche notamment qu'un ancien ambulancier ayant conservé
+    | une souscription ouverte continue à recevoir les événements après
+    | un refus puis un redispatch.
+    |
     */
 
     public function broadcastOn(): array
     {
-        /*
-         * Tableau associatif :
-         *
-         * users.2 => PrivateChannel(...)
-         *
-         * Cela évite automatiquement les doublons.
-         */
         $channels = [];
 
         /*
-        |--------------------------------------------------------------------------
-        | ADMINISTRATEURS
-        |--------------------------------------------------------------------------
-        */
-
+         * Administrateurs.
+         */
         $channels['administrateurs'] =
             new PrivateChannel(
                 'administrateurs'
             );
 
         /*
-        |--------------------------------------------------------------------------
-        | CANAL DE L'ALERTE
-        |--------------------------------------------------------------------------
-        */
-
-        $alerteChannelName =
-            'alerte.'
-            . $this->alerte->id;
-
-        $channels[$alerteChannelName] =
-            new PrivateChannel(
-                $alerteChannelName
-            );
-
-        /*
-        |--------------------------------------------------------------------------
-        | DEMANDEUR
-        |--------------------------------------------------------------------------
-        */
-
+         * Demandeur.
+         */
         if (
-            $this->alerte->demandeur_user_id
+            $this->alerte
+                ->demandeur_user_id
         ) {
             $channelName =
                 'users.'
-                . $this->alerte->demandeur_user_id;
+                . $this->alerte
+                    ->demandeur_user_id;
 
             $channels[$channelName] =
                 new PrivateChannel(
@@ -182,19 +143,8 @@ class StatutAlerteChangeEvent implements ShouldBroadcastNow
         }
 
         /*
-        |--------------------------------------------------------------------------
-        | VICTIME ÉTUDIANTE
-        |--------------------------------------------------------------------------
-        |
-        | Exemple :
-        |
-        | un administrateur crée une alerte pour un étudiant.
-        |
-        | Le demandeur est l'administrateur, mais l'étudiant victime
-        | doit lui aussi recevoir les changements relatifs à son urgence.
-        |
-        */
-
+         * Victime.
+         */
         $victimeUserId =
             $this->alerte
                 ->victimeEtudiant
@@ -212,22 +162,14 @@ class StatutAlerteChangeEvent implements ShouldBroadcastNow
         }
 
         /*
-        |--------------------------------------------------------------------------
-        | AMBULANCIER DE L'INTERVENTION COURANTE
-        |--------------------------------------------------------------------------
-        |
-        | On ne diffuse pas aux anciens ambulanciers historiques.
-        |
-        | Exemple :
-        |
-        | Ambulancier A refuse.
-        | Ambulancier B reçoit le redispatch.
-        |
-        | Une fois B affecté, A ne doit plus recevoir les changements
-        | opérationnels concernant B.
-        |
-        */
-
+         * Ambulancier de l'intervention CONTEXTUELLE.
+         *
+         * Lors d'un refus :
+         * l'ancien ambulancier reçoit son propre événement de refus.
+         *
+         * Lors du redispatch suivant :
+         * seule la nouvelle intervention détermine le destinataire.
+         */
         $ambulancierUserId =
             $this->intervention
                 ?->ambulancier_user_id;
@@ -250,7 +192,7 @@ class StatutAlerteChangeEvent implements ShouldBroadcastNow
 
     /*
     |--------------------------------------------------------------------------
-    | NOM DE L'ÉVÉNEMENT
+    | NOM
     |--------------------------------------------------------------------------
     */
 
@@ -274,26 +216,51 @@ class StatutAlerteChangeEvent implements ShouldBroadcastNow
             $intervention
                 ?->ambulance;
 
-        $ambulancier =
-            $intervention
-                ?->ambulancier;
-
         /*
-         * Nom de la victime.
-         */
-        $victimeNom = trim(
-            ($this->alerte->victime_prenom ?? '')
-            . ' '
-            . ($this->alerte->victime_nom ?? '')
-        );
+        |--------------------------------------------------------------------------
+        | VICTIME
+        |--------------------------------------------------------------------------
+        */
+
+        $victimeNom =
+            trim(
+                ($this->alerte
+                    ->victime_prenom ?? '')
+                . ' '
+                . ($this->alerte
+                    ->victime_nom ?? '')
+            );
 
         if ($victimeNom === '') {
-            $victimeNom = trim(
-                ($this->alerte->victimeEtudiant?->prenom ?? '')
-                . ' '
-                . ($this->alerte->victimeEtudiant?->nom ?? '')
-            );
+            $victimeNom =
+                trim(
+                    ($this->alerte
+                        ->victimeEtudiant
+                        ?->prenom ?? '')
+                    . ' '
+                    . ($this->alerte
+                        ->victimeEtudiant
+                        ?->nom ?? '')
+                );
         }
+
+        /*
+        |--------------------------------------------------------------------------
+        | NIVEAU EFFECTIF
+        |--------------------------------------------------------------------------
+        */
+
+        $niveauEffectif =
+            $this->alerte
+                ->niveau_evalue
+            ??
+            $this->alerte
+                ->niveau_signale
+            ??
+            $this->alerte
+                ->niveau_urgence
+            ??
+            'normale';
 
         return [
             /*
@@ -306,13 +273,8 @@ class StatutAlerteChangeEvent implements ShouldBroadcastNow
                 $this->alerte->id,
 
             'reference' =>
-                $this->alerte->reference,
-
-            'demandeur_user_id' =>
-                $this->alerte->demandeur_user_id,
-
-            'victime_etudiant_id' =>
-                $this->alerte->victime_etudiant_id,
+                $this->alerte
+                    ->reference,
 
             'victime' => [
                 'nom_complet' =>
@@ -320,72 +282,94 @@ class StatutAlerteChangeEvent implements ShouldBroadcastNow
                         ? $victimeNom
                         : 'Victime',
 
-                'nom' =>
-                    $this->alerte->victime_nom,
-
-                'prenom' =>
-                    $this->alerte->victime_prenom,
-
                 'type' =>
-                    $this->alerte->victime_type,
+                    $this->alerte
+                        ->victime_type,
             ],
 
             /*
-             * Compatibilité V1.
-             */
+            |--------------------------------------------------------------------------
+            | STATUT
+            |--------------------------------------------------------------------------
+            */
+
             'statut' =>
-                $this->alerte->statut,
+                $this->alerte
+                    ->statut,
 
             'statut_label' =>
-                $this->alerte->statut_label
-                ?? $this->alerte->statut,
+                $this->alerte
+                    ->statut_label
+                ??
+                $this->alerte
+                    ->statut,
 
-            /*
-             * Workflow V2.
-             */
             'statut_v2' =>
-                $this->alerte->statut_v2,
+                $this->alerte
+                    ->statut_v2,
 
             'statut_v2_label' =>
-                $this->getStatutV2Label(
-                    $this->alerte->statut_v2
-                ),
+                $this
+                    ->getStatutV2Label(
+                        $this->alerte
+                            ->statut_v2
+                    ),
 
             /*
-             * Urgence.
-             */
+            |--------------------------------------------------------------------------
+            | URGENCE
+            |--------------------------------------------------------------------------
+            |
+            | Une seule valeur dérivée.
+            |
+            | Les sources internes du triage ne sont pas diffusées.
+            |
+            */
+
             'niveau_urgence' =>
-                $this->alerte->niveau_urgence,
-
-            'niveau_signale' =>
-                $this->alerte->niveau_signale,
-
-            'niveau_evalue' =>
-                $this->alerte->niveau_evalue,
+                $niveauEffectif,
 
             'type_urgence' =>
-                $this->alerte->type_urgence,
+                $this->alerte
+                    ->type_urgence,
 
             /*
-             * Localisation.
-             */
+            |--------------------------------------------------------------------------
+            | LOCALISATION DE L'URGENCE
+            |--------------------------------------------------------------------------
+            |
+            | Le demandeur / victime connaît sa propre alerte et
+            | l'ambulancier courant en a besoin opérationnellement.
+            |
+            */
+
             'localisation' =>
-                $this->alerte->localisation,
+                $this->alerte
+                    ->localisation,
 
             'latitude' =>
-                $this->alerte->latitude !== null
-                    ? (float) $this->alerte->latitude
+                $this->alerte
+                    ->latitude !== null
+                    ? (float)
+                        $this->alerte
+                            ->latitude
                     : null,
 
             'longitude' =>
-                $this->alerte->longitude !== null
-                    ? (float) $this->alerte->longitude
+                $this->alerte
+                    ->longitude !== null
+                    ? (float)
+                        $this->alerte
+                            ->longitude
                     : null,
 
             /*
             |--------------------------------------------------------------------------
-            | INTERVENTION CONTEXTUELLE
+            | INTERVENTION
             |--------------------------------------------------------------------------
+            |
+            | Payload volontairement minimal.
+            |
             */
 
             'intervention' =>
@@ -395,32 +379,21 @@ class StatutAlerteChangeEvent implements ShouldBroadcastNow
                             $intervention->id,
 
                         'reference' =>
-                            $intervention->reference,
+                            $intervention
+                                ->reference,
 
                         'statut' =>
-                            $intervention->statut,
+                            $intervention
+                                ->statut,
 
                         'statut_label' =>
-                            $intervention->statut_label,
+                            $intervention
+                                ->statut_label,
 
-                        'mode_affectation' =>
-                            $intervention->mode_affectation,
-
-                        'score_dispatch' =>
-                            $intervention->score_dispatch !== null
-                                ? (float) $intervention->score_dispatch
-                                : null,
-
-                        'distance_estimee_km' =>
-                            $intervention->distance_estimee_km !== null
-                                ? (float) $intervention->distance_estimee_km
-                                : null,
-
-                        'duree_estimee_min' =>
-                            $intervention->duree_estimee_min !== null
-                                ? (float) $intervention->duree_estimee_min
-                                : null,
-
+                        /*
+                         * ETA peut être utile à toutes
+                         * les parties concernées.
+                         */
                         'eta_at' =>
                             $intervention
                                 ->eta_at
@@ -434,11 +407,6 @@ class StatutAlerteChangeEvent implements ShouldBroadcastNow
                         'acceptee_at' =>
                             $intervention
                                 ->acceptee_at
-                                ?->toISOString(),
-
-                        'refusee_at' =>
-                            $intervention
-                                ->refusee_at
                                 ?->toISOString(),
 
                         'depart_at' =>
@@ -470,15 +438,6 @@ class StatutAlerteChangeEvent implements ShouldBroadcastNow
                             $intervention
                                 ->annulee_at
                                 ?->toISOString(),
-
-                        'motif_refus' =>
-                            $intervention->motif_refus,
-
-                        'motif_annulation' =>
-                            $intervention->motif_annulation,
-
-                        'destination' =>
-                            $intervention->destination,
                     ]
                     : null,
 
@@ -486,6 +445,11 @@ class StatutAlerteChangeEvent implements ShouldBroadcastNow
             |--------------------------------------------------------------------------
             | AMBULANCE
             |--------------------------------------------------------------------------
+            |
+            | Identification seulement.
+            |
+            | PAS de GPS de flotte dans le broadcast partagé.
+            |
             */
 
             'ambulance' =>
@@ -495,51 +459,20 @@ class StatutAlerteChangeEvent implements ShouldBroadcastNow
                             $ambulance->id,
 
                         'immatriculation' =>
-                            $ambulance->immatriculation,
+                            $ambulance
+                                ->immatriculation,
 
                         'marque' =>
-                            $ambulance->marque,
+                            $ambulance
+                                ->marque,
 
                         'modele' =>
-                            $ambulance->modele,
-
-                        'statut' =>
-                            $ambulance->statut,
+                            $ambulance
+                                ->modele,
 
                         'statut_disponibilite' =>
-                            $ambulance->statut_disponibilite,
-
-                        'latitude' =>
-                            $ambulance->latitude !== null
-                                ? (float) $ambulance->latitude
-                                : null,
-
-                        'longitude' =>
-                            $ambulance->longitude !== null
-                                ? (float) $ambulance->longitude
-                                : null,
-
-                        'position_updated_at' =>
                             $ambulance
-                                ->position_updated_at
-                                ?->toISOString(),
-                    ]
-                    : null,
-
-            /*
-            |--------------------------------------------------------------------------
-            | AMBULANCIER
-            |--------------------------------------------------------------------------
-            */
-
-            'ambulancier' =>
-                $ambulancier
-                    ? [
-                        'id' =>
-                            $ambulancier->id,
-
-                        'name' =>
-                            $ambulancier->name,
+                                ->statut_disponibilite,
                     ]
                     : null,
 
@@ -567,7 +500,7 @@ class StatutAlerteChangeEvent implements ShouldBroadcastNow
 
     /*
     |--------------------------------------------------------------------------
-    | LABEL DU STATUT V2
+    | LABEL V2
     |--------------------------------------------------------------------------
     */
 

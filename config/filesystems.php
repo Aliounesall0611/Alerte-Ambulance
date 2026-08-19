@@ -26,6 +26,12 @@ return [
         |--------------------------------------------------------------------------
         | LOCAL PRIVÉ
         |--------------------------------------------------------------------------
+        |
+        | Aucun accès HTTP direct.
+        |
+        | Les URL temporaires locales ne sont pas utilisées
+        | par l'application actuelle.
+        |
         */
 
         'local' => [
@@ -36,7 +42,12 @@ return [
                 storage_path('app/private')
             ),
 
-            'serve' => true,
+            /*
+             * Sécurité :
+             * ne pas enregistrer les routes HTTP temporaires
+             * GET/PUT storage/{path}.
+             */
+            'serve' => false,
 
             'throw' => false,
 
@@ -49,12 +60,7 @@ return [
         | PUBLIC
         |--------------------------------------------------------------------------
         |
-        | Local :
-        | storage/app/public
-        |
-        | Production Render :
-        | PUBLIC_FILESYSTEM_ROOT peut pointer vers
-        | un disque persistant monté.
+        | Fichiers explicitement publics uniquement.
         |
         */
 
@@ -76,11 +82,14 @@ return [
                 )
                 . '/storage',
 
-            'visibility' => 'public',
+            'visibility' =>
+                'public',
 
-            'throw' => false,
+            'throw' =>
+                false,
 
-            'report' => false,
+            'report' =>
+                false,
         ],
 
 
@@ -88,32 +97,40 @@ return [
         |--------------------------------------------------------------------------
         | S3 / STOCKAGE OBJET
         |--------------------------------------------------------------------------
-        |
-        | Peut être utilisé plus tard avec AWS S3,
-        | Cloudflare R2, MinIO ou un service compatible S3.
-        |
         */
 
         's3' => [
             'driver' => 's3',
 
             'key' =>
-                env('AWS_ACCESS_KEY_ID'),
+                env(
+                    'AWS_ACCESS_KEY_ID'
+                ),
 
             'secret' =>
-                env('AWS_SECRET_ACCESS_KEY'),
+                env(
+                    'AWS_SECRET_ACCESS_KEY'
+                ),
 
             'region' =>
-                env('AWS_DEFAULT_REGION'),
+                env(
+                    'AWS_DEFAULT_REGION'
+                ),
 
             'bucket' =>
-                env('AWS_BUCKET'),
+                env(
+                    'AWS_BUCKET'
+                ),
 
             'url' =>
-                env('AWS_URL'),
+                env(
+                    'AWS_URL'
+                ),
 
             'endpoint' =>
-                env('AWS_ENDPOINT'),
+                env(
+                    'AWS_ENDPOINT'
+                ),
 
             'use_path_style_endpoint' =>
                 env(
@@ -121,9 +138,11 @@ return [
                     false
                 ),
 
-            'throw' => false,
+            'throw' =>
+                false,
 
-            'report' => false,
+            'report' =>
+                false,
         ],
     ],
 
@@ -132,6 +151,9 @@ return [
     |--------------------------------------------------------------------------
     | Symbolic Links
     |--------------------------------------------------------------------------
+    |
+    | Seul le disque public est lié au web.
+    |
     */
 
     'links' => [

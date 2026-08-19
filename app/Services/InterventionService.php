@@ -15,7 +15,8 @@ class InterventionService
     public function __construct(
         protected NotificationService $notificationService,
         protected AuditService $auditService,
-        protected DispatchQueueService $dispatchQueueService
+        protected DispatchQueueService $dispatchQueueService,
+        protected AlerteWorkflowService $alerteWorkflowService
     ) {
     }
 
@@ -30,16 +31,30 @@ class InterventionService
         User $ambulancier
     ): Intervention {
         return $this->changerStatut(
-            intervention: $intervention,
-            user: $ambulancier,
+            intervention:
+                $intervention,
+
+            user:
+                $ambulancier,
+
             statutAttendu: [
                 Intervention::STATUT_AFFECTEE,
             ],
-            nouveauStatut: 'acceptee',
-            champDate: 'acceptee_at',
+
+            nouveauStatut:
+                Intervention::STATUT_ACCEPTEE,
+
+            champDate:
+                'acceptee_at',
+
             messageNotification:
                 'L’ambulancier a accepté votre demande.',
-            typeNotification: 'success'
+
+            typeNotification:
+                'success',
+
+            passerAlerteEnIntervention:
+                true
         );
     }
 
@@ -54,7 +69,8 @@ class InterventionService
         User $ambulancier,
         string $motif
     ): Intervention {
-        $motif = trim($motif);
+        $motif =
+            trim($motif);
 
         if ($motif === '') {
             throw new RuntimeException(
@@ -64,196 +80,179 @@ class InterventionService
 
         /*
         |--------------------------------------------------------------------------
-        | 1. ENREGISTRER LE REFUS
+        | 1. TRANSACTION DU REFUS
         |--------------------------------------------------------------------------
         */
 
-        $interventionRefusee = DB::transaction(
-            function () use (
-                $intervention,
-                $ambulancier,
-                $motif
-            ) {
-                /*
-                 * Verrouiller l'intervention.
-                 */
-                $intervention = Intervention::query()
-                    ->lockForUpdate()
-                    ->findOrFail(
-                        $intervention->id
-                    );
-
-                /*
-                 * Vérifier que l'intervention appartient
-                 * bien à l'ambulancier connecté.
-                 */
-                $this->verifierAmbulancier(
-                    $intervention,
-                    $ambulancier
-                );
-
-                /*
-                 * Seule une intervention nouvellement affectée
-                 * peut être refusée.
-                 */
-                if (
-                    $intervention->statut
-                    !== Intervention::STATUT_AFFECTEE
-                ) {
-                    throw new RuntimeException(
-                        'Cette intervention ne peut plus être refusée.'
-                    );
-                }
-
-                $ancienStatut =
-                    $intervention->statut;
-
-                $maintenant =
-                    now();
-
-                /*
-                |--------------------------------------------------------------------------
-                | INTERVENTION -> REFUSÉE
-                |--------------------------------------------------------------------------
-                */
-
-                $intervention->update([
-                    'statut' =>
-                        Intervention::STATUT_REFUSEE,
-
-                    'refusee_at' =>
-                        $maintenant,
-
-                    'motif_refus' =>
-                        $motif,
-                ]);
-
-                /*
-                |--------------------------------------------------------------------------
-                | LIBÉRER L'AMBULANCE
-                |--------------------------------------------------------------------------
-                */
-
-                $ambulance =
-                    $intervention
-                        ->ambulance()
-                        ->lockForUpdate()
-                        ->first();
-
-                if ($ambulance) {
-                    $ambulance->update([
-                        /*
-                         * V2.
-                         */
-                        'statut_disponibilite' =>
-                            'disponible',
-
-                        /*
-                         * Compatibilité V1.
-                         */
-                        'statut' =>
-                            'disponible',
-                    ]);
-                }
-
-                /*
-                |--------------------------------------------------------------------------
-                | ALERTE -> EN ATTENTE DE RESSOURCE
-                |--------------------------------------------------------------------------
-                |
-                | L'ancienne affectation est terminée par le refus.
-                |
-                | On ne redispatche plus directement cette alerte.
-                | Elle retourne dans la file globale afin que la
-                | priorité effective de toutes les alertes soit
-                | prise en compte.
-                |
-                */
-
-                $alerte =
-                    $intervention
-                        ->alerte()
-                        ->lockForUpdate()
-                        ->first();
-
-                if ($alerte) {
-                    $alerte->update([
-                        'statut_v2' =>
-                            'en_attente_ressource',
-                    ]);
-                }
-
-                /*
-                |--------------------------------------------------------------------------
-                | HISTORIQUE
-                |--------------------------------------------------------------------------
-                */
-
-                $this->historiser(
+        $interventionRefusee =
+            DB::transaction(
+                function () use (
                     $intervention,
                     $ambulancier,
-                    $ancienStatut,
-                    Intervention::STATUT_REFUSEE,
                     $motif
-                );
+                ) {
+                    $intervention =
+                        Intervention::query()
+                            ->lockForUpdate()
+                            ->findOrFail(
+                                $intervention->id
+                            );
 
-                /*
-                |--------------------------------------------------------------------------
-                | NOTIFICATION DEMANDEUR
-                |--------------------------------------------------------------------------
-                */
-
-                $this
-                    ->notificationService
-                    ->notifierStatutIntervention(
+                    $this->verifierAmbulancier(
                         $intervention,
-                        'L’ambulancier a refusé l’intervention. Une nouvelle ressource sera recherchée selon la priorité des alertes en attente.',
-                        'warning'
+                        $ambulancier
                     );
 
-                /*
-                |--------------------------------------------------------------------------
-                | AUDIT
-                |--------------------------------------------------------------------------
-                */
+                    if (
+                        $intervention->statut
+                        !==
+                        Intervention::STATUT_AFFECTEE
+                    ) {
+                        throw new RuntimeException(
+                            'Cette intervention ne peut plus être refusée.'
+                        );
+                    }
 
-                $this
-                    ->auditService
-                    ->enregistrer(
-                        action:
-                            'intervention_refusee',
+                    $ancienStatut =
+                        $intervention->statut;
 
-                        entityType:
-                            'intervention',
+                    $maintenant =
+                        now();
 
-                        entityId:
-                            $intervention->id,
+                    /*
+                    |--------------------------------------------------------------------------
+                    | INTERVENTION
+                    |--------------------------------------------------------------------------
+                    */
 
-                        oldValues: [
+                    $intervention->update([
+                        'statut' =>
+                            Intervention::STATUT_REFUSEE,
+
+                        'refusee_at' =>
+                            $maintenant,
+
+                        'motif_refus' =>
+                            $motif,
+                    ]);
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | AMBULANCE
+                    |--------------------------------------------------------------------------
+                    */
+
+                    $ambulance =
+                        $intervention
+                            ->ambulance()
+                            ->lockForUpdate()
+                            ->first();
+
+                    if ($ambulance) {
+                        $ambulance->update([
+                            'statut_disponibilite' =>
+                                'disponible',
+
                             'statut' =>
-                                $ancienStatut,
-                        ],
+                                'disponible',
+                        ]);
+                    }
 
-                        newValues: [
-                            'statut' =>
-                                Intervention::STATUT_REFUSEE,
+                    /*
+                    |--------------------------------------------------------------------------
+                    | ALERTE
+                    |--------------------------------------------------------------------------
+                    */
 
-                            'motif_refus' =>
-                                $motif,
-                        ],
+                    $alerte =
+                        $intervention
+                            ->alerte()
+                            ->lockForUpdate()
+                            ->first();
 
-                        user:
-                            $ambulancier
+                    if ($alerte) {
+                        $this
+                            ->alerteWorkflowService
+                            ->transitionner(
+                                $alerte,
+                                'en_attente_ressource'
+                            );
+                    }
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | HISTORIQUE
+                    |--------------------------------------------------------------------------
+                    */
+
+                    $this->historiser(
+                        $intervention,
+                        $ambulancier,
+                        $ancienStatut,
+                        Intervention::STATUT_REFUSEE,
+                        $motif
                     );
 
-                return $intervention->refresh();
-            },
-            attempts: 3
-        );
+                    /*
+                    |--------------------------------------------------------------------------
+                    | NOTIFICATION
+                    |--------------------------------------------------------------------------
+                    */
+
+                    $this
+                        ->notificationService
+                        ->notifierStatutIntervention(
+                            $intervention,
+                            'L’ambulancier a refusé l’intervention. Une nouvelle ressource sera recherchée selon la priorité des alertes en attente.',
+                            'warning'
+                        );
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | AUDIT
+                    |--------------------------------------------------------------------------
+                    */
+
+                    $this
+                        ->auditService
+                        ->enregistrer(
+                            action:
+                                'intervention_refusee',
+
+                            entityType:
+                                'intervention',
+
+                            entityId:
+                                $intervention->id,
+
+                            oldValues: [
+                                'statut' =>
+                                    $ancienStatut,
+                            ],
+
+                            newValues: [
+                                'statut' =>
+                                    Intervention::STATUT_REFUSEE,
+
+                                'motif_refus' =>
+                                    $motif,
+                            ],
+
+                            user:
+                                $ambulancier
+                        );
+
+                    return $intervention
+                        ->refresh();
+                },
+
+                attempts:
+                    3
+            );
 
         /*
         |--------------------------------------------------------------------------
-        | 2. DIFFUSER LE REFUS APRÈS COMMIT
+        | 2. TEMPS RÉEL
         |--------------------------------------------------------------------------
         */
 
@@ -263,7 +262,7 @@ class InterventionService
 
         /*
         |--------------------------------------------------------------------------
-        | 3. RÉCUPÉRER L'ALERTE REFUSÉE
+        | 3. RELANCE FILE
         |--------------------------------------------------------------------------
         */
 
@@ -271,30 +270,6 @@ class InterventionService
             $interventionRefusee
                 ->alerte()
                 ->first();
-
-        /*
-        |--------------------------------------------------------------------------
-        | 4. RELANCER LA FILE PRIORITAIRE
-        |--------------------------------------------------------------------------
-        |
-        | La file décide désormais quelle alerte doit profiter
-        | de la ressource qui vient d'être libérée.
-        |
-        | Ordre :
-        |
-        | critique
-        |    ↓
-        | elevee
-        |    ↓
-        | normale
-        |
-        | Puis ancienneté.
-        |
-        | Si l'alerte qui vient d'être refusée reste elle-même
-        | la plus prioritaire, l'ambulance ayant refusé est exclue
-        | uniquement pour cette alerte.
-        |
-        */
 
         if ($alerte) {
             try {
@@ -311,12 +286,6 @@ class InterventionService
                     );
 
             } catch (Throwable $e) {
-                /*
-                 * Le refus a déjà été commit.
-                 *
-                 * Une erreur dans la relance du dispatch
-                 * ne doit jamais annuler le refus.
-                 */
                 Log::error(
                     'Relance de la file après refus impossible',
                     [
@@ -339,10 +308,6 @@ class InterventionService
             }
         }
 
-        /*
-         * Le contrat reste identique :
-         * retourner l'intervention refusée.
-         */
         return $interventionRefusee;
     }
 
@@ -357,16 +322,27 @@ class InterventionService
         User $ambulancier
     ): Intervention {
         return $this->changerStatut(
-            intervention: $intervention,
-            user: $ambulancier,
+            intervention:
+                $intervention,
+
+            user:
+                $ambulancier,
+
             statutAttendu: [
-                'acceptee',
+                Intervention::STATUT_ACCEPTEE,
             ],
-            nouveauStatut: 'en_route',
-            champDate: 'depart_at',
+
+            nouveauStatut:
+                Intervention::STATUT_EN_ROUTE,
+
+            champDate:
+                'depart_at',
+
             messageNotification:
                 'L’ambulance est maintenant en route vers vous.',
-            typeNotification: 'info'
+
+            typeNotification:
+                'info'
         );
     }
 
@@ -381,16 +357,27 @@ class InterventionService
         User $ambulancier
     ): Intervention {
         return $this->changerStatut(
-            intervention: $intervention,
-            user: $ambulancier,
+            intervention:
+                $intervention,
+
+            user:
+                $ambulancier,
+
             statutAttendu: [
-                'en_route',
+                Intervention::STATUT_EN_ROUTE,
             ],
-            nouveauStatut: 'sur_place',
-            champDate: 'arrivee_at',
+
+            nouveauStatut:
+                Intervention::STATUT_SUR_PLACE,
+
+            champDate:
+                'arrivee_at',
+
             messageNotification:
                 'L’ambulance est arrivée sur place.',
-            typeNotification: 'success'
+
+            typeNotification:
+                'success'
         );
     }
 
@@ -405,22 +392,33 @@ class InterventionService
         User $ambulancier
     ): Intervention {
         return $this->changerStatut(
-            intervention: $intervention,
-            user: $ambulancier,
+            intervention:
+                $intervention,
+
+            user:
+                $ambulancier,
+
             statutAttendu: [
-                'sur_place',
+                Intervention::STATUT_SUR_PLACE,
             ],
-            nouveauStatut: 'prise_en_charge',
-            champDate: 'prise_en_charge_at',
+
+            nouveauStatut:
+                Intervention::STATUT_PRISE_EN_CHARGE,
+
+            champDate:
+                'prise_en_charge_at',
+
             messageNotification:
                 'La victime est maintenant prise en charge.',
-            typeNotification: 'success'
+
+            typeNotification:
+                'success'
         );
     }
 
     /*
     |--------------------------------------------------------------------------
-    | COMMENCER LE TRANSPORT
+    | COMMENCER TRANSPORT
     |--------------------------------------------------------------------------
     */
 
@@ -435,103 +433,109 @@ class InterventionService
                 : null;
 
         if ($destination === '') {
-            $destination = null;
+            $destination =
+                null;
         }
 
-        $interventionMiseAJour = DB::transaction(
-            function () use (
-                $intervention,
-                $ambulancier,
-                $destination
-            ) {
-                $intervention =
-                    Intervention::query()
-                        ->lockForUpdate()
-                        ->findOrFail(
-                            $intervention->id
-                        );
-
-                $this->verifierAmbulancier(
-                    $intervention,
-                    $ambulancier
-                );
-
-                if (
-                    $intervention->statut
-                    !== 'prise_en_charge'
-                ) {
-                    throw new RuntimeException(
-                        'Le transport ne peut commencer qu’après la prise en charge.'
-                    );
-                }
-
-                $ancienStatut =
-                    $intervention->statut;
-
-                $intervention->update([
-                    'statut' =>
-                        'en_transport',
-
-                    'transport_at' =>
-                        now(),
-
-                    'destination' =>
-                        $destination,
-                ]);
-
-                $this->historiser(
+        $interventionMiseAJour =
+            DB::transaction(
+                function () use (
                     $intervention,
                     $ambulancier,
-                    $ancienStatut,
-                    'en_transport',
                     $destination
-                        ? "Transport vers {$destination}"
-                        : null
-                );
+                ) {
+                    $intervention =
+                        Intervention::query()
+                            ->lockForUpdate()
+                            ->findOrFail(
+                                $intervention->id
+                            );
 
-                $this
-                    ->notificationService
-                    ->notifierStatutIntervention(
+                    $this->verifierAmbulancier(
                         $intervention,
+                        $ambulancier
+                    );
+
+                    if (
+                        $intervention->statut
+                        !==
+                        Intervention::STATUT_PRISE_EN_CHARGE
+                    ) {
+                        throw new RuntimeException(
+                            'Le transport ne peut commencer qu’après la prise en charge.'
+                        );
+                    }
+
+                    $ancienStatut =
+                        $intervention->statut;
+
+                    $intervention->update([
+                        'statut' =>
+                            Intervention::STATUT_EN_TRANSPORT,
+
+                        'transport_at' =>
+                            now(),
+
+                        'destination' =>
+                            $destination,
+                    ]);
+
+                    $this->historiser(
+                        $intervention,
+                        $ambulancier,
+                        $ancienStatut,
+                        Intervention::STATUT_EN_TRANSPORT,
                         $destination
-                            ? "La victime est en transport vers {$destination}."
-                            : 'La victime est actuellement en transport.',
-                        'info'
+                            ? "Transport vers {$destination}"
+                            : null
                     );
 
-                $this
-                    ->auditService
-                    ->enregistrer(
-                        action:
-                            'intervention_statut_change',
+                    $this
+                        ->notificationService
+                        ->notifierStatutIntervention(
+                            $intervention,
+                            $destination
+                                ? "La victime est en transport vers {$destination}."
+                                : 'La victime est actuellement en transport.',
+                            'info'
+                        );
 
-                        entityType:
-                            'intervention',
+                    $this
+                        ->auditService
+                        ->enregistrer(
+                            action:
+                                'intervention_statut_change',
 
-                        entityId:
-                            $intervention->id,
+                            entityType:
+                                'intervention',
 
-                        oldValues: [
-                            'statut' =>
-                                $ancienStatut,
-                        ],
+                            entityId:
+                                $intervention->id,
 
-                        newValues: [
-                            'statut' =>
-                                'en_transport',
+                            oldValues: [
+                                'statut' =>
+                                    $ancienStatut,
+                            ],
 
-                            'destination' =>
-                                $destination,
-                        ],
+                            newValues: [
+                                'statut' =>
+                                    Intervention::STATUT_EN_TRANSPORT,
 
-                        user:
-                            $ambulancier
-                    );
+                                'destination' =>
+                                    $destination,
+                            ],
 
-                return $intervention->refresh();
-            },
-            attempts: 3
-        );
+                            user:
+                                $ambulancier
+                        );
+
+                    return $intervention
+                        ->refresh();
+                },
+
+                attempts:
+                    3
+            );
 
         $this->diffuserMiseAJour(
             $interventionMiseAJour
@@ -550,202 +554,174 @@ class InterventionService
         Intervention $intervention,
         User $ambulancier
     ): Intervention {
-        /*
-        |--------------------------------------------------------------------------
-        | 1. TERMINER L'INTERVENTION
-        |--------------------------------------------------------------------------
-        */
-
-        $interventionTerminee = DB::transaction(
-            function () use (
-                $intervention,
-                $ambulancier
-            ) {
-                /*
-                 * Verrouiller l'intervention.
-                 */
-                $intervention =
-                    Intervention::query()
-                        ->lockForUpdate()
-                        ->findOrFail(
-                            $intervention->id
-                        );
-
-                /*
-                 * Seul l'ambulancier affecté peut terminer.
-                 */
-                $this->verifierAmbulancier(
+        $interventionTerminee =
+            DB::transaction(
+                function () use (
                     $intervention,
                     $ambulancier
-                );
-
-                /*
-                 * États depuis lesquels une fin
-                 * d'intervention est autorisée.
-                 */
-                if (
-                    !in_array(
-                        $intervention->statut,
-                        [
-                            'sur_place',
-                            'prise_en_charge',
-                            'en_transport',
-                        ],
-                        true
-                    )
                 ) {
-                    throw new RuntimeException(
-                        'Cette intervention ne peut pas être terminée depuis son état actuel.'
+                    $intervention =
+                        Intervention::query()
+                            ->lockForUpdate()
+                            ->findOrFail(
+                                $intervention->id
+                            );
+
+                    $this->verifierAmbulancier(
+                        $intervention,
+                        $ambulancier
                     );
-                }
 
-                $ancienStatut =
-                    $intervention->statut;
+                    if (
+                        !in_array(
+                            $intervention->statut,
+                            [
+                                Intervention::STATUT_SUR_PLACE,
+                                Intervention::STATUT_PRISE_EN_CHARGE,
+                                Intervention::STATUT_EN_TRANSPORT,
+                            ],
+                            true
+                        )
+                    ) {
+                        throw new RuntimeException(
+                            'Cette intervention ne peut pas être terminée depuis son état actuel.'
+                        );
+                    }
 
-                $maintenant =
-                    now();
+                    $ancienStatut =
+                        $intervention->statut;
 
-                /*
-                |--------------------------------------------------------------------------
-                | INTERVENTION -> TERMINÉE
-                |--------------------------------------------------------------------------
-                */
+                    $maintenant =
+                        now();
 
-                $intervention->update([
-                    'statut' =>
-                        'terminee',
+                    /*
+                    |--------------------------------------------------------------------------
+                    | INTERVENTION
+                    |--------------------------------------------------------------------------
+                    */
 
-                    'terminee_at' =>
-                        $maintenant,
-                ]);
-
-                /*
-                |--------------------------------------------------------------------------
-                | LIBÉRER L'AMBULANCE
-                |--------------------------------------------------------------------------
-                */
-
-                $ambulance =
-                    $intervention
-                        ->ambulance()
-                        ->lockForUpdate()
-                        ->first();
-
-                if ($ambulance) {
-                    $ambulance->update([
-                        'statut_disponibilite' =>
-                            'disponible',
-
-                        /*
-                         * Compatibilité V1.
-                         */
+                    $intervention->update([
                         'statut' =>
-                            'disponible',
-                    ]);
-                }
-
-                /*
-                |--------------------------------------------------------------------------
-                | CLÔTURER L'ALERTE
-                |--------------------------------------------------------------------------
-                */
-
-                $alerte =
-                    $intervention
-                        ->alerte()
-                        ->lockForUpdate()
-                        ->first();
-
-                if ($alerte) {
-                    $alerte->update([
-                        /*
-                         * Compatibilité V1.
-                         */
-                        'statut' =>
-                            'terminee',
+                            Intervention::STATUT_TERMINEE,
 
                         'terminee_at' =>
                             $maintenant,
-
-                        /*
-                         * V2.
-                         */
-                        'statut_v2' =>
-                            'cloturee',
-
-                        'cloturee_at' =>
-                            $maintenant,
                     ]);
-                }
 
-                /*
-                |--------------------------------------------------------------------------
-                | HISTORIQUE
-                |--------------------------------------------------------------------------
-                */
+                    /*
+                    |--------------------------------------------------------------------------
+                    | AMBULANCE
+                    |--------------------------------------------------------------------------
+                    */
 
-                $this->historiser(
-                    $intervention,
-                    $ambulancier,
-                    $ancienStatut,
-                    'terminee',
-                    'Intervention terminée.'
-                );
+                    $ambulance =
+                        $intervention
+                            ->ambulance()
+                            ->lockForUpdate()
+                            ->first();
 
-                /*
-                |--------------------------------------------------------------------------
-                | NOTIFICATION
-                |--------------------------------------------------------------------------
-                */
+                    if ($ambulance) {
+                        $ambulance->update([
+                            'statut_disponibilite' =>
+                                'disponible',
 
-                $this
-                    ->notificationService
-                    ->notifierStatutIntervention(
+                            'statut' =>
+                                'disponible',
+                        ]);
+                    }
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | ALERTE
+                    |--------------------------------------------------------------------------
+                    */
+
+                    $alerte =
+                        $intervention
+                            ->alerte()
+                            ->lockForUpdate()
+                            ->first();
+
+                    if ($alerte) {
+                        $this
+                            ->alerteWorkflowService
+                            ->transitionner(
+                                $alerte,
+                                'cloturee'
+                            );
+                    }
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | HISTORIQUE
+                    |--------------------------------------------------------------------------
+                    */
+
+                    $this->historiser(
                         $intervention,
-                        'L’intervention est terminée.',
-                        'success'
+                        $ambulancier,
+                        $ancienStatut,
+                        Intervention::STATUT_TERMINEE,
+                        'Intervention terminée.'
                     );
 
-                /*
-                |--------------------------------------------------------------------------
-                | AUDIT
-                |--------------------------------------------------------------------------
-                */
+                    /*
+                    |--------------------------------------------------------------------------
+                    | NOTIFICATION
+                    |--------------------------------------------------------------------------
+                    */
 
-                $this
-                    ->auditService
-                    ->enregistrer(
-                        action:
-                            'intervention_terminee',
+                    $this
+                        ->notificationService
+                        ->notifierStatutIntervention(
+                            $intervention,
+                            'L’intervention est terminée.',
+                            'success'
+                        );
 
-                        entityType:
-                            'intervention',
+                    /*
+                    |--------------------------------------------------------------------------
+                    | AUDIT
+                    |--------------------------------------------------------------------------
+                    */
 
-                        entityId:
-                            $intervention->id,
+                    $this
+                        ->auditService
+                        ->enregistrer(
+                            action:
+                                'intervention_terminee',
 
-                        oldValues: [
-                            'statut' =>
-                                $ancienStatut,
-                        ],
+                            entityType:
+                                'intervention',
 
-                        newValues: [
-                            'statut' =>
-                                'terminee',
-                        ],
+                            entityId:
+                                $intervention->id,
 
-                        user:
-                            $ambulancier
-                    );
+                            oldValues: [
+                                'statut' =>
+                                    $ancienStatut,
+                            ],
 
-                return $intervention->refresh();
-            },
-            attempts: 3
-        );
+                            newValues: [
+                                'statut' =>
+                                    Intervention::STATUT_TERMINEE,
+                            ],
+
+                            user:
+                                $ambulancier
+                        );
+
+                    return $intervention
+                        ->refresh();
+                },
+
+                attempts:
+                    3
+            );
 
         /*
         |--------------------------------------------------------------------------
-        | 2. TEMPS RÉEL APRÈS COMMIT
+        | TEMPS RÉEL
         |--------------------------------------------------------------------------
         */
 
@@ -755,14 +731,8 @@ class InterventionService
 
         /*
         |--------------------------------------------------------------------------
-        | 3. RELANCER LA FILE PRIORITAIRE
+        | FILE PRIORITAIRE
         |--------------------------------------------------------------------------
-        |
-        | L'ambulance vient d'être libérée.
-        |
-        | Une alerte éventuellement en attente peut maintenant
-        | recevoir cette ressource selon sa priorité effective.
-        |
         */
 
         try {
@@ -771,12 +741,6 @@ class InterventionService
                 ->traiter();
 
         } catch (Throwable $e) {
-            /*
-             * L'intervention est déjà terminée.
-             *
-             * La panne de la relance ne doit jamais remettre
-             * en cause la transaction déjà validée.
-             */
             Log::error(
                 'Relance de la file après fin d’intervention impossible',
                 [
@@ -817,184 +781,169 @@ class InterventionService
                 'Annulation demandée par l’utilisateur.';
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | 1. ANNULER L'INTERVENTION
-        |--------------------------------------------------------------------------
-        */
+        $interventionAnnulee =
+            DB::transaction(
+                function () use (
+                    $intervention,
+                    $user,
+                    $motif
+                ) {
+                    $intervention =
+                        Intervention::query()
+                            ->lockForUpdate()
+                            ->findOrFail(
+                                $intervention->id
+                            );
 
-        $interventionAnnulee = DB::transaction(
-            function () use (
-                $intervention,
-                $user,
-                $motif
-            ) {
-                /*
-                 * Verrouiller l'intervention.
-                 */
-                $intervention =
-                    Intervention::query()
-                        ->lockForUpdate()
-                        ->findOrFail(
-                            $intervention->id
+                    if (
+                        !$intervention
+                            ->estActive()
+                    ) {
+                        throw new RuntimeException(
+                            'Cette intervention ne peut plus être annulée.'
                         );
+                    }
 
-                if (!$intervention->estActive()) {
-                    throw new RuntimeException(
-                        'Cette intervention ne peut plus être annulée.'
-                    );
-                }
+                    $ancienStatut =
+                        $intervention->statut;
 
-                $ancienStatut =
-                    $intervention->statut;
+                    $maintenant =
+                        now();
 
-                $maintenant =
-                    now();
+                    /*
+                    |--------------------------------------------------------------------------
+                    | INTERVENTION
+                    |--------------------------------------------------------------------------
+                    */
 
-                /*
-                |--------------------------------------------------------------------------
-                | INTERVENTION -> ANNULÉE
-                |--------------------------------------------------------------------------
-                */
-
-                $intervention->update([
-                    'statut' =>
-                        'annulee',
-
-                    'motif_annulation' =>
-                        $motif,
-
-                    'annulee_at' =>
-                        $maintenant,
-                ]);
-
-                /*
-                |--------------------------------------------------------------------------
-                | LIBÉRER L'AMBULANCE
-                |--------------------------------------------------------------------------
-                */
-
-                $ambulance =
-                    $intervention
-                        ->ambulance()
-                        ->lockForUpdate()
-                        ->first();
-
-                if ($ambulance) {
-                    $ambulance->update([
-                        'statut_disponibilite' =>
-                            'disponible',
-
-                        /*
-                         * Compatibilité V1.
-                         */
+                    $intervention->update([
                         'statut' =>
-                            'disponible',
-                    ]);
-                }
+                            Intervention::STATUT_ANNULEE,
 
-                /*
-                |--------------------------------------------------------------------------
-                | ANNULER L'ALERTE
-                |--------------------------------------------------------------------------
-                */
-
-                $alerte =
-                    $intervention
-                        ->alerte()
-                        ->lockForUpdate()
-                        ->first();
-
-                if ($alerte) {
-                    $alerte->update([
-                        /*
-                         * Compatibilité V1.
-                         */
-                        'statut' =>
-                            'annulee',
-
-                        /*
-                         * V2.
-                         */
-                        'statut_v2' =>
-                            'annulee',
+                        'motif_annulation' =>
+                            $motif,
 
                         'annulee_at' =>
                             $maintenant,
                     ]);
-                }
 
-                /*
-                |--------------------------------------------------------------------------
-                | HISTORIQUE
-                |--------------------------------------------------------------------------
-                */
+                    /*
+                    |--------------------------------------------------------------------------
+                    | AMBULANCE
+                    |--------------------------------------------------------------------------
+                    */
 
-                $this->historiser(
-                    $intervention,
-                    $user,
-                    $ancienStatut,
-                    'annulee',
-                    $motif
-                );
+                    $ambulance =
+                        $intervention
+                            ->ambulance()
+                            ->lockForUpdate()
+                            ->first();
 
-                /*
-                |--------------------------------------------------------------------------
-                | NOTIFICATION
-                |--------------------------------------------------------------------------
-                */
+                    if ($ambulance) {
+                        $ambulance->update([
+                            'statut_disponibilite' =>
+                                'disponible',
 
-                $this
-                    ->notificationService
-                    ->notifierStatutIntervention(
+                            'statut' =>
+                                'disponible',
+                        ]);
+                    }
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | ALERTE
+                    |--------------------------------------------------------------------------
+                    */
+
+                    $alerte =
+                        $intervention
+                            ->alerte()
+                            ->lockForUpdate()
+                            ->first();
+
+                    if ($alerte) {
+                        $this
+                            ->alerteWorkflowService
+                            ->transitionner(
+                                $alerte,
+                                'annulee'
+                            );
+                    }
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | HISTORIQUE
+                    |--------------------------------------------------------------------------
+                    */
+
+                    $this->historiser(
                         $intervention,
-                        'L’intervention a été annulée.',
-                        'warning'
+                        $user,
+                        $ancienStatut,
+                        Intervention::STATUT_ANNULEE,
+                        $motif
                     );
 
-                /*
-                |--------------------------------------------------------------------------
-                | AUDIT
-                |--------------------------------------------------------------------------
-                */
+                    /*
+                    |--------------------------------------------------------------------------
+                    | NOTIFICATION
+                    |--------------------------------------------------------------------------
+                    */
 
-                $this
-                    ->auditService
-                    ->enregistrer(
-                        action:
-                            'intervention_annulee',
+                    $this
+                        ->notificationService
+                        ->notifierStatutIntervention(
+                            $intervention,
+                            'L’intervention a été annulée.',
+                            'warning'
+                        );
 
-                        entityType:
-                            'intervention',
+                    /*
+                    |--------------------------------------------------------------------------
+                    | AUDIT
+                    |--------------------------------------------------------------------------
+                    */
 
-                        entityId:
-                            $intervention->id,
+                    $this
+                        ->auditService
+                        ->enregistrer(
+                            action:
+                                'intervention_annulee',
 
-                        oldValues: [
-                            'statut' =>
-                                $ancienStatut,
-                        ],
+                            entityType:
+                                'intervention',
 
-                        newValues: [
-                            'statut' =>
-                                'annulee',
+                            entityId:
+                                $intervention->id,
 
-                            'motif_annulation' =>
-                                $motif,
-                        ],
+                            oldValues: [
+                                'statut' =>
+                                    $ancienStatut,
+                            ],
 
-                        user:
-                            $user
-                    );
+                            newValues: [
+                                'statut' =>
+                                    Intervention::STATUT_ANNULEE,
 
-                return $intervention->refresh();
-            },
-            attempts: 3
-        );
+                                'motif_annulation' =>
+                                    $motif,
+                            ],
+
+                            user:
+                                $user
+                        );
+
+                    return $intervention
+                        ->refresh();
+                },
+
+                attempts:
+                    3
+            );
 
         /*
         |--------------------------------------------------------------------------
-        | 2. TEMPS RÉEL APRÈS COMMIT
+        | TEMPS RÉEL
         |--------------------------------------------------------------------------
         */
 
@@ -1004,14 +953,8 @@ class InterventionService
 
         /*
         |--------------------------------------------------------------------------
-        | 3. RELANCER LA FILE PRIORITAIRE
+        | FILE PRIORITAIRE
         |--------------------------------------------------------------------------
-        |
-        | L'annulation a libéré l'ambulance.
-        |
-        | Une autre alerte en attente peut donc recevoir
-        | cette ressource.
-        |
         */
 
         try {
@@ -1020,9 +963,6 @@ class InterventionService
                 ->traiter();
 
         } catch (Throwable $e) {
-            /*
-             * L'annulation est déjà commitée.
-             */
             Log::error(
                 'Relance de la file après annulation d’intervention impossible',
                 [
@@ -1057,105 +997,166 @@ class InterventionService
         string $nouveauStatut,
         string $champDate,
         string $messageNotification,
-        string $typeNotification = 'info'
+        string $typeNotification = 'info',
+        bool $passerAlerteEnIntervention = false
     ): Intervention {
-        $interventionMiseAJour = DB::transaction(
-            function () use (
-                $intervention,
-                $user,
-                $statutAttendu,
-                $nouveauStatut,
-                $champDate,
-                $messageNotification,
-                $typeNotification
-            ) {
-                $intervention =
-                    Intervention::query()
-                        ->lockForUpdate()
-                        ->findOrFail(
-                            $intervention->id
-                        );
-
-                $this->verifierAmbulancier(
-                    $intervention,
-                    $user
-                );
-
-                if (
-                    !in_array(
-                        $intervention->statut,
-                        $statutAttendu,
-                        true
-                    )
-                ) {
-                    throw new RuntimeException(
-                        sprintf(
-                            'Transition impossible depuis le statut %s.',
-                            $intervention->statut
-                        )
-                    );
-                }
-
-                $ancienStatut =
-                    $intervention->statut;
-
-                $intervention->update([
-                    'statut' =>
-                        $nouveauStatut,
-
-                    $champDate =>
-                        now(),
-                ]);
-
-                $this->historiser(
+        $interventionMiseAJour =
+            DB::transaction(
+                function () use (
                     $intervention,
                     $user,
-                    $ancienStatut,
-                    $nouveauStatut
-                );
+                    $statutAttendu,
+                    $nouveauStatut,
+                    $champDate,
+                    $messageNotification,
+                    $typeNotification,
+                    $passerAlerteEnIntervention
+                ) {
+                    $intervention =
+                        Intervention::query()
+                            ->lockForUpdate()
+                            ->findOrFail(
+                                $intervention->id
+                            );
 
-                $this
-                    ->notificationService
-                    ->notifierStatutIntervention(
+                    $this->verifierAmbulancier(
                         $intervention,
-                        $messageNotification,
-                        $typeNotification
+                        $user
                     );
 
-                $this
-                    ->auditService
-                    ->enregistrer(
-                        action:
-                            'intervention_statut_change',
+                    if (
+                        !in_array(
+                            $intervention->statut,
+                            $statutAttendu,
+                            true
+                        )
+                    ) {
+                        throw new RuntimeException(
+                            sprintf(
+                                'Transition impossible depuis le statut %s.',
+                                $intervention->statut
+                            )
+                        );
+                    }
 
-                        entityType:
-                            'intervention',
+                    $ancienStatut =
+                        $intervention->statut;
 
-                        entityId:
-                            $intervention->id,
+                    /*
+                    |--------------------------------------------------------------------------
+                    | INTERVENTION
+                    |--------------------------------------------------------------------------
+                    */
 
-                        oldValues: [
-                            'statut' =>
-                                $ancienStatut,
-                        ],
+                    $intervention->update([
+                        'statut' =>
+                            $nouveauStatut,
 
-                        newValues: [
-                            'statut' =>
-                                $nouveauStatut,
-                        ],
+                        $champDate =>
+                            now(),
+                    ]);
 
-                        user:
-                            $user
+                    /*
+                    |--------------------------------------------------------------------------
+                    | ALERTE -> EN INTERVENTION
+                    |--------------------------------------------------------------------------
+                    |
+                    | Une alerte devient réellement "en_intervention"
+                    | dès que l'ambulancier accepte la mission.
+                    |
+                    */
+
+                    if ($passerAlerteEnIntervention) {
+                        $alerte =
+                            $intervention
+                                ->alerte()
+                                ->lockForUpdate()
+                                ->first();
+
+                        if (
+                            $alerte
+                            &&
+                            $alerte->statut_v2
+                            === 'affectee'
+                        ) {
+                            $this
+                                ->alerteWorkflowService
+                                ->transitionner(
+                                    $alerte,
+                                    'en_intervention'
+                                );
+                        }
+                    }
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | HISTORIQUE
+                    |--------------------------------------------------------------------------
+                    */
+
+                    $this->historiser(
+                        $intervention,
+                        $user,
+                        $ancienStatut,
+                        $nouveauStatut
                     );
 
-                return $intervention->refresh();
-            },
-            attempts: 3
-        );
+                    /*
+                    |--------------------------------------------------------------------------
+                    | NOTIFICATION
+                    |--------------------------------------------------------------------------
+                    */
+
+                    $this
+                        ->notificationService
+                        ->notifierStatutIntervention(
+                            $intervention,
+                            $messageNotification,
+                            $typeNotification
+                        );
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | AUDIT
+                    |--------------------------------------------------------------------------
+                    */
+
+                    $this
+                        ->auditService
+                        ->enregistrer(
+                            action:
+                                'intervention_statut_change',
+
+                            entityType:
+                                'intervention',
+
+                            entityId:
+                                $intervention->id,
+
+                            oldValues: [
+                                'statut' =>
+                                    $ancienStatut,
+                            ],
+
+                            newValues: [
+                                'statut' =>
+                                    $nouveauStatut,
+                            ],
+
+                            user:
+                                $user
+                        );
+
+                    return $intervention
+                        ->refresh();
+                },
+
+                attempts:
+                    3
+            );
 
         /*
-         * Broadcast uniquement après validation
-         * de la transaction.
+         * Après commit uniquement.
          */
         $this->diffuserMiseAJour(
             $interventionMiseAJour
@@ -1181,7 +1182,8 @@ class InterventionService
         }
 
         if (
-            (int) $intervention->ambulancier_user_id
+            (int) $intervention
+                ->ambulancier_user_id
             !==
             (int) $user->id
         ) {
@@ -1273,12 +1275,6 @@ class InterventionService
             );
 
         } catch (Throwable $e) {
-            /*
-             * Le temps réel reste complémentaire.
-             *
-             * Une panne Pusher ne doit jamais
-             * invalider une transition déjà commitée.
-             */
             Log::warning(
                 'Broadcast intervention V2 impossible',
                 [

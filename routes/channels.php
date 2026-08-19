@@ -8,24 +8,26 @@ use Illuminate\Support\Facades\Broadcast;
 |--------------------------------------------------------------------------
 | CANAL PERSONNEL UTILISATEUR
 |--------------------------------------------------------------------------
-|
-| Laravel :
-|
-| users.7
-|
-| Pusher JS :
-|
-| private-users.7
-|
-| Chaque utilisateur ne peut écouter que son propre canal.
-|
 */
 
 Broadcast::channel(
     'users.{id}',
-    function (User $user, int $id) {
-        return (int) $user->id
-            === (int) $id;
+    function (
+        User $user,
+        int $id
+    ) {
+        /*
+         * Un compte désactivé ne doit jamais
+         * pouvoir rejoindre un canal privé.
+         */
+        if (!$user->is_active) {
+            return false;
+        }
+
+        return
+            (int) $user->id
+            ===
+            (int) $id;
     }
 );
 
@@ -34,14 +36,15 @@ Broadcast::channel(
 |--------------------------------------------------------------------------
 | ADMINISTRATEURS
 |--------------------------------------------------------------------------
-|
-| Canal de supervision globale.
-|
 */
 
 Broadcast::channel(
     'administrateurs',
     function (User $user) {
+        if (!$user->is_active) {
+            return false;
+        }
+
         return $user->isAdmin();
     }
 );
@@ -51,17 +54,15 @@ Broadcast::channel(
 |--------------------------------------------------------------------------
 | AMBULANCIERS
 |--------------------------------------------------------------------------
-|
-| Canal de groupe conservé pour une éventuelle utilisation ultérieure.
-|
-| Les événements V2 actuels utilisent principalement les canaux personnels
-| users.{id}.
-|
 */
 
 Broadcast::channel(
     'ambulanciers',
     function (User $user) {
+        if (!$user->is_active) {
+            return false;
+        }
+
         return $user->isAmbulancier();
     }
 );
@@ -72,14 +73,12 @@ Broadcast::channel(
 | CANAL PRIVÉ D'UNE ALERTE
 |--------------------------------------------------------------------------
 |
-| alerte.{alerteId}
-|
 | Autorisés :
 |
-| - administrateur ;
-| - demandeur ;
-| - étudiant victime ;
-| - ambulancier actuellement impliqué dans une intervention active.
+| - administrateur actif ;
+| - demandeur actif ;
+| - étudiant victime actif ;
+| - ambulancier actif actuellement affecté à une intervention active.
 |
 */
 
@@ -90,8 +89,21 @@ Broadcast::channel(
         int $alerteId
     ) {
         /*
-         * Ne charger que les informations nécessaires.
-         */
+        |--------------------------------------------------------------------------
+        | COMPTE ACTIF
+        |--------------------------------------------------------------------------
+        */
+
+        if (!$user->is_active) {
+            return false;
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | ALERTE
+        |--------------------------------------------------------------------------
+        */
+
         $alerte =
             Alerte::query()
                 ->select([
@@ -100,7 +112,7 @@ Broadcast::channel(
                     'victime_etudiant_id',
 
                     /*
-                     * Compatibilité V1 temporaire.
+                     * Compatibilité V1.
                      */
                     'etudiant_id',
                 ])
@@ -151,9 +163,6 @@ Broadcast::channel(
                 return false;
             }
 
-            /*
-             * Source V2.
-             */
             if (
                 $alerte->victime_etudiant_id
                 &&
@@ -164,10 +173,7 @@ Broadcast::channel(
             }
 
             /*
-             * Compatibilité anciennes alertes V1.
-             *
-             * À supprimer une fois la migration V2
-             * complètement terminée.
+             * Compatibilité V1.
              */
             if (
                 !$alerte->victime_etudiant_id
@@ -188,17 +194,9 @@ Broadcast::channel(
         | AMBULANCIER
         |--------------------------------------------------------------------------
         |
-        | Très important :
-        |
-        | On n'autorise pas tous les anciens participants.
-        |
-        | Exemple :
-        |
-        | Ambulancier A refuse.
-        | L'alerte est redispatchée vers Ambulancier B.
-        |
-        | A ne doit pas continuer à écouter les changements
-        | de l'intervention de B.
+        | Un ancien ambulancier ayant refusé ou terminé
+        | une intervention ne reste pas connecté au canal
+        | opérationnel d'une alerte redispatchée.
         |
         */
 

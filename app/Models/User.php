@@ -13,6 +13,12 @@ class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable;
 
+    /*
+    |--------------------------------------------------------------------------
+    | MASS ASSIGNMENT
+    |--------------------------------------------------------------------------
+    */
+
     protected $fillable = [
         'name',
         'email',
@@ -24,18 +30,42 @@ class User extends Authenticatable
         'last_login_at',
     ];
 
+    /*
+    |--------------------------------------------------------------------------
+    | SERIALISATION
+    |--------------------------------------------------------------------------
+    |
+    | Ces champs restent accessibles côté serveur mais ne sont pas inclus
+    | automatiquement lorsque le modèle est converti en tableau / JSON.
+    |
+    */
+
     protected $hidden = [
         'password',
         'remember_token',
+        'email_verified_at',
     ];
+
+    /*
+    |--------------------------------------------------------------------------
+    | CASTS
+    |--------------------------------------------------------------------------
+    */
 
     protected function casts(): array
     {
         return [
-            'email_verified_at' => 'datetime',
-            'last_login_at' => 'datetime',
-            'is_active' => 'boolean',
-            'password' => 'hashed',
+            'email_verified_at' =>
+                'datetime',
+
+            'last_login_at' =>
+                'datetime',
+
+            'is_active' =>
+                'boolean',
+
+            'password' =>
+                'hashed',
         ];
     }
 
@@ -45,19 +75,15 @@ class User extends Authenticatable
     |--------------------------------------------------------------------------
     */
 
-    /**
-     * Profil étudiant lié à l'utilisateur.
-     */
     public function etudiant(): HasOne
     {
-        return $this->hasOne(Etudiant::class);
+        return $this->hasOne(
+            Etudiant::class
+        );
     }
 
-    /**
-     * Ancienne relation V1.
-     *
-     * À conserver temporairement car ton application actuelle
-     * utilise encore ambulances.chauffeur_id.
+    /*
+     * Relation V1.
      */
     public function ambulances(): HasMany
     {
@@ -67,9 +93,6 @@ class User extends Authenticatable
         );
     }
 
-    /**
-     * Alertes créées par cet utilisateur V2.
-     */
     public function alertesDemandees(): HasMany
     {
         return $this->hasMany(
@@ -78,8 +101,8 @@ class User extends Authenticatable
         );
     }
 
-    /**
-     * Ancienne relation V1 des alertes prises en charge.
+    /*
+     * Relation V1.
      */
     public function alertesPriseEnCharge(): HasMany
     {
@@ -89,9 +112,6 @@ class User extends Authenticatable
         );
     }
 
-    /**
-     * Interventions réalisées par cet ambulancier.
-     */
     public function interventions(): HasMany
     {
         return $this->hasMany(
@@ -100,9 +120,6 @@ class User extends Authenticatable
         );
     }
 
-    /**
-     * Interventions affectées manuellement/par l'utilisateur.
-     */
     public function interventionsAffectees(): HasMany
     {
         return $this->hasMany(
@@ -111,9 +128,6 @@ class User extends Authenticatable
         );
     }
 
-    /**
-     * Services / gardes de l'ambulancier.
-     */
     public function affectationsService(): HasMany
     {
         return $this->hasMany(
@@ -122,9 +136,6 @@ class User extends Authenticatable
         );
     }
 
-    /**
-     * Historique d'interventions modifié par l'utilisateur.
-     */
     public function historiqueInterventions(): HasMany
     {
         return $this->hasMany(
@@ -133,28 +144,28 @@ class User extends Authenticatable
         );
     }
 
-    /**
-     * Notifications de l'utilisateur.
-     */
     public function notifications(): HasMany
     {
-        return $this->hasMany(Notification::class);
+        return $this->hasMany(
+            Notification::class
+        );
     }
 
-    /**
-     * Journaux d'audit V2.
-     */
     public function auditLogs(): HasMany
     {
-        return $this->hasMany(AuditLog::class);
+        return $this->hasMany(
+            AuditLog::class
+        );
     }
 
-    /**
-     * Journaux V1 conservés temporairement.
+    /*
+     * Relation V1.
      */
     public function logs(): HasMany
     {
-        return $this->hasMany(LogSysteme::class);
+        return $this->hasMany(
+            LogSysteme::class
+        );
     }
 
     /*
@@ -165,22 +176,34 @@ class User extends Authenticatable
 
     public function scopeActifs($query)
     {
-        return $query->where('is_active', true);
+        return $query->where(
+            'is_active',
+            true
+        );
     }
 
     public function scopeAmbulanciers($query)
     {
-        return $query->where('role', 'ambulancier');
+        return $query->where(
+            'role',
+            'ambulancier'
+        );
     }
 
     public function scopeAdministrateurs($query)
     {
-        return $query->where('role', 'administrateur');
+        return $query->where(
+            'role',
+            'administrateur'
+        );
     }
 
     public function scopeEtudiants($query)
     {
-        return $query->where('role', 'etudiant');
+        return $query->where(
+            'role',
+            'etudiant'
+        );
     }
 
     /*
@@ -191,51 +214,69 @@ class User extends Authenticatable
 
     public function isAdmin(): bool
     {
-        return $this->role === 'administrateur';
+        return $this->role
+            === 'administrateur';
     }
 
     public function isAmbulancier(): bool
     {
-        return $this->role === 'ambulancier';
+        return $this->role
+            === 'ambulancier';
     }
 
     public function isEtudiant(): bool
     {
-        return $this->role === 'etudiant';
+        return $this->role
+            === 'etudiant';
     }
 
     public function estActif(): bool
     {
-        return $this->is_active === true;
+        return $this->is_active
+            === true;
     }
 
-    /**
-     * Vérifie si l'ambulancier possède une affectation de service active.
-     */
     public function estEnService(): bool
     {
         if (!$this->isAmbulancier()) {
             return false;
         }
 
-        return $this->affectationsService()
-            ->where('statut', 'actif')
-            ->where('debut_service', '<=', now())
-            ->where(function ($query) {
-                $query->whereNull('fin_service')
-                    ->orWhere('fin_service', '>=', now());
-            })
+        return $this
+            ->affectationsService()
+            ->where(
+                'statut',
+                'actif'
+            )
+            ->where(
+                'debut_service',
+                '<=',
+                now()
+            )
+            ->where(
+                function ($query) {
+                    $query
+                        ->whereNull(
+                            'fin_service'
+                        )
+                        ->orWhere(
+                            'fin_service',
+                            '>=',
+                            now()
+                        );
+                }
+            )
             ->exists();
     }
 
-    /**
-     * Intervention active de cet ambulancier.
-     */
     public function interventionActive(): ?Intervention
     {
-        return $this->interventions()
+        return $this
+            ->interventions()
             ->actives()
-            ->latest('affectee_at')
+            ->latest(
+                'affectee_at'
+            )
             ->first();
     }
 
@@ -245,33 +286,59 @@ class User extends Authenticatable
     |--------------------------------------------------------------------------
     */
 
-    public function setEmailAttribute($value): void
-    {
+    public function setEmailAttribute(
+        $value
+    ): void {
         $this->attributes['email'] =
-            strtolower(trim($value));
+            mb_strtolower(
+                trim(
+                    (string) $value
+                )
+            );
     }
 
-    public function setRoleAttribute($value): void
-    {
+    public function setRoleAttribute(
+        $value
+    ): void {
         $this->attributes['role'] =
-            strtolower(trim($value));
+            mb_strtolower(
+                trim(
+                    (string) $value
+                )
+            );
     }
 
     public function getFullNameAttribute(): string
     {
-        return $this->name;
+        return (string) $this->name;
     }
 
-    public function getPhotoUrlAttribute(): string
+    /*
+    |--------------------------------------------------------------------------
+    | PHOTO
+    |--------------------------------------------------------------------------
+    |
+    | On ne contacte plus ui-avatars.com.
+    |
+    | Cela évite notamment :
+    |
+    | - de transmettre le nom de l'utilisateur à un tiers ;
+    | - une dépendance réseau supplémentaire ;
+    | - une ressource distante difficile à intégrer à une CSP stricte.
+    |
+    | Les vues peuvent afficher des initiales lorsque cette valeur vaut null.
+    |
+    */
+
+    public function getPhotoUrlAttribute(): ?string
     {
-        if ($this->photo) {
-            return asset(
-                'storage/photos/' . $this->photo
-            );
+        if (!$this->photo) {
+            return null;
         }
 
-        return 'https://ui-avatars.com/api/?name='
-            . urlencode($this->name)
-            . '&size=100&background=0D6EFD&color=fff';
+        return asset(
+            'storage/photos/'
+            . $this->photo
+        );
     }
 }

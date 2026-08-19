@@ -15,6 +15,8 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Validation\Rules\Password as PasswordRule;
+use App\Http\Resources\UserResource;
 use Throwable;
 
 class AuthController extends Controller
@@ -226,9 +228,10 @@ class AuthController extends Controller
         */
 
         if (!$user->is_active) {
-            RateLimiter::clear(
-                $throttleKey
-            );
+            RateLimiter::hit(
+    $throttleKey,
+    60
+);
 
             $message =
                 'Votre compte est désactivé. '
@@ -256,9 +259,10 @@ class AuthController extends Controller
         |--------------------------------------------------------------------------
         */
 
-        RateLimiter::clear(
-            $throttleKey
-        );
+        RateLimiter::hit(
+    $throttleKey,
+    60
+);
 
         /*
          * Si le coût de hash a évolué,
@@ -309,9 +313,13 @@ class AuthController extends Controller
                     $token,
 
                 'user' =>
-                    $this->userPourApi(
-                        $user
-                    ),
+    (new UserResource(
+        $this->userPourApi(
+            $user
+        )
+    ))->resolve(
+        $request
+    ),
             ]);
         }
 
@@ -473,11 +481,15 @@ class AuthController extends Controller
                     ],
 
                     'password' => [
-                        'required',
-                        'string',
-                        'min:8',
-                        'confirmed',
-                    ],
+    'required',
+    'string',
+    'confirmed',
+
+    PasswordRule::min(12)
+        ->letters()
+        ->mixedCase()
+        ->numbers(),
+],
                 ],
                 [
                     'prenom.required' =>
@@ -632,13 +644,11 @@ class AuthController extends Controller
             Log::error(
                 'Inscription étudiant impossible',
                 [
-                    'email' =>
-                        $request->input(
-                            'email'
-                        ),
 
                     'error' =>
                         $e->getMessage(),
+                        'ip' =>
+            $request->ip(),
                 ]
             );
 
@@ -700,10 +710,14 @@ class AuthController extends Controller
                 'token' =>
                     $token,
 
-                'user' =>
-                    $this->userPourApi(
-                        $user
-                    ),
+               'user' =>
+    (new UserResource(
+        $this->userPourApi(
+            $user
+        )
+    ))->resolve(
+        $request
+    ),
             ], 201);
         }
 
@@ -869,7 +883,13 @@ class AuthController extends Controller
                 true,
 
             'user' =>
-                $user,
+    (new UserResource(
+        $this->userPourApi(
+            $user
+        )
+    ))->resolve(
+        $request
+    ),
 
             'context' =>
                 $context,
@@ -892,10 +912,14 @@ class AuthController extends Controller
             'message' =>
                 'Token valide.',
 
-            'user' =>
-                $this->userPourApi(
-                    $request->user()
-                ),
+          'user' =>
+    (new UserResource(
+        $this->userPourApi(
+            $user
+        )
+    ))->resolve(
+        $request
+    ),
         ]);
     }
 
@@ -947,15 +971,77 @@ class AuthController extends Controller
         );
     }
 
-    private function userPourApi(
-        User $user
-    ): User {
-        if ($user->isEtudiant()) {
-            $user->loadMissing(
-                'etudiant'
-            );
-        }
+    //helper
 
-        return $user;
+    private function userPourApi(
+    User $user
+): array {
+    $data = [
+        'id' =>
+            $user->id,
+
+        'name' =>
+            $user->name,
+
+        'email' =>
+            $user->email,
+
+        'role' =>
+            $user->role,
+
+        'telephone' =>
+            $user->telephone,
+
+        'photo' =>
+            $user->photo,
+
+        'is_active' =>
+            (bool) $user->is_active,
+
+        'last_login_at' =>
+            $user->last_login_at,
+    ];
+
+    if ($user->isEtudiant()) {
+        $user->loadMissing(
+            'etudiant'
+        );
+
+        if ($user->etudiant) {
+            $data['etudiant'] = [
+                'id' =>
+                    $user
+                        ->etudiant
+                        ->id,
+
+                'nom' =>
+                    $user
+                        ->etudiant
+                        ->nom,
+
+                'prenom' =>
+                    $user
+                        ->etudiant
+                        ->prenom,
+
+                'code_permanent' =>
+                    $user
+                        ->etudiant
+                        ->code_permanent,
+
+                'classe' =>
+                    $user
+                        ->etudiant
+                        ->classe,
+
+                'filiere' =>
+                    $user
+                        ->etudiant
+                        ->filiere,
+            ];
+        }
     }
+
+    return $data;
+}
 }

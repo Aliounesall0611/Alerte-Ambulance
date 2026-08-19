@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password as PasswordRule;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
 class PasswordResetController extends Controller
@@ -219,7 +220,10 @@ class PasswordResetController extends Controller
                     'required',
                     'confirmed',
 
-                    PasswordRule::min(8),
+                    PasswordRule::min(12)
+    ->letters()
+    ->mixedCase()
+    ->numbers(),
                 ],
             ],
             [
@@ -261,47 +265,87 @@ class PasswordResetController extends Controller
                         $validated['token'],
                 ],
 
-                function (
-                    User $user,
-                    string $password
-                ) {
-                    /*
-                     * Nouveau mot de passe.
-                     */
-                    $user->forceFill([
-                        'password' =>
-                            Hash::make(
-                                $password
-                            ),
+            function (
+    User $user,
+    string $password
+) {
+    /*
+    |--------------------------------------------------------------------------
+    | MOT DE PASSE
+    |--------------------------------------------------------------------------
+    */
 
-                        /*
-                         * Invalidation du remember token
-                         * éventuellement existant.
-                         */
-                        'remember_token' =>
-                            Str::random(60),
-                    ])->save();
+    $user->forceFill([
+        'password' =>
+            Hash::make(
+                $password
+            ),
 
-                    /*
-                     * L'application utilise Sanctum.
-                     *
-                     * Un changement de mot de passe
-                     * via récupération est suffisamment
-                     * sensible pour révoquer les anciens
-                     * tokens API.
-                     */
-                    $user->tokens()
-                        ->delete();
+        /*
+         * Invalider les anciens cookies remember-me.
+         */
+        'remember_token' =>
+            Str::random(60),
+    ])->save();
 
-                    /*
-                     * Événement Laravel standard.
-                     */
-                    event(
-                        new PasswordReset(
-                            $user
-                        )
-                    );
-                }
+    /*
+    |--------------------------------------------------------------------------
+    | TOKENS SANCTUM
+    |--------------------------------------------------------------------------
+    |
+    | Toute récupération de compte invalide
+    | tous les tokens API existants.
+    |
+    */
+
+    $user
+        ->tokens()
+        ->delete();
+
+    /*
+    |--------------------------------------------------------------------------
+    | SESSIONS WEB
+    |--------------------------------------------------------------------------
+    |
+    | Le reset est effectué en mode guest.
+    |
+    | Toutes les anciennes sessions authentifiées
+    | doivent donc être supprimées.
+    |
+    */
+
+    if (
+        config('session.driver')
+        === 'database'
+    ) {
+        $sessionTable =
+            config(
+                'session.table',
+                'sessions'
+            );
+
+        DB::table(
+            $sessionTable
+        )
+            ->where(
+                'user_id',
+                $user->id
+            )
+            ->delete();
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | ÉVÉNEMENT
+    |--------------------------------------------------------------------------
+    */
+
+    event(
+        new PasswordReset(
+            $user
+        )
+    );
+}
             );
 
             if (
@@ -316,16 +360,20 @@ class PasswordResetController extends Controller
             }
 
             if (
-                $status === Password::INVALID_TOKEN
-            ) {
-                return back()
-                    ->withInput(
-                        $request->only('email')
-                    )
-                    ->withErrors([
-                        'email' =>
-                            'Ce lien de réinitialisation est invalide ou a expiré. Veuillez effectuer une nouvelle demande.',
-                    ]);
+               $status === Password::INVALID_TOKEN
+    ||
+    $status === Password::INVALID_USER
+) {
+    return back()
+        ->withInput(
+            $request->only(
+                'email'
+            )
+        )
+        ->withErrors([
+            'email' =>
+                'Ce lien de réinitialisation est invalide ou a expiré. Veuillez effectuer une nouvelle demande.',
+        ]);
             }
 
             if (

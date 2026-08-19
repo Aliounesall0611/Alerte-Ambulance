@@ -96,6 +96,12 @@ class Alerte extends Model
         'duree_trajet',
     ];
 
+    protected $hidden = [
+    'ambulance_id',
+    'prise_en_charge_par',
+    'etudiant_id',
+];
+
     protected function casts(): array
     {
         return [

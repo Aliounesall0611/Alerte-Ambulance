@@ -2,16 +2,16 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\AffectationService;
 use App\Models\Ambulance;
 use App\Models\AuditLog;
-use App\Models\Intervention;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use App\Http\Resources\AmbulanceResource;
 use RuntimeException;
 use Throwable;
 
@@ -19,7 +19,7 @@ class AmbulanceController extends Controller
 {
     /*
     |--------------------------------------------------------------------------
-    | LISTE DES AMBULANCES
+    | LISTE
     |--------------------------------------------------------------------------
     */
 
@@ -28,43 +28,8 @@ class AmbulanceController extends Controller
         $user =
             $request->user();
 
-        /*
-        |--------------------------------------------------------------------------
-        | REQUÊTE PRINCIPALE
-        |--------------------------------------------------------------------------
-        */
-
         $query =
-            Ambulance::query()
-                ->with([
-                    /*
-                     * Compatibilité V1 temporaire.
-                     */
-                    'chauffeur',
-
-                    /*
-                     * Affectation de service active V2.
-                     */
-                    'affectationsService' => function ($query) {
-                        $query
-                            ->actives()
-                            ->with('ambulancier')
-                            ->latest('debut_service');
-                    },
-
-                    /*
-                     * Quelques interventions récentes.
-                     */
-                    'interventions' => function ($query) {
-                        $query
-                            ->with([
-                                'alerte',
-                                'ambulancier',
-                            ])
-                            ->latest('affectee_at')
-                            ->limit(5);
-                    },
-                ]);
+            Ambulance::query();
 
         /*
         |--------------------------------------------------------------------------
@@ -72,27 +37,77 @@ class AmbulanceController extends Controller
         |--------------------------------------------------------------------------
         */
 
-        if ($user->isAmbulancier()) {
-            $query->whereHas(
-                'affectationsService',
-                function ($query) use ($user) {
-                    $query->where(
-                        'ambulancier_user_id',
-                        $user->id
-                    );
-                }
-            );
+        $this->appliquerVisibilite(
+            $query,
+            $user
+        );
 
-        } elseif (!$user->isAdmin()) {
-            abort(
-                403,
-                'Vous n’avez pas accès à la gestion des ambulances.'
-            );
+        /*
+        |--------------------------------------------------------------------------
+        | RELATIONS SELON LE RÔLE
+        |--------------------------------------------------------------------------
+        */
+
+        if ($user->isAdmin()) {
+            $query->with([
+                'chauffeur',
+
+                'affectationsService' => function ($query) {
+                    $query
+                        ->actives()
+                        ->with('ambulancier')
+                        ->latest('debut_service');
+                },
+
+                'interventions' => function ($query) {
+                    $query
+                        ->with([
+                            'alerte',
+                            'ambulancier',
+                        ])
+                        ->latest('affectee_at')
+                        ->limit(5);
+                },
+            ]);
+
+        } else {
+            /*
+             * Ambulancier :
+             * seulement sa garde et ses interventions.
+             */
+            $query->with([
+                'chauffeur',
+
+                'affectationsService' => function ($query) use ($user) {
+                    $query
+                        ->actives()
+                        ->where(
+                            'ambulancier_user_id',
+                            $user->id
+                        )
+                        ->with('ambulancier')
+                        ->latest('debut_service');
+                },
+
+                'interventions' => function ($query) use ($user) {
+                    $query
+                        ->where(
+                            'ambulancier_user_id',
+                            $user->id
+                        )
+                        ->with([
+                            'alerte',
+                            'ambulancier',
+                        ])
+                        ->latest('affectee_at')
+                        ->limit(5);
+                },
+            ]);
         }
 
         /*
         |--------------------------------------------------------------------------
-        | FILTRES V2
+        | FILTRES
         |--------------------------------------------------------------------------
         */
 
@@ -114,9 +129,6 @@ class AmbulanceController extends Controller
             );
         }
 
-        /*
-         * Compatibilité V1 temporaire.
-         */
         if ($request->filled('statut')) {
             $query->where(
                 'statut',
@@ -125,12 +137,6 @@ class AmbulanceController extends Controller
                 )
             );
         }
-
-        /*
-        |--------------------------------------------------------------------------
-        | RECHERCHE
-        |--------------------------------------------------------------------------
-        */
 
         if ($request->filled('search')) {
             $search =
@@ -164,12 +170,6 @@ class AmbulanceController extends Controller
             }
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | MAINTENANCE À VENIR
-        |--------------------------------------------------------------------------
-        */
-
         if (
             $request->boolean(
                 'maintenance_requise'
@@ -192,30 +192,17 @@ class AmbulanceController extends Controller
 
         /*
         |--------------------------------------------------------------------------
-        | REQUÊTE DE BASE POUR LES STATISTIQUES
+        | STATISTIQUES
         |--------------------------------------------------------------------------
         */
 
         $statsQuery =
             Ambulance::query();
 
-        if ($user->isAmbulancier()) {
-            $statsQuery->whereHas(
-                'affectationsService',
-                function ($query) use ($user) {
-                    $query->where(
-                        'ambulancier_user_id',
-                        $user->id
-                    );
-                }
-            );
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | STATISTIQUES V2
-        |--------------------------------------------------------------------------
-        */
+        $this->appliquerVisibilite(
+            $statsQuery,
+            $user
+        );
 
         $stats = [
             'total' =>
@@ -273,6 +260,70 @@ class AmbulanceController extends Controller
                     ->count(),
         ];
 
+        /*
+        |--------------------------------------------------------------------------
+        | API
+        |--------------------------------------------------------------------------
+        */
+
+        if ($this->veutJson($request)) {
+            return response()->json([
+                'success' => true,
+
+                'data' => [
+                    'ambulances' =>
+                        $ambulances,
+
+                    'stats' =>
+                        $stats,
+                ],
+            ]);
+        }
+
+        if (
+    $request->expectsJson()
+    ||
+    $request->is(
+        'api/*'
+    )
+) {
+    return response()->json([
+        'success' =>
+            true,
+
+        'data' => [
+            'ambulances' =>
+                AmbulanceResource::collection(
+                    $ambulances
+                        ->getCollection()
+                )->resolve(
+                    $request
+                ),
+
+            'pagination' => [
+                'current_page' =>
+                    $ambulances
+                        ->currentPage(),
+
+                'last_page' =>
+                    $ambulances
+                        ->lastPage(),
+
+                'per_page' =>
+                    $ambulances
+                        ->perPage(),
+
+                'total' =>
+                    $ambulances
+                        ->total(),
+            ],
+
+            'stats' =>
+                $stats,
+        ],
+    ]);
+}
+
         return view(
             'ambulances.index',
             compact(
@@ -284,7 +335,7 @@ class AmbulanceController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | AMBULANCES DISPONIBLES
+    | DISPONIBLES
     |--------------------------------------------------------------------------
     */
 
@@ -295,7 +346,8 @@ class AmbulanceController extends Controller
 
         if (
             !$user->isAdmin()
-            && !$user->isAmbulancier()
+            &&
+            !$user->isAmbulancier()
         ) {
             return response()->json([
                 'success' =>
@@ -306,19 +358,55 @@ class AmbulanceController extends Controller
             ], 403);
         }
 
-        $ambulances =
+        $query =
             Ambulance::query()
                 ->disponible()
-                ->with([
-                    'affectationsService' => function ($query) {
-                        $query
-                            ->with('ambulancier')
-                            ->actives()
-                            ->latest('debut_service');
-                    },
-                ])
                 ->whereNotNull('latitude')
-                ->whereNotNull('longitude')
+                ->whereNotNull('longitude');
+
+        /*
+         * Ambulancier :
+         * uniquement son ambulance de garde active.
+         */
+        if ($user->isAmbulancier()) {
+            $query->whereHas(
+                'affectationsService',
+                function ($query) use ($user) {
+                    $query
+                        ->actives()
+                        ->where(
+                            'ambulancier_user_id',
+                            $user->id
+                        );
+                }
+            );
+
+            $query->with([
+                'affectationsService' => function ($query) use ($user) {
+                    $query
+                        ->actives()
+                        ->where(
+                            'ambulancier_user_id',
+                            $user->id
+                        )
+                        ->with('ambulancier')
+                        ->latest('debut_service');
+                },
+            ]);
+
+        } else {
+            $query->with([
+                'affectationsService' => function ($query) {
+                    $query
+                        ->actives()
+                        ->with('ambulancier')
+                        ->latest('debut_service');
+                },
+            ]);
+        }
+
+        $ambulances =
+            $query
                 ->orderBy('immatriculation')
                 ->get();
 
@@ -327,32 +415,29 @@ class AmbulanceController extends Controller
                 true,
 
             'data' =>
-                $ambulances,
+    AmbulanceResource::collection(
+        $ambulances
+    )->resolve(
+        $request
+    ),
         ]);
     }
 
     /*
     |--------------------------------------------------------------------------
-    | FORMULAIRE DE CRÉATION
+    | CREATE
     |--------------------------------------------------------------------------
     */
 
     public function create(Request $request)
     {
-        $user =
-            $request->user();
-
-        if (!$user->isAdmin()) {
+        if (!$request->user()->isAdmin()) {
             abort(
                 403,
                 'Seul un administrateur peut créer une ambulance.'
             );
         }
 
-        /*
-         * chauffeur_id est encore affichable pour compatibilité V1,
-         * mais la vraie affectation métier V2 passe par AffectationService.
-         */
         $chauffeurs =
             User::query()
                 ->where(
@@ -376,7 +461,7 @@ class AmbulanceController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | CRÉER UNE AMBULANCE
+    | STORE
     |--------------------------------------------------------------------------
     */
 
@@ -436,12 +521,10 @@ class AmbulanceController extends Controller
                         'max:50',
                     ],
 
-                    /*
-                     * Compatibilité V1.
-                     */
                     'equipements' => [
                         'nullable',
                         'array',
+                        'max:100',
                     ],
 
                     'chauffeur_id' => [
@@ -450,9 +533,6 @@ class AmbulanceController extends Controller
                         'exists:users,id',
                     ],
 
-                    /*
-                     * V2.
-                     */
                     'statut_technique' => [
                         'nullable',
                         Rule::in(
@@ -503,9 +583,6 @@ class AmbulanceController extends Controller
             $validated =
                 $validator->validated();
 
-            /*
-             * Vérifier chauffeur V1.
-             */
             if (
                 !empty(
                     $validated['chauffeur_id']
@@ -518,8 +595,10 @@ class AmbulanceController extends Controller
 
                 if (
                     !$chauffeur
-                    || !$chauffeur->isAmbulancier()
-                    || !$chauffeur->is_active
+                    ||
+                    !$chauffeur->isAmbulancier()
+                    ||
+                    !$chauffeur->is_active
                 ) {
                     return $this->errorResponse(
                         $request,
@@ -532,12 +611,7 @@ class AmbulanceController extends Controller
 
             $ambulance =
                 DB::transaction(
-                    function () use (
-                        $validated
-                    ) {
-                        /*
-                         * Valeurs V2 par défaut.
-                         */
+                    function () use ($validated) {
                         $statutTechnique =
                             $validated[
                                 'statut_technique'
@@ -550,10 +624,6 @@ class AmbulanceController extends Controller
                             ]
                             ?? 'disponible';
 
-                        /*
-                         * Une ambulance non opérationnelle
-                         * ne doit jamais être disponible.
-                         */
                         if (
                             $statutTechnique
                             !== 'operationnelle'
@@ -611,27 +681,18 @@ class AmbulanceController extends Controller
                                     ]
                                     ?? null,
 
-                                /*
-                                 * Compatibilité V1.
-                                 */
                                 'chauffeur_id' =>
                                     $validated[
                                         'chauffeur_id'
                                     ]
                                     ?? null,
 
-                                /*
-                                 * V2.
-                                 */
                                 'statut_technique' =>
                                     $statutTechnique,
 
                                 'statut_disponibilite' =>
                                     $statutDisponibilite,
 
-                                /*
-                                 * Synchronisation V1.
-                                 */
                                 'statut' =>
                                     $this
                                         ->convertirStatutV2VersV1(
@@ -672,9 +733,6 @@ class AmbulanceController extends Controller
                                         : null,
                             ]);
 
-                        /*
-                         * Audit V2.
-                         */
                         AuditLog::enregistrer(
                             action:
                                 'ambulance_creation',
@@ -744,10 +802,7 @@ class AmbulanceController extends Controller
                     attempts: 3
                 );
 
-            if (
-                $request->expectsJson()
-                || $request->is('api/*')
-            ) {
+            if ($this->veutJson($request)) {
                 return response()->json([
                     'success' =>
                         true,
@@ -756,7 +811,11 @@ class AmbulanceController extends Controller
                         'Ambulance créée avec succès.',
 
                     'data' =>
-                        $ambulance,
+    (new AmbulanceResource(
+        $ambulance
+    ))->resolve(
+        $request
+    ),
                 ], 201);
             }
 
@@ -785,8 +844,7 @@ class AmbulanceController extends Controller
 
             return $this->errorResponse(
                 $request,
-                'Erreur lors de la création de l’ambulance : '
-                . $e->getMessage(),
+                'Impossible de créer l’ambulance pour le moment.',
                 500
             );
         }
@@ -794,88 +852,118 @@ class AmbulanceController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | AFFICHER UNE AMBULANCE
+    | SHOW
     |--------------------------------------------------------------------------
     */
 
-    public function show($id)
-    {
+    public function show(
+        Request $request,
+        $id
+    ) {
         $user =
-            request()->user();
+            $request->user();
 
         $query =
-            Ambulance::query()
-                ->with([
-                    /*
-                     * Compatibilité V1.
-                     */
-                    'chauffeur',
+            Ambulance::query();
 
-                    /*
-                     * Équipements normalisés V2.
-                     */
-                    'equipementsV2',
-
-                    /*
-                     * Affectations de service.
-                     */
-                    'affectationsService' => function ($query) {
-                        $query
-                            ->with(
-                                'ambulancier'
-                            )
-                            ->latest(
-                                'debut_service'
-                            );
-                    },
-
-                    /*
-                     * Interventions récentes.
-                     */
-                    'interventions' => function ($query) {
-                        $query
-                            ->with([
-                                'alerte',
-                                'ambulancier',
-                            ])
-                            ->latest(
-                                'affectee_at'
-                            )
-                            ->latest(
-                                'id'
-                            )
-                            ->limit(10);
-                    },
-                ]);
-
-        /*
-        |--------------------------------------------------------------------------
-        | VISIBILITÉ
-        |--------------------------------------------------------------------------
-        */
-
-        if ($user->isAmbulancier()) {
-            $query->whereHas(
-                'affectationsService',
-                function ($query) use ($user) {
-                    $query->where(
-                        'ambulancier_user_id',
-                        $user->id
-                    );
-                }
-            );
-
-        } elseif (!$user->isAdmin()) {
-            abort(
-                403,
-                'Vous n’avez pas accès à cette ambulance.'
-            );
-        }
+        $this->appliquerVisibilite(
+            $query,
+            $user
+        );
 
         $ambulance =
             $query->findOrFail(
                 $id
             );
+
+        if ($user->isAdmin()) {
+            $ambulance->load([
+                'chauffeur',
+                'equipementsV2',
+
+                'affectationsService' => function ($query) {
+                    $query
+                        ->with('ambulancier')
+                        ->latest('debut_service');
+                },
+
+                'interventions' => function ($query) {
+                    $query
+                        ->with([
+                            'alerte',
+                            'ambulancier',
+                        ])
+                        ->latest('affectee_at')
+                        ->latest('id')
+                        ->limit(10);
+                },
+            ]);
+
+        } else {
+            $ambulance->load([
+                'chauffeur',
+                'equipementsV2',
+
+                'affectationsService' => function ($query) use ($user) {
+                    $query
+                        ->actives()
+                        ->where(
+                            'ambulancier_user_id',
+                            $user->id
+                        )
+                        ->with('ambulancier')
+                        ->latest('debut_service');
+                },
+
+                'interventions' => function ($query) use ($user) {
+                    $query
+                        ->where(
+                            'ambulancier_user_id',
+                            $user->id
+                        )
+                        ->with([
+                            'alerte',
+                            'ambulancier',
+                        ])
+                        ->latest('affectee_at')
+                        ->latest('id')
+                        ->limit(10);
+                },
+            ]);
+        }
+
+        if ($this->veutJson($request)) {
+            return response()->json([
+                'success' =>
+                    true,
+
+                'data' =>
+                    $ambulance,
+            ]);
+        }
+
+        $request =
+    request();
+
+if (
+    $request->expectsJson()
+    ||
+    $request->is(
+        'api/*'
+    )
+) {
+    return response()->json([
+        'success' =>
+            true,
+
+        'data' =>
+            (new AmbulanceResource(
+                $ambulance
+            ))->resolve(
+                $request
+            ),
+    ]);
+}
 
         return view(
             'ambulances.show',
@@ -887,7 +975,7 @@ class AmbulanceController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | FORMULAIRE D'ÉDITION
+    | EDIT
     |--------------------------------------------------------------------------
     */
 
@@ -936,7 +1024,7 @@ class AmbulanceController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | METTRE À JOUR UNE AMBULANCE
+    | UPDATE
     |--------------------------------------------------------------------------
     */
 
@@ -1015,20 +1103,15 @@ class AmbulanceController extends Controller
                     'equipements' => [
                         'nullable',
                         'array',
+                        'max:100',
                     ],
 
-                    /*
-                     * Compatibilité V1.
-                     */
                     'chauffeur_id' => [
                         'nullable',
                         'integer',
                         'exists:users,id',
                     ],
 
-                    /*
-                     * V2.
-                     */
                     'statut_technique' => [
                         'sometimes',
                         Rule::in(
@@ -1051,6 +1134,7 @@ class AmbulanceController extends Controller
                     'prochaine_maintenance' => [
                         'nullable',
                         'date',
+                        'after_or_equal:derniere_maintenance',
                     ],
 
                     'latitude' => [
@@ -1078,15 +1162,13 @@ class AmbulanceController extends Controller
             $validated =
                 $validator->validated();
 
-            /*
-             * Chauffeur V1.
-             */
             if (
                 array_key_exists(
                     'chauffeur_id',
                     $validated
                 )
-                && $validated['chauffeur_id']
+                &&
+                $validated['chauffeur_id']
             ) {
                 $chauffeur =
                     User::find(
@@ -1095,8 +1177,10 @@ class AmbulanceController extends Controller
 
                 if (
                     !$chauffeur
-                    || !$chauffeur->isAmbulancier()
-                    || !$chauffeur->is_active
+                    ||
+                    !$chauffeur->isAmbulancier()
+                    ||
+                    !$chauffeur->is_active
                 ) {
                     return $this->errorResponse(
                         $request,
@@ -1136,11 +1220,6 @@ class AmbulanceController extends Controller
                                     $ambulance->id
                                 );
 
-                        /*
-                         * Une ambulance en intervention ne peut
-                         * pas être rendue artificiellement
-                         * disponible.
-                         */
                         $interventionActive =
                             $ambulance
                                 ->interventions()
@@ -1187,9 +1266,6 @@ class AmbulanceController extends Controller
                         ] =
                             $statutDisponibilite;
 
-                        /*
-                         * Synchronisation V1.
-                         */
                         $data['statut'] =
                             $this
                                 ->convertirStatutV2VersV1(
@@ -1266,9 +1342,6 @@ class AmbulanceController extends Controller
                                     'longitude',
                                 ]);
 
-                        /*
-                         * Audit V2.
-                         */
                         AuditLog::enregistrer(
                             action:
                                 'ambulance_modification',
@@ -1292,10 +1365,7 @@ class AmbulanceController extends Controller
                     attempts: 3
                 );
 
-            if (
-                $request->expectsJson()
-                || $request->is('api/*')
-            ) {
+            if ($this->veutJson($request)) {
                 return response()->json([
                     'success' =>
                         true,
@@ -1304,7 +1374,11 @@ class AmbulanceController extends Controller
                         'Ambulance mise à jour avec succès.',
 
                     'data' =>
-                        $ambulance,
+    (new AmbulanceResource(
+        $ambulance
+    ))->resolve(
+        $request
+    ),
                 ]);
             }
 
@@ -1336,8 +1410,7 @@ class AmbulanceController extends Controller
 
             return $this->errorResponse(
                 $request,
-                'Erreur lors de la mise à jour : '
-                . $e->getMessage(),
+                'Impossible de modifier l’ambulance pour le moment.',
                 500
             );
         }
@@ -1345,7 +1418,7 @@ class AmbulanceController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | METTRE À JOUR L'ÉTAT D'UNE AMBULANCE
+    | UPDATE STATUT LEGACY
     |--------------------------------------------------------------------------
     */
 
@@ -1381,10 +1454,6 @@ class AmbulanceController extends Controller
             ], 404);
         }
 
-        /*
-         * Compatibilité temporaire avec
-         * l'ancien paramètre statut.
-         */
         $validator =
             Validator::make(
                 $request->all(),
@@ -1430,10 +1499,12 @@ class AmbulanceController extends Controller
 
         if (
             !$request->filled('statut_technique')
-            && !$request->filled(
+            &&
+            !$request->filled(
                 'statut_disponibilite'
             )
-            && !$request->filled('statut')
+            &&
+            !$request->filled('statut')
         ) {
             return response()->json([
                 'success' =>
@@ -1485,9 +1556,6 @@ class AmbulanceController extends Controller
                                     ->statut_disponibilite
                             );
 
-                        /*
-                         * Compatibilité V1.
-                         */
                         if (
                             $request->filled('statut')
                             &&
@@ -1509,10 +1577,6 @@ class AmbulanceController extends Controller
                                     );
                         }
 
-                        /*
-                         * Une ambulance non opérationnelle
-                         * ne peut pas être disponible.
-                         */
                         if (
                             $statutTechnique
                             !== 'operationnelle'
@@ -1521,9 +1585,6 @@ class AmbulanceController extends Controller
                                 'indisponible';
                         }
 
-                        /*
-                         * Intervention active.
-                         */
                         if (
                             $ambulance
                                 ->interventions()
@@ -1550,9 +1611,6 @@ class AmbulanceController extends Controller
                             'statut_disponibilite' =>
                                 $statutDisponibilite,
 
-                            /*
-                             * Compatibilité V1.
-                             */
                             'statut' =>
                                 $this
                                     ->convertirStatutV2VersV1(
@@ -1574,9 +1632,6 @@ class AmbulanceController extends Controller
                                     ->statut_disponibilite,
                         ];
 
-                        /*
-                         * Audit V2.
-                         */
                         AuditLog::enregistrer(
                             action:
                                 'ambulance_statut_modification',
@@ -1608,7 +1663,11 @@ class AmbulanceController extends Controller
                     'État de l’ambulance mis à jour avec succès.',
 
                 'data' =>
-                    $ambulance,
+    (new AmbulanceResource(
+        $ambulance
+    ))->resolve(
+        $request
+    ),
             ]);
 
         } catch (Throwable $e) {
@@ -1631,14 +1690,14 @@ class AmbulanceController extends Controller
                     false,
 
                 'message' =>
-                    $e->getMessage(),
+                    'L’état de cette ambulance ne peut pas être modifié actuellement.',
             ], 422);
         }
     }
 
     /*
     |--------------------------------------------------------------------------
-    | SUPPRIMER UNE AMBULANCE
+    | DESTROY
     |--------------------------------------------------------------------------
     */
 
@@ -1663,10 +1722,6 @@ class AmbulanceController extends Controller
             );
 
         try {
-            /*
-             * Une ambulance engagée ne doit jamais
-             * être supprimée.
-             */
             if (
                 $ambulance
                     ->interventions()
@@ -1678,9 +1733,6 @@ class AmbulanceController extends Controller
                 );
             }
 
-            /*
-             * Vérifier une affectation de service active.
-             */
             if (
                 $ambulance
                     ->affectationsService()
@@ -1698,9 +1750,6 @@ class AmbulanceController extends Controller
             $ambulanceId =
                 $ambulance->id;
 
-            /*
-             * État conservé pour le journal avant suppression.
-             */
             $ancienEtat =
                 $ambulance->only([
                     'immatriculation',
@@ -1723,13 +1772,6 @@ class AmbulanceController extends Controller
                     $ambulanceId,
                     $ancienEtat
                 ) {
-                    /*
-                     * Audit avant suppression physique.
-                     *
-                     * L'entrée AuditLog reste dans la même
-                     * transaction : si l'une des deux opérations
-                     * échoue, tout est annulé.
-                     */
                     AuditLog::enregistrer(
                         action:
                             'ambulance_suppression',
@@ -1752,10 +1794,7 @@ class AmbulanceController extends Controller
                 attempts: 3
             );
 
-            if (
-                $request->expectsJson()
-                || $request->is('api/*')
-            ) {
+            if ($this->veutJson($request)) {
                 return response()->json([
                     'success' =>
                         true,
@@ -1776,8 +1815,15 @@ class AmbulanceController extends Controller
                     . ' supprimée avec succès.'
                 );
 
+        } catch (RuntimeException $e) {
+            return $this->errorResponse(
+                $request,
+                $e->getMessage(),
+                422
+            );
+
         } catch (Throwable $e) {
-            Log::warning(
+            Log::error(
                 'Suppression ambulance impossible',
                 [
                     'ambulance_id' =>
@@ -1793,8 +1839,8 @@ class AmbulanceController extends Controller
 
             return $this->errorResponse(
                 $request,
-                $e->getMessage(),
-                422
+                'Impossible de supprimer l’ambulance pour le moment.',
+                500
             );
         }
     }
@@ -1813,7 +1859,8 @@ class AmbulanceController extends Controller
 
         if (
             !$user->isAdmin()
-            && !$user->isAmbulancier()
+            &&
+            !$user->isAmbulancier()
         ) {
             return response()->json([
                 'success' =>
@@ -1827,21 +1874,10 @@ class AmbulanceController extends Controller
         $query =
             Ambulance::query();
 
-        /*
-         * Un ambulancier voit seulement les véhicules
-         * liés à ses affectations.
-         */
-        if ($user->isAmbulancier()) {
-            $query->whereHas(
-                'affectationsService',
-                function ($query) use ($user) {
-                    $query->where(
-                        'ambulancier_user_id',
-                        $user->id
-                    );
-                }
-            );
-        }
+        $this->appliquerVisibilite(
+            $query,
+            $user
+        );
 
         $stats = [
             'total' =>
@@ -1898,9 +1934,6 @@ class AmbulanceController extends Controller
                     ->maintenanceRequise()
                     ->count(),
 
-            /*
-             * Répartition V2.
-             */
             'par_statut_technique' =>
                 (clone $query)
                     ->select(
@@ -1939,7 +1972,40 @@ class AmbulanceController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | HELPERS — AUTORISATION
+    | VISIBILITÉ AMBULANCE
+    |--------------------------------------------------------------------------
+    */
+
+    private function appliquerVisibilite(
+        Builder $query,
+        User $user
+    ): Builder {
+        if ($user->isAdmin()) {
+            return $query;
+        }
+
+        if ($user->isAmbulancier()) {
+            return $query->whereHas(
+                'affectationsService',
+                function ($query) use ($user) {
+                    $query
+                        ->actives()
+                        ->where(
+                            'ambulancier_user_id',
+                            $user->id
+                        );
+                }
+            );
+        }
+
+        return $query->whereRaw(
+            '1 = 0'
+        );
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | AUTORISER UNE AMBULANCE
     |--------------------------------------------------------------------------
     */
 
@@ -1955,6 +2021,7 @@ class AmbulanceController extends Controller
             $autorise =
                 $ambulance
                     ->affectationsService()
+                    ->actives()
                     ->where(
                         'ambulancier_user_id',
                         $user->id
@@ -1974,7 +2041,7 @@ class AmbulanceController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | HELPERS — COMPATIBILITÉ V1 / V2
+    | V2 → V1
     |--------------------------------------------------------------------------
     */
 
@@ -1982,9 +2049,6 @@ class AmbulanceController extends Controller
         string $statutTechnique,
         string $statutDisponibilite
     ): string {
-        /*
-         * Technique prioritaire.
-         */
         if (
             $statutTechnique
             === 'maintenance'
@@ -1999,9 +2063,6 @@ class AmbulanceController extends Controller
             return 'hors_service';
         }
 
-        /*
-         * Disponibilité.
-         */
         return match (
             $statutDisponibilite
         ) {
@@ -2018,6 +2079,12 @@ class AmbulanceController extends Controller
                 'hors_service',
         };
     }
+
+    /*
+    |--------------------------------------------------------------------------
+    | V1 → V2
+    |--------------------------------------------------------------------------
+    */
 
     private function convertirStatutV1VersV2(
         string $statut
@@ -2052,7 +2119,7 @@ class AmbulanceController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | HELPERS — RÉPONSES
+    | ERROR RESPONSE
     |--------------------------------------------------------------------------
     */
 
@@ -2062,10 +2129,7 @@ class AmbulanceController extends Controller
         int $status = 422,
         ?string $field = null
     ) {
-        if (
-            $request->expectsJson()
-            || $request->is('api/*')
-        ) {
+        if ($this->veutJson($request)) {
             $response = [
                 'success' =>
                     false,
@@ -2105,14 +2169,17 @@ class AmbulanceController extends Controller
             ->withInput();
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | VALIDATION RESPONSE
+    |--------------------------------------------------------------------------
+    */
+
     private function validationErrorResponse(
         Request $request,
         $errors
     ) {
-        if (
-            $request->expectsJson()
-            || $request->is('api/*')
-        ) {
+        if ($this->veutJson($request)) {
             return response()->json([
                 'success' =>
                     false,
@@ -2130,5 +2197,20 @@ class AmbulanceController extends Controller
                 $errors
             )
             ->withInput();
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | JSON / API
+    |--------------------------------------------------------------------------
+    */
+
+    private function veutJson(
+        Request $request
+    ): bool {
+        return
+            $request->is('api/*')
+            ||
+            $request->expectsJson();
     }
 }

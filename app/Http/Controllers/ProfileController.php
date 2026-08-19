@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password as PasswordRule;
 use Throwable;
 
 class ProfileController extends Controller
@@ -277,227 +278,475 @@ class ProfileController extends Controller
     |--------------------------------------------------------------------------
     */
 
-    public function update(Request $request)
-    {
-        $user = $request->user();
+   public function update(Request $request)
+{
+    $user =
+        $request->user();
 
-        if (!$user) {
-            abort(401);
-        }
+    if (!$user) {
+        abort(401);
+    }
 
-        /*
-         * Normalisation avant validation.
-         */
-        $request->merge([
-            'email' => strtolower(
-                trim(
-                    (string) $request->input('email')
+    /*
+    |--------------------------------------------------------------------------
+    | NORMALISATION
+    |--------------------------------------------------------------------------
+    */
+
+    $email =
+        mb_strtolower(
+            trim(
+                (string) $request->input(
+                    'email'
                 )
-            ),
+            )
+        );
 
-            'telephone' => $request->filled('telephone')
-                ? trim(
-                    (string) $request->input('telephone')
+    $telephone =
+        $request->filled(
+            'telephone'
+        )
+            ? trim(
+                (string) $request->input(
+                    'telephone'
                 )
-                : null,
-        ]);
+            )
+            : null;
 
-        /*
-         * Les étudiants ont nom/prénom dans leur profil métier.
-         * Les autres utilisent simplement User::name.
-         */
-        if ($user->isEtudiant()) {
-            $rules = [
-                'prenom' => [
-                    'required',
-                    'string',
-                    'max:100',
-                ],
+    $request->merge([
+        'email' =>
+            $email,
 
-                'nom' => [
-                    'required',
-                    'string',
-                    'max:100',
-                ],
+        'telephone' =>
+            $telephone,
+    ]);
 
-                'email' => [
-                    'required',
-                    'email',
-                    'max:255',
-                    Rule::unique('users', 'email')
-                        ->ignore($user->id),
-                ],
+    /*
+     * L'adresse e-mail est une donnée sensible.
+     *
+     * Le mot de passe actuel n'est demandé
+     * que si l'adresse e-mail change réellement.
+     */
+    $emailChange =
+        $email !==
+        mb_strtolower(
+            trim(
+                (string) $user->email
+            )
+        );
 
-                'telephone' => [
-                    'nullable',
-                    'string',
-                    'max:20',
-                ],
-            ];
-        } else {
-            $rules = [
-                'name' => [
-                    'required',
-                    'string',
-                    'max:255',
-                ],
+    /*
+    |--------------------------------------------------------------------------
+    | RÈGLES
+    |--------------------------------------------------------------------------
+    */
 
-                'email' => [
-                    'required',
-                    'email',
-                    'max:255',
-                    Rule::unique('users', 'email')
-                        ->ignore($user->id),
-                ],
+    if ($user->isEtudiant()) {
+        $rules = [
+            'prenom' => [
+                'required',
+                'string',
+                'max:100',
+            ],
 
-                'telephone' => [
-                    'nullable',
-                    'string',
-                    'max:20',
-                ],
-            ];
-        }
+            'nom' => [
+                'required',
+                'string',
+                'max:100',
+            ],
 
-        $messages = [
-            'name.required' =>
-                'Le nom est obligatoire.',
+            'email' => [
+                'required',
+                'email',
+                'max:255',
 
-            'prenom.required' =>
-                'Le prénom est obligatoire.',
+                Rule::unique(
+                    'users',
+                    'email'
+                )
+                    ->ignore(
+                        $user->id
+                    ),
+            ],
 
-            'nom.required' =>
-                'Le nom est obligatoire.',
+            'telephone' => [
+                'nullable',
+                'string',
+                'max:20',
+            ],
 
-            'email.required' =>
-                'L’adresse e-mail est obligatoire.',
+            'current_password_email' => [
+                $emailChange
+                    ? 'required'
+                    : 'nullable',
 
-            'email.email' =>
-                'L’adresse e-mail n’est pas valide.',
-
-            'email.unique' =>
-                'Cette adresse e-mail est déjà utilisée.',
-
-            'telephone.max' =>
-                'Le numéro de téléphone est trop long.',
+                'string',
+            ],
         ];
 
-        $validated = $request->validate(
+    } else {
+        $rules = [
+            'name' => [
+                'required',
+                'string',
+                'max:255',
+            ],
+
+            'email' => [
+                'required',
+                'email',
+                'max:255',
+
+                Rule::unique(
+                    'users',
+                    'email'
+                )
+                    ->ignore(
+                        $user->id
+                    ),
+            ],
+
+            'telephone' => [
+                'nullable',
+                'string',
+                'max:20',
+            ],
+
+            'current_password_email' => [
+                $emailChange
+                    ? 'required'
+                    : 'nullable',
+
+                'string',
+            ],
+        ];
+    }
+
+    $messages = [
+        'name.required' =>
+            'Le nom est obligatoire.',
+
+        'prenom.required' =>
+            'Le prénom est obligatoire.',
+
+        'nom.required' =>
+            'Le nom est obligatoire.',
+
+        'email.required' =>
+            'L’adresse e-mail est obligatoire.',
+
+        'email.email' =>
+            'L’adresse e-mail n’est pas valide.',
+
+        'email.unique' =>
+            'Cette adresse e-mail est déjà utilisée.',
+
+        'telephone.max' =>
+            'Le numéro de téléphone est trop long.',
+
+        'current_password_email.required' =>
+            'Votre mot de passe actuel est requis pour modifier votre adresse e-mail.',
+    ];
+
+    $validator =
+        Validator::make(
+            $request->all(),
             $rules,
             $messages
         );
 
-        try {
-            DB::transaction(
-                function () use (
-                    $user,
-                    $validated
-                ) {
-                    /*
-                     * Étudiant :
-                     * User + profil Etudiant doivent rester synchronisés.
-                     */
-                    if ($user->isEtudiant()) {
-                        $etudiant = Etudiant::query()
+    /*
+    |--------------------------------------------------------------------------
+    | CONFIRMATION DU MOT DE PASSE POUR L'E-MAIL
+    |--------------------------------------------------------------------------
+    */
+
+    $validator->after(
+        function (
+            $validator
+        ) use (
+            $request,
+            $user,
+            $emailChange
+        ) {
+            if (!$emailChange) {
+                return;
+            }
+
+            $currentPassword =
+                (string)
+                $request->input(
+                    'current_password_email',
+                    ''
+                );
+
+            if (
+                $currentPassword !== ''
+                &&
+                !Hash::check(
+                    $currentPassword,
+                    $user->password
+                )
+            ) {
+                $validator
+                    ->errors()
+                    ->add(
+                        'current_password_email',
+                        'Le mot de passe actuel est incorrect.'
+                    );
+            }
+        }
+    );
+
+    if ($validator->fails()) {
+        return back()
+            ->withErrors(
+                $validator
+            )
+            ->withInput(
+                $request->except(
+                    'current_password_email'
+                )
+            );
+    }
+
+    $validated =
+        $validator->validated();
+
+    try {
+        DB::transaction(
+            function () use (
+                $user,
+                $validated,
+                $emailChange
+            ) {
+                /*
+                |--------------------------------------------------------------------------
+                | VERROUILLER LE COMPTE
+                |--------------------------------------------------------------------------
+                */
+
+                $lockedUser =
+                    User::query()
+                        ->lockForUpdate()
+                        ->findOrFail(
+                            $user->id
+                        );
+
+                /*
+                |--------------------------------------------------------------------------
+                | ÉTUDIANT
+                |--------------------------------------------------------------------------
+                */
+
+                if ($lockedUser->isEtudiant()) {
+                    $etudiant =
+                        Etudiant::query()
                             ->where(
                                 'user_id',
-                                $user->id
+                                $lockedUser->id
                             )
                             ->lockForUpdate()
                             ->first();
 
-                        if (!$etudiant) {
-                            throw new \RuntimeException(
-                                'Profil étudiant introuvable.'
-                            );
-                        }
+                    if (!$etudiant) {
+                        throw new \RuntimeException(
+                            'Profil étudiant introuvable.'
+                        );
+                    }
 
-                        $prenom = mb_convert_case(
-                            trim($validated['prenom']),
+                    $prenom =
+                        mb_convert_case(
+                            trim(
+                                $validated['prenom']
+                            ),
                             MB_CASE_TITLE,
                             'UTF-8'
                         );
 
-                        $nom = mb_strtoupper(
-                            trim($validated['nom']),
+                    $nom =
+                        mb_strtoupper(
+                            trim(
+                                $validated['nom']
+                            ),
                             'UTF-8'
                         );
 
-                        $user->name =
-                            trim(
-                                $prenom . ' ' . $nom
-                            );
-
-                        $user->email =
-                            $validated['email'];
-
-                        $user->telephone =
-                            $validated['telephone']
-                            ?? null;
-
-                        $user->save();
-
-                        $etudiant->prenom =
-                            $prenom;
-
-                        $etudiant->nom =
-                            $nom;
-
-                        $etudiant->email =
-                            $validated['email'];
-
-                        $etudiant->telephone =
-                            $validated['telephone']
-                            ?? null;
-
-                        $etudiant->save();
-
-                        return;
-                    }
-
-                    /*
-                     * Administrateur / ambulancier.
-                     */
-                    $user->name =
+                    $lockedUser->name =
                         trim(
-                            $validated['name']
+                            $prenom
+                            . ' '
+                            . $nom
                         );
 
-                    $user->email =
-                        $validated['email'];
+                    $lockedUser->email =
+                        $validated[
+                            'email'
+                        ];
 
-                    $user->telephone =
-                        $validated['telephone']
+                    $lockedUser->telephone =
+                        $validated[
+                            'telephone'
+                        ]
                         ?? null;
 
-                    $user->save();
-                },
-                3
-            );
+                    /*
+                     * Une modification d'e-mail invalide
+                     * les cookies remember-me existants.
+                     */
+                    if ($emailChange) {
+                        $lockedUser->remember_token =
+                            Str::random(60);
+                    }
 
-            return redirect()
-                ->route('profile')
-                ->with(
-                    'success',
-                    'Vos informations ont été mises à jour avec succès.'
+                    $lockedUser->save();
+
+                    $etudiant->prenom =
+                        $prenom;
+
+                    $etudiant->nom =
+                        $nom;
+
+                    $etudiant->email =
+                        $validated[
+                            'email'
+                        ];
+
+                    $etudiant->telephone =
+                        $validated[
+                            'telephone'
+                        ]
+                        ?? null;
+
+                    $etudiant->save();
+
+                } else {
+                    /*
+                    |--------------------------------------------------------------------------
+                    | ADMIN / AMBULANCIER
+                    |--------------------------------------------------------------------------
+                    */
+
+                    $lockedUser->name =
+                        trim(
+                            $validated[
+                                'name'
+                            ]
+                        );
+
+                    $lockedUser->email =
+                        $validated[
+                            'email'
+                        ];
+
+                    $lockedUser->telephone =
+                        $validated[
+                            'telephone'
+                        ]
+                        ?? null;
+
+                    if ($emailChange) {
+                        $lockedUser->remember_token =
+                            Str::random(60);
+                    }
+
+                    $lockedUser->save();
+                }
+
+                /*
+                 * Si l'adresse e-mail change,
+                 * les tokens API existants doivent
+                 * être révoqués.
+                 */
+                if ($emailChange) {
+                    $lockedUser
+                        ->tokens()
+                        ->delete();
+                }
+            },
+            attempts: 3
+        );
+
+        /*
+        |--------------------------------------------------------------------------
+        | AUTRES SESSIONS
+        |--------------------------------------------------------------------------
+        */
+
+        if (
+            $emailChange
+            &&
+            config('session.driver')
+                === 'database'
+        ) {
+            $sessionId =
+                $request
+                    ->session()
+                    ->getId();
+
+            $sessionTable =
+                config(
+                    'session.table',
+                    'sessions'
                 );
 
-        } catch (Throwable $e) {
-            Log::error(
-                'Erreur mise à jour profil utilisateur',
-                [
-                    'user_id' => $user->id,
-                    'error' => $e->getMessage(),
-                ]
+            DB::table(
+                $sessionTable
+            )
+                ->where(
+                    'user_id',
+                    $user->id
+                )
+                ->where(
+                    'id',
+                    '<>',
+                    $sessionId
+                )
+                ->delete();
+
+            /*
+             * Rotation de la session courante.
+             */
+            $request
+                ->session()
+                ->regenerate();
+        }
+
+        return redirect()
+            ->route(
+                'profile'
+            )
+            ->with(
+                'success',
+                $emailChange
+                    ? 'Vos informations ont été mises à jour. Pour votre sécurité, vos autres sessions et accès API ont été déconnectés.'
+                    : 'Vos informations ont été mises à jour avec succès.'
             );
 
-            return back()
-                ->withInput()
-                ->withErrors([
-                    'profile' =>
-                        'Impossible de mettre à jour votre profil pour le moment.',
-                ]);
-        }
+    } catch (Throwable $e) {
+        Log::error(
+            'Erreur mise à jour profil utilisateur',
+            [
+                'user_id' =>
+                    $user->id,
+
+                'error' =>
+                    $e->getMessage(),
+            ]
+        );
+
+        return back()
+            ->withInput(
+                $request->except(
+                    'current_password_email'
+                )
+            )
+            ->withErrors([
+                'profile' =>
+                    'Impossible de mettre à jour votre profil pour le moment.',
+            ]);
     }
+}
 
 
     /*
@@ -507,123 +756,205 @@ class ProfileController extends Controller
     */
 
     public function changePassword(Request $request)
-    {
-        $validator = Validator::make(
+{
+    $user =
+        $request->user();
+
+    if (!$user) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Utilisateur non authentifié.',
+        ], 401);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | VALIDATION
+    |--------------------------------------------------------------------------
+    */
+
+    $validator =
+        Validator::make(
             $request->all(),
             [
                 'current_password' => [
                     'required',
                     'string',
+                    'current_password',
                 ],
 
                 'password' => [
                     'required',
                     'string',
-                    'min:8',
                     'confirmed',
+
+                    PasswordRule::min(12)
+                        ->letters()
+                        ->mixedCase()
+                        ->numbers(),
                 ],
             ],
             [
                 'current_password.required' =>
                     'Le mot de passe actuel est obligatoire.',
 
+                'current_password.current_password' =>
+                    'Le mot de passe actuel est incorrect.',
+
                 'password.required' =>
                     'Le nouveau mot de passe est obligatoire.',
-
-                'password.min' =>
-                    'Le nouveau mot de passe doit contenir au moins 8 caractères.',
 
                 'password.confirmed' =>
                     'La confirmation du mot de passe ne correspond pas.',
             ]
         );
 
-        if ($validator->fails()) {
-            return response()->json(
-                [
-                    'success' => false,
-                    'message' =>
-                        'Veuillez vérifier les informations saisies.',
-                    'errors' =>
-                        $validator->errors(),
-                ],
-                422
-            );
-        }
+    if ($validator->fails()) {
+        return response()->json([
+            'success' => false,
 
-        $user = $request->user();
+            'message' =>
+                'Veuillez vérifier les informations saisies.',
+
+            'errors' =>
+                $validator->errors(),
+        ], 422);
+    }
+
+    $validated =
+        $validator->validated();
+
+    /*
+    |--------------------------------------------------------------------------
+    | INTERDIRE LA RÉUTILISATION IMMÉDIATE
+    |--------------------------------------------------------------------------
+    */
+
+    if (
+        Hash::check(
+            $validated['password'],
+            $user->password
+        )
+    ) {
+        return response()->json([
+            'success' => false,
+
+            'message' =>
+                'Le nouveau mot de passe doit être différent du mot de passe actuel.',
+        ], 422);
+    }
+
+    try {
+        DB::transaction(
+            function () use (
+                $user,
+                $validated
+            ) {
+                /*
+                 * Nouveau mot de passe.
+                 */
+                $user->password =
+                    Hash::make(
+                        $validated['password']
+                    );
+
+                /*
+                 * Invalider les anciens cookies "remember me".
+                 */
+                $user->remember_token =
+                    Str::random(60);
+
+                $user->save();
+
+                /*
+                 * Tous les anciens Personal Access Tokens
+                 * Sanctum sont révoqués.
+                 *
+                 * Une nouvelle connexion API sera nécessaire.
+                 */
+                $user
+                    ->tokens()
+                    ->delete();
+            },
+            attempts: 3
+        );
+
+        /*
+        |--------------------------------------------------------------------------
+        | INVALIDER LES AUTRES SESSIONS WEB
+        |--------------------------------------------------------------------------
+        |
+        | L'application utilise actuellement le driver database.
+        |
+        | On garde uniquement la session utilisée pour effectuer
+        | le changement de mot de passe.
+        |
+        */
 
         if (
-            !$user
-            ||
-            !Hash::check(
-                $request->input('current_password'),
-                $user->password
-            )
+            config('session.driver')
+            === 'database'
         ) {
-            return response()->json(
-                [
-                    'success' => false,
-                    'message' =>
-                        'Le mot de passe actuel est incorrect.',
-                ],
-                422
-            );
+            $sessionId =
+                $request
+                    ->session()
+                    ->getId();
+
+            $sessionTable =
+                config(
+                    'session.table',
+                    'sessions'
+                );
+
+            DB::table(
+                $sessionTable
+            )
+                ->where(
+                    'user_id',
+                    $user->id
+                )
+                ->where(
+                    'id',
+                    '<>',
+                    $sessionId
+                )
+                ->delete();
         }
 
         /*
-         * Empêcher de remettre exactement le même mot de passe.
+         * Rotation de la session actuelle.
          */
-        if (
-            Hash::check(
-                $request->input('password'),
-                $user->password
-            )
-        ) {
-            return response()->json(
-                [
-                    'success' => false,
-                    'message' =>
-                        'Le nouveau mot de passe doit être différent du mot de passe actuel.',
-                ],
-                422
-            );
-        }
+        $request
+            ->session()
+            ->regenerate();
 
-        try {
-            $user->password =
-                Hash::make(
-                    $request->input('password')
-                );
+        return response()->json([
+            'success' => true,
 
-            $user->save();
+            'message' =>
+                'Votre mot de passe a été modifié avec succès. Les autres sessions et accès API ont été déconnectés.',
+        ]);
 
-            return response()->json([
-                'success' => true,
-                'message' =>
-                    'Votre mot de passe a été modifié avec succès.',
-            ]);
+    } catch (Throwable $e) {
+        Log::error(
+            'Erreur changement mot de passe',
+            [
+                'user_id' =>
+                    $user->id,
 
-        } catch (Throwable $e) {
-            Log::error(
-                'Erreur changement mot de passe',
-                [
-                    'user_id' => $user->id,
-                    'error' => $e->getMessage(),
-                ]
-            );
+                'error' =>
+                    $e->getMessage(),
+            ]
+        );
 
-            return response()->json(
-                [
-                    'success' => false,
-                    'message' =>
-                        'Impossible de modifier le mot de passe pour le moment.',
-                ],
-                500
-            );
-        }
+        return response()->json([
+            'success' => false,
+
+            'message' =>
+                'Impossible de modifier le mot de passe pour le moment.',
+        ], 500);
     }
-
+}
 
     /*
     |--------------------------------------------------------------------------
@@ -632,8 +963,19 @@ class ProfileController extends Controller
     */
 
     public function updatePhoto(Request $request)
-    {
-        $validator = Validator::make(
+{
+    $user =
+        $request->user();
+
+    if (!$user) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Utilisateur non authentifié.',
+        ], 401);
+    }
+
+    $validator =
+        Validator::make(
             $request->all(),
             [
                 'photo' => [
@@ -641,6 +983,7 @@ class ProfileController extends Controller
                     'image',
                     'mimes:jpg,jpeg,png,webp',
                     'max:2048',
+                    'dimensions:max_width=4096,max_height=4096',
                 ],
             ],
             [
@@ -655,115 +998,163 @@ class ProfileController extends Controller
 
                 'photo.max' =>
                     'La photo ne doit pas dépasser 2 Mo.',
+
+                'photo.dimensions' =>
+                    'Les dimensions de l’image sont trop importantes.',
             ]
         );
 
-        if ($validator->fails()) {
-            return response()->json(
-                [
-                    'success' => false,
-                    'message' =>
-                        'La photo sélectionnée n’est pas valide.',
-                    'errors' =>
-                        $validator->errors(),
-                ],
-                422
-            );
-        }
+    if ($validator->fails()) {
+        return response()->json([
+            'success' =>
+                false,
 
-        $user = $request->user();
+            'message' =>
+                'La photo sélectionnée n’est pas valide.',
 
-        if (!$user) {
-            return response()->json(
-                [
-                    'success' => false,
-                    'message' =>
-                        'Utilisateur non authentifié.',
-                ],
-                401
-            );
-        }
+            'errors' =>
+                $validator->errors(),
+        ], 422);
+    }
 
-        $file = $request->file('photo');
+    $file =
+        $request->file(
+            'photo'
+        );
 
-        $extension =
-            strtolower(
-                $file->getClientOriginalExtension()
-            );
+    /*
+     * L'extension est déterminée par Laravel
+     * depuis le fichier validé, et non depuis
+     * le nom fourni par le navigateur.
+     */
+    $extension =
+        strtolower(
+            $file->extension()
+        );
 
-        $filename =
-            'user_' .
-            $user->id .
-            '_' .
-            Str::uuid() .
-            '.' .
-            $extension;
+    if (
+        !in_array(
+            $extension,
+            [
+                'jpg',
+                'jpeg',
+                'png',
+                'webp',
+            ],
+            true
+        )
+    ) {
+        return response()->json([
+            'success' => false,
 
-        $oldPhoto =
-            $user->photo;
+            'message' =>
+                'Le format réel de l’image n’est pas autorisé.',
+        ], 422);
+    }
 
-        try {
-            $path = $file->storeAs(
+    $filename =
+        'user_'
+        . $user->id
+        . '_'
+        . Str::uuid()
+        . '.'
+        . $extension;
+
+    $oldPhoto =
+        $user->photo;
+
+    $newPath =
+        null;
+
+    try {
+        $newPath =
+            $file->storeAs(
                 'photos',
                 $filename,
                 'public'
             );
 
-            if (!$path) {
-                throw new \RuntimeException(
-                    'Impossible d’enregistrer la photo.'
-                );
-            }
-
-            $user->photo =
-                $filename;
-
-            $user->save();
-
-            /*
-             * Suppression de l'ancienne photo uniquement
-             * après sauvegarde réussie de la nouvelle.
-             */
-            if ($oldPhoto) {
-                Storage::disk('public')
-                    ->delete(
-                        'photos/' .
-                        $oldPhoto
-                    );
-            }
-
-            return response()->json([
-                'success' => true,
-
-                'message' =>
-                    'Votre photo de profil a été mise à jour.',
-
-                'photo_url' =>
-                    asset(
-                        'storage/photos/' .
-                        $filename
-                    ),
-            ]);
-
-        } catch (Throwable $e) {
-            Log::error(
-                'Erreur mise à jour photo utilisateur',
-                [
-                    'user_id' => $user->id,
-                    'error' => $e->getMessage(),
-                ]
-            );
-
-            return response()->json(
-                [
-                    'success' => false,
-                    'message' =>
-                        'Impossible de mettre à jour la photo pour le moment.',
-                ],
-                500
+        if (!$newPath) {
+            throw new \RuntimeException(
+                'Impossible d’enregistrer la photo.'
             );
         }
+
+        /*
+         * Sauvegarder le nouveau nom en base.
+         */
+        $user->photo =
+            $filename;
+
+        $user->save();
+
+        /*
+         * Ne supprimer l'ancienne photo
+         * qu'une fois la nouvelle définitivement
+         * associée au compte.
+         */
+        if ($oldPhoto) {
+            Storage::disk(
+                'public'
+            )->delete(
+                'photos/'
+                . basename(
+                    $oldPhoto
+                )
+            );
+        }
+
+        return response()->json([
+            'success' =>
+                true,
+
+            'message' =>
+                'Votre photo de profil a été mise à jour.',
+
+            'photo_url' =>
+                asset(
+                    'storage/photos/'
+                    . $filename
+                ),
+        ]);
+
+    } catch (Throwable $e) {
+        /*
+         * Ne pas laisser un fichier orphelin
+         * si l'écriture disque réussit mais
+         * la sauvegarde utilisateur échoue.
+         */
+        if ($newPath) {
+            try {
+                Storage::disk(
+                    'public'
+                )->delete(
+                    $newPath
+                );
+            } catch (Throwable) {
+                // Ne pas masquer l'erreur principale.
+            }
+        }
+
+        Log::error(
+            'Erreur mise à jour photo utilisateur',
+            [
+                'user_id' =>
+                    $user->id,
+
+                'error' =>
+                    $e->getMessage(),
+            ]
+        );
+
+        return response()->json([
+            'success' => false,
+
+            'message' =>
+                'Impossible de mettre à jour la photo pour le moment.',
+        ], 500);
     }
+}
 
 
     /*

@@ -164,6 +164,20 @@
         ===
         (int) $user->id;
 
+        $peutVoirPositionAmbulance =
+    $isAdmin
+    ||
+    (
+        $isAmbulancier
+        &&
+        $interventionActive
+        &&
+        (int) $interventionActive
+            ->ambulancier_user_id
+        ===
+        (int) $user->id
+    );
+
     $peutReevaluerTriage =
         $isAdmin
         &&
@@ -3268,12 +3282,14 @@
                         </span>
 
                         @if(
-                            $ambulance
-                            &&
-                            $ambulance->latitude !== null
-                            &&
-                            $ambulance->longitude !== null
-                        )
+    $peutVoirPositionAmbulance
+    &&
+    $ambulance
+    &&
+    $ambulance->latitude !== null
+    &&
+    $ambulance->longitude !== null
+)
 
                             <span>
 
@@ -4880,9 +4896,10 @@ const alertPosition = {
 
 
 const ambulancePosition = {
-
     latitude:
         @json(
+            $peutVoirPositionAmbulance
+            &&
             $ambulance?->latitude !== null
                 ? (float) $ambulance->latitude
                 : null
@@ -4890,13 +4907,19 @@ const ambulancePosition = {
 
     longitude:
         @json(
+            $peutVoirPositionAmbulance
+            &&
             $ambulance?->longitude !== null
                 ? (float) $ambulance->longitude
                 : null
         ),
 
     label:
-        @json($ambulance?->immatriculation)
+        @json(
+            $peutVoirPositionAmbulance
+                ? $ambulance?->immatriculation
+                : null
+        )
 };
 
 
@@ -6352,6 +6375,76 @@ function escapeHtml(value)
         '&#039;'
     );
 }
+
+/*
+|--------------------------------------------------------------------------
+| TEMPS RÉEL
+|--------------------------------------------------------------------------
+*/
+
+let realtimeAlertRefreshTimer =
+    null;
+
+window.addEventListener(
+    'ambulance:realtime',
+    function (event) {
+        const detail =
+            event?.detail;
+
+        if (
+            !detail
+            ||
+            detail.type !== 'statut.change'
+        ) {
+            return;
+        }
+
+        const eventAlertId =
+            Number(
+                detail.data?.id
+                ?? 0
+            );
+
+        /*
+         * Ne jamais réagir à une autre alerte.
+         */
+        if (
+            eventAlertId
+            !==
+            Number(alertId)
+        ) {
+            return;
+        }
+
+        if (realtimeAlertRefreshTimer) {
+            window.clearTimeout(
+                realtimeAlertRefreshTimer
+            );
+        }
+
+        realtimeAlertRefreshTimer =
+            window.setTimeout(
+                function () {
+                    /*
+                     * Ne pas recharger une page pendant
+                     * que l'utilisateur remplit une modale.
+                     */
+                    if (
+                        document.visibilityState
+                        ===
+                        'visible'
+                    &&
+                        !document.querySelector(
+                            '.modal.show'
+                        )
+                    ) {
+                        window.location.reload();
+                    }
+                },
+                650
+            );
+    }
+);
 
 </script>
 

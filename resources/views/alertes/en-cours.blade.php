@@ -2602,100 +2602,74 @@
 
 
     /*
-    |--------------------------------------------------------------------------
-    | TEMPS RÉEL
-    |--------------------------------------------------------------------------
-    |
-    | partials.notification diffuse :
-    |
-    | window.dispatchEvent(
-    |     new CustomEvent('ambulance:realtime', ...)
-    | );
-    |
-    | On réutilise donc la connexion Pusher globale existante.
-    |
-    */
+|--------------------------------------------------------------------------
+| TEMPS RÉEL
+|--------------------------------------------------------------------------
+|
+| La connexion Pusher est centralisée dans partials.notification.
+|
+| Cette page ne décide PAS si l'utilisateur avait le droit
+| de recevoir l'événement :
+|
+| cette décision est déjà effectuée côté serveur par le canal privé
+| users.{id}.
+|
+| Ici nous ne faisons qu'actualiser l'interface.
+|
+*/
 
-    let realtimeRefreshTimer =
-        null;
+let realtimeRefreshTimer =
+    null;
 
+window.addEventListener(
+    'ambulance:realtime',
+    function (event) {
+        const detail =
+            event?.detail;
 
-    window.addEventListener(
-        'ambulance:realtime',
-        function (event) {
-
-            const detail =
-                event?.detail;
-
-
-            if (!detail) {
-                return;
-            }
-
-
-            if (
-                detail.type
-                !== 'statut.change'
-            ) {
-                return;
-            }
-
-
-            const data =
-                detail.data
-                || {};
-
-
-            /*
-             * Si l'événement concerne une intervention
-             * affectée à un autre ambulancier,
-             * inutile de recharger cette page.
-             */
-
-            if (
-                data?.ambulancier?.id
-                &&
-                window.Laravel?.user?.id
-                &&
-                Number(
-                    data.ambulancier.id
-                )
-                !==
-                Number(
-                    window.Laravel.user.id
-                )
-            ) {
-
-                return;
-            }
-
-
-            if (realtimeRefreshTimer) {
-
-                window.clearTimeout(
-                    realtimeRefreshTimer
-                );
-            }
-
-
-            realtimeRefreshTimer =
-                window.setTimeout(
-                    function () {
-
-                        if (
-                            document.visibilityState
-                            === 'visible'
-                        ) {
-
-                            window.location.reload();
-                        }
-
-                    },
-                    900
-                );
-
+        if (!detail) {
+            return;
         }
-    );
+
+        /*
+         * Cette page ne s'intéresse qu'aux
+         * changements d'intervention / alerte.
+         */
+        if (
+            detail.type
+            !==
+            'statut.change'
+        ) {
+            return;
+        }
+
+        if (realtimeRefreshTimer) {
+            window.clearTimeout(
+                realtimeRefreshTimer
+            );
+        }
+
+        /*
+         * Plusieurs événements peuvent arriver très
+         * rapidement pendant un dispatch / redispatch.
+         *
+         * On les regroupe en un seul rechargement.
+         */
+        realtimeRefreshTimer =
+            window.setTimeout(
+                function () {
+                    if (
+                        document.visibilityState
+                        ===
+                        'visible'
+                    ) {
+                        window.location.reload();
+                    }
+                },
+                650
+            );
+    }
+);
 
 })();
 

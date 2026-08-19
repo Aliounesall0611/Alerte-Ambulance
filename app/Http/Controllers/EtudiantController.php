@@ -11,6 +11,10 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use App\Http\Resources\AlerteResource;
+use App\Http\Resources\EtudiantResource;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password as PasswordRule;
 use Throwable;
 
 class EtudiantController extends Controller
@@ -196,26 +200,49 @@ class EtudiantController extends Controller
         |--------------------------------------------------------------------------
         */
 
-        if ($this->veutJson($request)) {
-            return response()->json([
-                'success' =>
-                    true,
+       if ($this->veutJson($request)) {
+    return response()->json([
+        'success' =>
+            true,
 
-                'data' => [
-                    'etudiants' =>
-                        $etudiants,
+        'data' => [
+            'etudiants' =>
+                EtudiantResource::collection(
+                    $etudiants
+                        ->getCollection()
+                )->resolve(
+                    $request
+                ),
 
-                    'stats' =>
-                        $stats,
+            'pagination' => [
+                'current_page' =>
+                    $etudiants
+                        ->currentPage(),
 
-                    'classes' =>
-                        $classes,
+                'last_page' =>
+                    $etudiants
+                        ->lastPage(),
 
-                    'filieres' =>
-                        $filieres,
-                ],
-            ]);
-        }
+                'per_page' =>
+                    $etudiants
+                        ->perPage(),
+
+                'total' =>
+                    $etudiants
+                        ->total(),
+            ],
+
+            'stats' =>
+                $stats,
+
+            'classes' =>
+                $classes,
+
+            'filieres' =>
+                $filieres,
+        ],
+    ]);
+}
 
         /*
         |--------------------------------------------------------------------------
@@ -416,13 +443,25 @@ class EtudiantController extends Controller
 
                 'data' => [
                     'etudiant' =>
-                        $etudiant,
+    (new EtudiantResource(
+        $etudiant
+    ))->resolve(
+        $request
+    ),
 
-                    'alertes_victime' =>
-                        $alertesVictime,
+'alertes_victime' =>
+    AlerteResource::collection(
+        $alertesVictime
+    )->resolve(
+        $request
+    ),
 
-                    'alertes_signalees' =>
-                        $alertesSignalees,
+'alertes_signalees' =>
+    AlerteResource::collection(
+        $alertesSignalees
+    )->resolve(
+        $request
+    ),
 
                     'stats' =>
                         $stats,
@@ -607,8 +646,11 @@ class EtudiantController extends Controller
                     'password' => [
                         'required',
                         'string',
-                        'min:8',
                         'confirmed',
+                         PasswordRule::min(12)
+        ->letters()
+        ->mixedCase()
+        ->numbers(),
                     ],
                 ]
             );
@@ -752,9 +794,12 @@ class EtudiantController extends Controller
 
                     'message' =>
                         'Étudiant créé avec succès.',
-
-                    'data' =>
-                        $etudiant,
+'data' =>
+    (new EtudiantResource(
+        $etudiant
+    ))->resolve(
+        $request
+    ),
                 ], 201);
             }
 
@@ -865,6 +910,79 @@ class EtudiantController extends Controller
             $user->isAdmin();
 
         /*
+|--------------------------------------------------------------------------
+| CHANGEMENT D'EMAIL ÉTUDIANT
+|--------------------------------------------------------------------------
+|
+| Un étudiant doit changer son adresse e-mail depuis /profil,
+| où le mot de passe actuel est exigé si l'adresse change.
+|
+| On accepte néanmoins que l'ancien formulaire renvoie
+| simplement la même adresse.
+|
+*/
+
+if (
+    !$isAdmin
+    &&
+    $request->filled(
+        'email'
+    )
+) {
+    $emailDemandee =
+        mb_strtolower(
+            trim(
+                (string)
+                $request->input(
+                    'email'
+                )
+            )
+        );
+
+    $emailActuelle =
+        mb_strtolower(
+            trim(
+                (string)
+                $etudiant
+                    ->user
+                    ?->email
+            )
+        );
+
+    if (
+        $emailDemandee
+        !==
+        $emailActuelle
+    ) {
+        $message =
+            'Pour modifier votre adresse e-mail, utilisez la page Mon profil et confirmez votre mot de passe actuel.';
+
+        if ($this->veutJson($request)) {
+            return response()->json([
+                'success' =>
+                    false,
+
+                'message' =>
+                    $message,
+
+                'errors' => [
+                    'email' => [
+                        $message,
+                    ],
+                ],
+            ], 422);
+        }
+
+        return back()
+            ->withErrors([
+                'email' =>
+                    $message,
+            ])
+            ->withInput();
+    }
+}    
+
+        /*
         |--------------------------------------------------------------------------
         | NORMALISATION
         |--------------------------------------------------------------------------
@@ -890,45 +1008,38 @@ class EtudiantController extends Controller
         */
 
         $rules = [
-            'email' => [
-                'sometimes',
-                'required',
-                'email',
-                'max:255',
+    'email' => [
+        'sometimes',
+        'required',
+        'email',
+        'max:255',
 
-                Rule::unique(
-                    'users',
-                    'email'
-                )->ignore(
-                    $etudiant->user_id
-                ),
-            ],
+        Rule::unique(
+            'users',
+            'email'
+        )->ignore(
+            $etudiant->user_id
+        ),
+    ],
 
-            'telephone' => [
-                'nullable',
-                'string',
-                'max:20',
-            ],
+    'telephone' => [
+        'nullable',
+        'string',
+        'max:20',
+    ],
 
-            'adresse' => [
-                'nullable',
-                'string',
-                'max:1000',
-            ],
+    'adresse' => [
+        'nullable',
+        'string',
+        'max:1000',
+    ],
 
-            'contact_urgence' => [
-                'nullable',
-                'string',
-                'max:20',
-            ],
-
-            'password' => [
-                'nullable',
-                'string',
-                'min:8',
-                'confirmed',
-            ],
-        ];
+    'contact_urgence' => [
+        'nullable',
+        'string',
+        'max:20',
+    ],
+];
 
         /*
         |--------------------------------------------------------------------------
@@ -937,52 +1048,81 @@ class EtudiantController extends Controller
         */
 
         if ($isAdmin) {
-            $rules = array_merge(
-                $rules,
-                [
-                    'nom' => [
-                        'required',
-                        'string',
-                        'max:255',
-                    ],
+    $rules = array_merge(
+        $rules,
+        [
+            'nom' => [
+                'required',
+                'string',
+                'max:255',
+            ],
 
-                    'prenom' => [
-                        'required',
-                        'string',
-                        'max:255',
-                    ],
+            'prenom' => [
+                'required',
+                'string',
+                'max:255',
+            ],
 
-                    'classe' => [
-                        'nullable',
-                        'string',
-                        'max:100',
-                    ],
+            'classe' => [
+                'nullable',
+                'string',
+                'max:100',
+            ],
 
-                    'filiere' => [
-                        'nullable',
-                        'string',
-                        'max:100',
-                    ],
+            'filiere' => [
+                'nullable',
+                'string',
+                'max:100',
+            ],
 
-                    'date_naissance' => [
-                        'nullable',
-                        'date',
-                        'before_or_equal:today',
-                    ],
+            'date_naissance' => [
+                'nullable',
+                'date',
+                'before_or_equal:today',
+            ],
 
-                    'lieu_naissance' => [
-                        'nullable',
-                        'string',
-                        'max:255',
-                    ],
+            'lieu_naissance' => [
+                'nullable',
+                'string',
+                'max:255',
+            ],
 
-                    'is_active' => [
-                        'sometimes',
-                        'boolean',
-                    ],
-                ]
-            );
-        }
+            'is_active' => [
+                'sometimes',
+                'boolean',
+            ],
+
+            /*
+             * Seul l'administrateur peut utiliser
+             * ce contrôleur pour réinitialiser un mot de passe.
+             *
+             * L'étudiant doit utiliser /profil/password.
+             */
+            'password' => [
+                'nullable',
+                'string',
+                'confirmed',
+                 PasswordRule::min(12)
+        ->letters()
+        ->mixedCase()
+        ->numbers(),
+            ],
+        ]
+    );
+
+} else {
+    /*
+     * Défense contre une tentative directe
+     * PUT /etudiants/{id} avec password.
+     */
+    $rules['password'] = [
+        'prohibited',
+    ];
+
+    $rules['password_confirmation'] = [
+        'prohibited',
+    ];
+}
 
         $validator =
             Validator::make(
@@ -1214,17 +1354,24 @@ class EtudiantController extends Controller
                     |--------------------------------------------------------------------------
                     */
 
-                    if (
-                        !empty(
-                            $validated['password']
-                            ?? null
-                        )
-                    ) {
-                        $account->password =
-                            Hash::make(
-                                $validated['password']
-                            );
-                    }
+                    $passwordChanged =
+    !empty(
+        $validated['password']
+        ?? null
+    );
+
+if ($passwordChanged) {
+    $account->password =
+        Hash::make(
+            $validated['password']
+        );
+
+    /*
+     * Invalidation remember-me.
+     */
+    $account->remember_token =
+        Str::random(60);
+}
 
                     /*
                      * Le rôle ne doit jamais pouvoir
@@ -1236,6 +1383,54 @@ class EtudiantController extends Controller
                     $account->save();
 
                     $lockedEtudiant->save();
+
+                    /*
+|--------------------------------------------------------------------------
+| RÉVOCATION DES ACCÈS
+|--------------------------------------------------------------------------
+|
+| Mot de passe réinitialisé par un administrateur
+| ou compte désactivé :
+|
+| - tokens Sanctum révoqués ;
+| - sessions web supprimées.
+|
+*/
+
+$compteDesactive =
+    array_key_exists(
+        'is_active',
+        $validated
+    )
+    &&
+    !$account->is_active;
+
+if (
+    $passwordChanged
+    ||
+    $compteDesactive
+) {
+    $account
+        ->tokens()
+        ->delete();
+
+    if (
+        config('session.driver')
+        === 'database'
+    ) {
+        DB::table(
+            config(
+                'session.table',
+                'sessions'
+            )
+        )
+            ->where(
+                'user_id',
+                $account->id
+            )
+            ->delete();
+    }
+}
                 },
                 attempts: 3
             );

@@ -140,17 +140,17 @@ Route::middleware([
              * Création :
              * étudiant ou administrateur.
              */
-            Route::post(
-                '/',
-                [
-                    AlerteController::class,
-                    'store',
-                ]
-            )
-                ->middleware(
-                    'role:etudiant,administrateur',
-                    'throttle:alertes',
-                );
+           Route::post(
+    '/',
+    [
+        AlerteController::class,
+        'store',
+    ]
+)
+    ->middleware([
+        'role:etudiant,administrateur',
+        'throttle:alertes',
+    ]);
 
 
             /*

@@ -122,13 +122,19 @@ Route::middleware('guest')
         )->name('password.reset');
 
 
-        Route::post(
-            '/reset-password',
-            [
-                PasswordResetController::class,
-                'resetPassword',
-            ]
-        )->name('password.update');
+       Route::post(
+    '/reset-password',
+    [
+        PasswordResetController::class,
+        'resetPassword',
+    ]
+)
+    ->middleware(
+        'throttle:10,1'
+    )
+    ->name(
+        'password.update'
+    );
     });
 
 
@@ -157,6 +163,7 @@ Route::post(
 
 Route::middleware([
     'auth',
+    'active.user',
     'no.cache',
 ])->group(function () {
 
@@ -840,12 +847,18 @@ Route::middleware([
 
 
             Route::post(
-                '/password',
-                [
-                    ProfileController::class,
-                    'changePassword',
-                ]
-            )->name('profile.password');
+    '/password',
+    [
+        ProfileController::class,
+        'changePassword',
+    ]
+)
+    ->middleware(
+        'throttle:5,1'
+    )
+    ->name(
+        'profile.password'
+    );
         });
 
 

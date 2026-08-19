@@ -15,12 +15,26 @@
 
     /*
     |--------------------------------------------------------------------------
-    | CONTEXTE UTILISATEUR
+    | CONTEXTE UTILISATEUR MINIMAL
     |--------------------------------------------------------------------------
+    |
+    | IMPORTANT :
+    | on ne sérialise jamais le modèle User complet dans ce partial.
+    |
     */
 
     const currentUser =
-        @json(auth()->user());
+        @json(
+            auth()->check()
+                ? [
+                    'id' =>
+                        (int) auth()->id(),
+
+                    'role' =>
+                        auth()->user()->role,
+                ]
+                : null
+        );
 
     const isAuthenticated =
         Boolean(currentUser);
@@ -40,7 +54,7 @@
 
     /*
     |--------------------------------------------------------------------------
-    | ROUTES LARAVEL
+    | ROUTES
     |--------------------------------------------------------------------------
     */
 
@@ -74,8 +88,8 @@
     |--------------------------------------------------------------------------
     */
 
-    function getCsrfToken() {
-
+    function getCsrfToken()
+    {
         return document
             .querySelector(
                 'meta[name="csrf-token"]'
@@ -89,16 +103,6 @@
     |--------------------------------------------------------------------------
     | ANTI-DOUBLON TEMPS RÉEL
     |--------------------------------------------------------------------------
-    |
-    | Exemple :
-    |
-    | un administrateur peut recevoir le même événement via :
-    |
-    | - private-administrateurs
-    | - private-users.{id}
-    |
-    | lorsqu'il est lui-même le demandeur.
-    |
     */
 
     const recentRealtimeEvents =
@@ -108,7 +112,6 @@
     function cleanupRealtimeEvents(
         ttl = 6000
     ) {
-
         const now =
             Date.now();
 
@@ -117,7 +120,6 @@
                 timestamp,
                 key
             ) {
-
                 if (
                     now - timestamp
                     > ttl
@@ -132,37 +134,10 @@
     }
 
 
-    function isDuplicateRealtimeEvent(
-        key,
-        ttl = 6000
-    ) {
-
-        cleanupRealtimeEvents(
-            ttl
-        );
-
-        if (
-            recentRealtimeEvents
-                .has(key)
-        ) {
-            return true;
-        }
-
-        recentRealtimeEvents
-            .set(
-                key,
-                Date.now()
-            );
-
-        return false;
-    }
-
-
     function buildRealtimeKey(
         type,
         data = {}
     ) {
-
         return [
             type,
 
@@ -186,24 +161,54 @@
                 ?? '',
 
             data?.updated_at
-                ?? ''
+                ?? '',
 
         ].join(':');
     }
 
 
+    function isDuplicateRealtimeEvent(
+        type,
+        data = {},
+        ttl = 6000
+    ) {
+        cleanupRealtimeEvents(
+            ttl
+        );
+
+        const key =
+            buildRealtimeKey(
+                type,
+                data
+            );
+
+        if (
+            recentRealtimeEvents
+                .has(key)
+        ) {
+            return true;
+        }
+
+        recentRealtimeEvents
+            .set(
+                key,
+                Date.now()
+            );
+
+        return false;
+    }
+
+
     /*
     |--------------------------------------------------------------------------
-    | LABELS
+    | LABELS ALERTE
     |--------------------------------------------------------------------------
     */
 
     function getAlerteStatusLabel(
         statut
     ) {
-
         const labels = {
-
             soumise:
                 'Soumise',
 
@@ -226,8 +231,7 @@
                 'Clôturée',
 
             annulee:
-                'Annulée'
-
+                'Annulée',
         };
 
         return labels[statut]
@@ -236,12 +240,16 @@
     }
 
 
+    /*
+    |--------------------------------------------------------------------------
+    | LABELS INTERVENTION
+    |--------------------------------------------------------------------------
+    */
+
     function getInterventionStatusLabel(
         statut
     ) {
-
         const labels = {
-
             affectee:
                 'Affectée',
 
@@ -267,8 +275,7 @@
                 'Terminée',
 
             annulee:
-                'Annulée'
-
+                'Annulée',
         };
 
         return labels[statut]
@@ -296,15 +303,18 @@
             type = 'success',
             duration = 4000
         ) {
+            const normalizedType =
+                type === 'error'
+                    ? 'danger'
+                    : type;
 
             const config = {
-
                 success: {
                     background:
                         '#059669',
 
                     icon:
-                        'bi-check-circle-fill'
+                        'bi-check-circle-fill',
                 },
 
                 danger: {
@@ -312,7 +322,7 @@
                         '#dc2626',
 
                     icon:
-                        'bi-exclamation-circle-fill'
+                        'bi-exclamation-circle-fill',
                 },
 
                 warning: {
@@ -320,7 +330,7 @@
                         '#d97706',
 
                     icon:
-                        'bi-exclamation-triangle-fill'
+                        'bi-exclamation-triangle-fill',
                 },
 
                 info: {
@@ -328,58 +338,51 @@
                         '#0284c7',
 
                     icon:
-                        'bi-info-circle-fill'
-                }
-
+                        'bi-info-circle-fill',
+                },
             };
 
-
             const selected =
-                config[type]
+                config[normalizedType]
                 || config.info;
-
 
             const container =
                 document.getElementById(
                     'toast-container'
                 );
 
-
             if (!container) {
-
-                console.warn(
-                    '[Notification] Container introuvable.'
-                );
-
                 return;
             }
 
+
+            /*
+             * Aucun innerHTML avec des données serveur.
+             *
+             * Le texte est placé exclusivement via
+             * textContent afin d'éviter une injection HTML.
+             */
 
             const toastElement =
                 document.createElement(
                     'div'
                 );
 
-
             toastElement.className =
-                'toast align-items-center text-white border-0 mb-2 slide-in-right';
-
+                'toast align-items-center text-white border-0 mb-2';
 
             toastElement.style.background =
                 selected.background;
-
 
             toastElement.setAttribute(
                 'role',
                 'alert'
             );
 
-
             toastElement.setAttribute(
                 'aria-live',
                 'assertive'
             );
-
 
             toastElement.setAttribute(
                 'aria-atomic',
@@ -414,12 +417,6 @@
                 `bi ${selected.icon}`;
 
 
-            /*
-             * Sécurité XSS :
-             *
-             * aucune donnée serveur n'est injectée
-             * avec innerHTML.
-             */
             const text =
                 document.createElement(
                     'span'
@@ -479,7 +476,6 @@
 
 
             try {
-
                 const toast =
                     new bootstrap.Toast(
                         toastElement,
@@ -488,13 +484,11 @@
                                 true,
 
                             delay:
-                                duration
+                                duration,
                         }
                     );
 
-
                 toast.show();
-
 
                 toastElement
                     .addEventListener(
@@ -506,10 +500,8 @@
                     );
 
             } catch (error) {
-
-                console.error(
-                    '[Notification] Toast impossible :',
-                    error
+                console.warn(
+                    '[Notification] Toast indisponible.'
                 );
 
                 toastElement.remove();
@@ -521,7 +513,6 @@
             message,
             duration = 4000
         ) {
-
             this.show(
                 message,
                 'success',
@@ -534,7 +525,6 @@
             message,
             duration = 5000
         ) {
-
             this.show(
                 message,
                 'danger',
@@ -547,7 +537,6 @@
             message,
             duration = 5000
         ) {
-
             this.show(
                 message,
                 'warning',
@@ -560,7 +549,6 @@
             message,
             duration = 4000
         ) {
-
             this.show(
                 message,
                 'info',
@@ -580,7 +568,6 @@
             message,
             icon = '/icons/ambulance.png'
         ) {
-
             if (
                 !(
                     'Notification'
@@ -590,7 +577,6 @@
                 return false;
             }
 
-
             if (
                 Notification.permission
                 !== 'granted'
@@ -598,9 +584,7 @@
                 return false;
             }
 
-
             try {
-
                 const notification =
                     new Notification(
                         String(
@@ -615,37 +599,27 @@
                             icon:
                                 icon,
 
-                            /*
-                             * Regroupe les alertes proches
-                             * au lieu d'inonder le système.
-                             */
                             tag:
-                                'ambulance-emergency'
+                                'ambulance-emergency',
                         }
                     );
 
-
                 notification.onclick =
                     function () {
-
                         try {
                             window.focus();
                         } catch (_) {
                             //
                         }
 
-
                         notification.close();
                     };
-
 
                 return true;
 
             } catch (error) {
-
                 console.warn(
-                    '[Notification] Notification navigateur impossible :',
-                    error
+                    '[Notification] Notification navigateur indisponible.'
                 );
 
                 return false;
@@ -655,22 +629,21 @@
 
         /*
         |--------------------------------------------------------------------------
-        | PERMISSION NAVIGATEUR
+        | DEMANDE DE PERMISSION
         |--------------------------------------------------------------------------
         |
-        | Ne jamais appeler automatiquement.
+        | Cette fonction n'est jamais exécutée automatiquement.
         |
         */
 
-        async requestPermission() {
-
+        async requestPermission()
+        {
             if (
                 !(
                     'Notification'
                     in window
                 )
             ) {
-
                 this.warning(
                     'Ce navigateur ne prend pas en charge les notifications système.'
                 );
@@ -678,12 +651,10 @@
                 return 'unsupported';
             }
 
-
             if (
                 Notification.permission
                 === 'granted'
             ) {
-
                 this.success(
                     'Les notifications sont déjà activées.'
                 );
@@ -691,12 +662,10 @@
                 return 'granted';
             }
 
-
             if (
                 Notification.permission
                 === 'denied'
             ) {
-
                 this.warning(
                     'Les notifications sont bloquées. Autorisez-les depuis les paramètres du navigateur.'
                 );
@@ -704,38 +673,29 @@
                 return 'denied';
             }
 
-
             try {
-
                 const permission =
                     await Notification
                         .requestPermission();
-
 
                 if (
                     permission
                     === 'granted'
                 ) {
-
                     this.success(
                         'Notifications activées.'
                     );
-
                 } else {
-
                     this.info(
                         'Les notifications navigateur restent désactivées.'
                     );
                 }
 
-
                 return permission;
 
             } catch (error) {
-
-                console.error(
-                    '[Notification] Permission impossible :',
-                    error
+                console.warn(
+                    '[Notification] Impossible de demander la permission.'
                 );
 
                 return 'error';
@@ -752,7 +712,6 @@
         updateCounter(
             count
         ) {
-
             const value =
                 Math.max(
                     0,
@@ -760,27 +719,21 @@
                     || 0
                 );
 
-
             const elements = [
-
                 document.getElementById(
                     'notif-count'
                 ),
 
                 document.getElementById(
                     'notif-count-dropdown'
-                )
-
+                ),
             ];
-
 
             elements.forEach(
                 function (element) {
-
                     if (!element) {
                         return;
                     }
-
 
                     element.textContent =
                         value > 99
@@ -789,9 +742,7 @@
                                 value
                             );
 
-
                     if (value > 0) {
-
                         element
                             .classList
                             .remove(
@@ -802,7 +753,6 @@
                             '';
 
                     } else {
-
                         element
                             .classList
                             .add(
@@ -817,23 +767,23 @@
         },
 
 
-        async initCounter() {
+        /*
+        |--------------------------------------------------------------------------
+        | CHARGEMENT COMPTEUR
+        |--------------------------------------------------------------------------
+        */
 
+        async initCounter()
+        {
             if (
                 !isAuthenticated
-                || !notificationsUnreadUrl
+                ||
+                !notificationsUnreadUrl
             ) {
                 return;
             }
 
-
             try {
-
-                /*
-                 * Authentification par session Laravel.
-                 *
-                 * Aucun token localStorage nécessaire.
-                 */
                 const response =
                     await fetch(
                         notificationsUnreadUrl,
@@ -845,61 +795,48 @@
                                 'same-origin',
 
                             headers: {
-
                                 'Accept':
                                     'application/json',
 
                                 'X-Requested-With':
-                                    'XMLHttpRequest'
-                            }
+                                    'XMLHttpRequest',
+                            },
                         }
                     );
 
-
                 if (
                     response.status
-                        === 401
+                    === 401
                     ||
                     response.status
-                        === 419
+                    === 419
                 ) {
-
-                    console.warn(
-                        '[Notification] Session expirée.'
-                    );
-
                     return;
                 }
-
 
                 if (!response.ok) {
-
-                    console.warn(
-                        '[Notification] Compteur HTTP :',
-                        response.status
-                    );
-
                     return;
                 }
-
 
                 const data =
                     await response.json();
 
-
-                if (data?.success) {
-
+                if (
+                    data?.success
+                ) {
                     this.updateCounter(
-                        data.count ?? 0
+                        data.count
+                        ?? 0
                     );
                 }
 
             } catch (error) {
-
-                console.warn(
-                    '[Notification] Compteur indisponible :',
-                    error
-                );
+                /*
+                 * Le compteur n'est pas critique.
+                 *
+                 * Une indisponibilité réseau ne doit
+                 * pas casser le reste du frontend.
+                 */
             }
         },
 
@@ -910,47 +847,40 @@
         |--------------------------------------------------------------------------
         */
 
-        playEmergencySound() {
-
+        playEmergencySound()
+        {
             try {
-
                 const audio =
                     new Audio(
                         '/sounds/alert.mp3'
                     );
 
-
                 audio.volume =
                     0.75;
 
-
                 const promise =
                     audio.play();
-
 
                 if (
                     promise
                     &&
                     typeof promise.catch
-                        === 'function'
+                    === 'function'
                 ) {
-
                     promise.catch(
                         function () {
                             /*
-                             * Un navigateur peut refuser
-                             * l'autoplay sans interaction.
+                             * L'autoplay peut être bloqué
+                             * par le navigateur.
                              */
                         }
                     );
                 }
 
             } catch (error) {
-
-                console.warn(
-                    '[Notification] Son indisponible :',
-                    error
-                );
+                /*
+                 * Le son n'est pas critique.
+                 */
             }
         },
 
@@ -961,22 +891,21 @@
         |--------------------------------------------------------------------------
         */
 
-        openNotifications() {
-
+        openNotifications()
+        {
             if (
                 notificationsIndexUrl
             ) {
-
                 window.location.href =
                     notificationsIndexUrl;
             }
-        }
+        },
     };
 
 
     /*
     |--------------------------------------------------------------------------
-    | EXPOSITION GLOBALE
+    | EXPOSITION GLOBALE CONTRÔLÉE
     |--------------------------------------------------------------------------
     */
 
@@ -985,19 +914,18 @@
 
 
     /*
-     * Compatibilité avec les vues existantes.
+     * Compatibilité avec d'anciennes vues.
      */
+
     if (
         typeof window.showToast
         !== 'function'
     ) {
-
         window.showToast =
             function (
                 message,
                 type = 'success'
             ) {
-
                 NotificationSystem.show(
                     message,
                     type
@@ -1008,17 +936,23 @@
 
     /*
     |--------------------------------------------------------------------------
-    | BUS D'ÉVÉNEMENTS FRONTEND
+    | BUS FRONTEND
     |--------------------------------------------------------------------------
+    |
+    | Les pages telles que alertes/en-cours peuvent écouter :
+    |
+    | window.addEventListener(
+    |     'ambulance:realtime',
+    |     ...
+    | );
+    |
     */
 
     function dispatchFrontendRealtimeEvent(
         type,
         data
     ) {
-
         try {
-
             window.dispatchEvent(
                 new CustomEvent(
                     'ambulance:realtime',
@@ -1028,25 +962,23 @@
                                 type,
 
                             data:
-                                data
-                        }
+                                data,
+                        },
                     }
                 )
             );
 
         } catch (error) {
-
-            console.warn(
-                '[Realtime] Événement frontend impossible :',
-                error
-            );
+            /*
+             * Non critique.
+             */
         }
     }
 
 
     /*
     |--------------------------------------------------------------------------
-    | INITIALISATION GÉNÉRALE
+    | INITIALISATION DU COMPTEUR
     |--------------------------------------------------------------------------
     */
 
@@ -1058,7 +990,6 @@
                 return;
             }
 
-
             /*
              * Premier chargement.
              */
@@ -1069,17 +1000,14 @@
             /*
              * Fallback toutes les 30 secondes.
              *
-             * Le polling n'est exécuté que lorsque
-             * l'onglet est visible.
+             * Uniquement lorsque l'onglet est visible.
              */
             window.setInterval(
                 function () {
-
                     if (
                         document.visibilityState
                         === 'visible'
                     ) {
-
                         NotificationSystem
                             .initCounter();
                     }
@@ -1089,17 +1017,15 @@
 
 
             /*
-             * Retour sur l'application.
+             * Actualisation lors du retour sur l'application.
              */
             document.addEventListener(
                 'visibilitychange',
                 function () {
-
                     if (
                         document.visibilityState
                         === 'visible'
                     ) {
-
                         NotificationSystem
                             .initCounter();
                     }
@@ -1111,18 +1037,22 @@
 
     /*
     |--------------------------------------------------------------------------
-    | PUSHER V2
+    | PUSHER
     |--------------------------------------------------------------------------
     |
     | Architecture :
     |
-    | private-users.{id}
-    |     Canal personnel.
+    | étudiant / ambulancier :
+    |     private-users.{id}
     |
-    | private-administrateurs
-    |     Canal de supervision.
+    | administrateur :
+    |     private-administrateurs
     |
-    | Aucun abonnement public "alertes".
+    | Un administrateur n'écoute volontairement PAS son canal personnel
+    | pour ces événements d'alerte afin d'éviter les doublons entre :
+    |
+    | - private-administrateurs
+    | - private-users.{id}
     |
     */
 
@@ -1132,15 +1062,16 @@
     )
 
         if (
-            typeof Pusher !== 'undefined'
-            && isAuthenticated
+            typeof Pusher
+            !== 'undefined'
+            &&
+            isAuthenticated
         ) {
-
             try {
 
                 /*
                 |--------------------------------------------------------------------------
-                | CONNEXION
+                | CONNEXION PUSHER
                 |--------------------------------------------------------------------------
                 */
 
@@ -1166,12 +1097,7 @@
                             disableStats:
                                 true,
 
-                            /*
-                             * Autorisation Laravel
-                             * pour PrivateChannel.
-                             */
                             channelAuthorization: {
-
                                 endpoint:
                                     broadcastingAuthUrl,
 
@@ -1182,7 +1108,6 @@
                                     {},
 
                                 headers: {
-
                                     'X-CSRF-TOKEN':
                                         getCsrfToken(),
 
@@ -1190,550 +1115,455 @@
                                         'application/json',
 
                                     'X-Requested-With':
-                                        'XMLHttpRequest'
-                                }
-                            }
+                                        'XMLHttpRequest',
+                                },
+                            },
                         }
                     );
 
 
                 /*
                 |--------------------------------------------------------------------------
-                | CANAL PERSONNEL
+                | TRAITEMENT NOUVELLE ALERTE — UTILISATEUR
                 |--------------------------------------------------------------------------
                 */
 
-                const personalChannelName =
-                    `private-users.${currentUser.id}`;
+               function handlePersonalNewAlert(
+    data
+) {
+    if (
+        isDuplicateRealtimeEvent(
+            'nouvelle.alerte',
+            data
+        )
+    ) {
+        return;
+    }
 
+    const reference =
+        data?.reference
+        ||
+        (
+            data?.id
+                ? `#${data.id}`
+                : ''
+        );
 
-                const personalChannel =
-                    pusher.subscribe(
-                        personalChannelName
-                    );
+    /*
+     * Le serveur a déjà déterminé que l'utilisateur
+     * authentifié est autorisé à recevoir cet événement :
+     *
+     * - demandeur ;
+     * - victime.
+     *
+     * Nous ne transmettons donc pas demandeur_user_id
+     * uniquement pour refaire cette distinction
+     * dans le navigateur.
+     */
+
+    NotificationSystem.success(
+        reference
+            ? `Alerte ${reference} enregistrée.`
+            : 'Une alerte vous concernant a été enregistrée.',
+        5500
+    );
+
+    NotificationSystem
+        .initCounter();
+
+    dispatchFrontendRealtimeEvent(
+        'nouvelle.alerte',
+        data
+    );
+}
 
 
                 /*
                 |--------------------------------------------------------------------------
-                | NOUVELLE ALERTE — PERSONNEL
+                | TRAITEMENT STATUT — UTILISATEUR
                 |--------------------------------------------------------------------------
                 */
 
-                personalChannel.bind(
-                    'nouvelle.alerte',
-                    function (data) {
-
-                        const key =
-                            buildRealtimeKey(
-                                'nouvelle.alerte',
-                                data
-                            );
-
-
-                        if (
-                            isDuplicateRealtimeEvent(
-                                key
-                            )
-                        ) {
-                            return;
-                        }
-
-
-                        const reference =
-                            data?.reference
-                            || (
-                                data?.id
-                                    ? `#${data.id}`
-                                    : ''
-                            );
-
-
-                        /*
-                         * Le canal personnel reçoit cet événement
-                         * lorsque l'utilisateur est le demandeur.
-                         */
-                        NotificationSystem.success(
-                            reference
-                                ? `Alerte ${reference} enregistrée.`
-                                : 'Votre alerte a été enregistrée.',
-                            5000
-                        );
-
-
-                        NotificationSystem
-                            .initCounter();
-
-
-                        dispatchFrontendRealtimeEvent(
-                            'nouvelle.alerte',
-                            data
-                        );
-                    }
-                );
-
-
-                /*
-                |--------------------------------------------------------------------------
-                | CHANGEMENT DE STATUT — PERSONNEL
-                |--------------------------------------------------------------------------
-                */
-
-                personalChannel.bind(
-                    'statut.change',
-                    function (data) {
-
-                        const key =
-                            buildRealtimeKey(
-                                'statut.change',
-                                data
-                            );
-
-
-                        if (
-                            isDuplicateRealtimeEvent(
-                                key
-                            )
-                        ) {
-                            return;
-                        }
-
-
-                        const reference =
-                            data?.reference
-                            || (
-                                data?.id
-                                    ? `#${data.id}`
-                                    : ''
-                            );
-
-
-                        const interventionStatus =
-                            data
-                                ?.intervention
-                                ?.statut;
-
-
-                        const interventionLabel =
-                            data
-                                ?.intervention
-                                ?.statut_label
-                            ||
-                            getInterventionStatusLabel(
-                                interventionStatus
-                            );
-
-
-                        const alerteLabel =
-                            data?.statut_v2_label
-                            ||
-                            getAlerteStatusLabel(
-                                data?.statut_v2
-                                || data?.statut
-                            );
-
-
-                        const status =
-                            interventionLabel
-                            || alerteLabel
-                            || 'Mise à jour';
-
-
-                        /*
-                        |--------------------------------------------------------------------------
-                        | AMBULANCIER CONCERNÉ
-                        |--------------------------------------------------------------------------
-                        */
-
-                        if (
-                            isAmbulancier
-                            &&
-                            Number(
-                                data
-                                    ?.ambulancier
-                                    ?.id
-                            )
-                            ===
-                            Number(
-                                currentUser.id
-                            )
-                        ) {
-
-                            /*
-                             * Nouvelle affectation.
-                             */
-                            if (
-                                interventionStatus
-                                === 'affectee'
-                            ) {
-
-                                NotificationSystem.error(
-                                    reference
-                                        ? `Nouvelle intervention — ${reference}`
-                                        : 'Nouvelle intervention affectée.',
-                                    8000
-                                );
-
-
-                                const immatriculation =
-                                    data
-                                        ?.ambulance
-                                        ?.immatriculation;
-
-
-                                NotificationSystem.system(
-                                    'Nouvelle intervention',
-                                    immatriculation
-                                        ? (
-                                            reference
-                                                ? `Ambulance ${immatriculation} — Alerte ${reference}`
-                                                : `Ambulance ${immatriculation}`
-                                        )
-                                        : (
-                                            reference
-                                                ? `Alerte ${reference}`
-                                                : 'Une nouvelle intervention vous a été affectée.'
-                                        )
-                                );
-
-
-                                NotificationSystem
-                                    .playEmergencySound();
-
-                            } else {
-
-                                NotificationSystem.info(
-                                    reference
-                                        ? `Intervention ${reference} : ${status}`
-                                        : `Intervention : ${status}`,
-                                    5000
-                                );
-                            }
-
-
-                        /*
-                        |--------------------------------------------------------------------------
-                        | ÉTUDIANT
-                        |--------------------------------------------------------------------------
-                        */
-
-                        } else if (
-                            isEtudiant
-                        ) {
-
-                            /*
-                             * Affectation d'une ambulance.
-                             */
-                            if (
-                                interventionStatus
-                                    === 'affectee'
-                                &&
-                                data
-                                    ?.ambulance
-                                    ?.immatriculation
-                            ) {
-
-                                NotificationSystem.success(
-                                    `Ambulance ${data.ambulance.immatriculation} affectée à votre alerte.`,
-                                    6500
-                                );
-
-                            /*
-                             * Aucune ambulance actuellement.
-                             */
-                            } else if (
-                                data?.statut_v2
-                                === 'en_attente_ressource'
-                            ) {
-
-                                NotificationSystem.warning(
-                                    reference
-                                        ? `Alerte ${reference} : aucune ambulance disponible actuellement.`
-                                        : 'Aucune ambulance disponible actuellement.',
-                                    6500
-                                );
-
-                            } else {
-
-                                NotificationSystem.info(
-                                    reference
-                                        ? `Alerte ${reference} : ${status}`
-                                        : `Votre alerte : ${status}`,
-                                    5500
-                                );
-                            }
-
-
-                        /*
-                        |--------------------------------------------------------------------------
-                        | AUTRE
-                        |--------------------------------------------------------------------------
-                        */
-
-                        } else {
-
-                            NotificationSystem.info(
-                                reference
-                                    ? `Alerte ${reference} : ${status}`
-                                    : status,
-                                5000
-                            );
-                        }
-
-
-                        NotificationSystem
-                            .initCounter();
-
-
-                        dispatchFrontendRealtimeEvent(
+                function handlePersonalStatusChange(
+                    data
+                ) {
+                    if (
+                        isDuplicateRealtimeEvent(
                             'statut.change',
                             data
-                        );
+                        )
+                    ) {
+                        return;
                     }
-                );
 
-
-                /*
-                |--------------------------------------------------------------------------
-                | ADMINISTRATEURS
-                |--------------------------------------------------------------------------
-                */
-
-                let adminChannel =
-                    null;
-
-
-                if (isAdmin) {
-
-                    adminChannel =
-                        pusher.subscribe(
-                            'private-administrateurs'
+                    const reference =
+                        data?.reference
+                        ||
+                        (
+                            data?.id
+                                ? `#${data.id}`
+                                : ''
                         );
+
+                    const interventionStatus =
+                        data
+                            ?.intervention
+                            ?.statut;
+
+                    const interventionLabel =
+                        data
+                            ?.intervention
+                            ?.statut_label
+                        ||
+                        getInterventionStatusLabel(
+                            interventionStatus
+                        );
+
+                    const alerteLabel =
+                        data?.statut_v2_label
+                        ||
+                        getAlerteStatusLabel(
+                            data?.statut_v2
+                            ||
+                            data?.statut
+                        );
+
+                    const status =
+                        interventionLabel
+                        ||
+                        alerteLabel
+                        ||
+                        'Mise à jour';
 
 
                     /*
                     |--------------------------------------------------------------------------
-                    | NOUVELLE ALERTE ADMIN
+                    | AMBULANCIER
                     |--------------------------------------------------------------------------
+                    |
+                    | S'il reçoit cet événement sur son canal privé,
+                    | l'autorisation a déjà été décidée côté serveur.
+                    |
+                    | Aucun contrôle basé sur data.ambulancier.id
+                    | n'est nécessaire côté navigateur.
+                    |
                     */
 
-                    adminChannel.bind(
-                        'nouvelle.alerte',
-                        function (data) {
-
-                            const key =
-                                buildRealtimeKey(
-                                    'nouvelle.alerte',
-                                    data
-                                );
-
-
-                            if (
-                                isDuplicateRealtimeEvent(
-                                    key
-                                )
-                            ) {
-                                return;
-                            }
-
-
-                            const reference =
-                                data?.reference
-                                || (
-                                    data?.id
-                                        ? `#${data.id}`
-                                        : ''
-                                );
-
-
-                            /*
-                             * CORRECTION IMPORTANTE :
-                             *
-                             * NouvelleAlerteEvent envoie :
-                             *
-                             * 'victime' => 'Prénom NOM'
-                             *
-                             * victime est donc une STRING.
-                             */
-                            const victime =
-                                String(
-                                    data?.victime
-                                    || 'Victime'
-                                );
-
-
+                    if (
+                        isAmbulancier
+                    ) {
+                        if (
+                            interventionStatus
+                            === 'affectee'
+                        ) {
                             NotificationSystem.error(
                                 reference
-                                    ? `Nouvelle alerte ${reference} — ${victime}`
-                                    : `Nouvelle alerte — ${victime}`,
+                                    ? `Nouvelle intervention — ${reference}`
+                                    : 'Nouvelle intervention affectée.',
                                 8000
                             );
 
+                            const immatriculation =
+                                data
+                                    ?.ambulance
+                                    ?.immatriculation;
 
                             NotificationSystem.system(
-                                'Nouvelle alerte',
-                                data?.description
-                                    ? `${victime} — ${data.description}`
-                                    : victime
+                                'Nouvelle intervention',
+                                immatriculation
+                                    ? (
+                                        reference
+                                            ? `Ambulance ${immatriculation} — Alerte ${reference}`
+                                            : `Ambulance ${immatriculation}`
+                                    )
+                                    : (
+                                        reference
+                                            ? `Alerte ${reference}`
+                                            : 'Une nouvelle intervention vous a été affectée.'
+                                    )
                             );
-
 
                             NotificationSystem
                                 .playEmergencySound();
 
-
-                            NotificationSystem
-                                .initCounter();
-
-
-                            dispatchFrontendRealtimeEvent(
-                                'nouvelle.alerte',
-                                data
+                        } else {
+                            NotificationSystem.info(
+                                reference
+                                    ? `Intervention ${reference} : ${status}`
+                                    : `Intervention : ${status}`,
+                                5000
                             );
                         }
-                    );
 
 
                     /*
                     |--------------------------------------------------------------------------
-                    | STATUT ADMIN
+                    | ÉTUDIANT
                     |--------------------------------------------------------------------------
                     */
 
-                    adminChannel.bind(
-                        'statut.change',
-                        function (data) {
+                    } else if (
+                        isEtudiant
+                    ) {
+                        if (
+                            interventionStatus
+                            === 'affectee'
+                            &&
+                            data
+                                ?.ambulance
+                                ?.immatriculation
+                        ) {
+                            NotificationSystem.success(
+                                `Ambulance ${data.ambulance.immatriculation} affectée à votre alerte.`,
+                                6500
+                            );
 
-                            const key =
-                                buildRealtimeKey(
-                                    'statut.change',
-                                    data
-                                );
+                        } else if (
+                            data?.statut_v2
+                            === 'en_attente_ressource'
+                        ) {
+                            NotificationSystem.warning(
+                                reference
+                                    ? `Alerte ${reference} : aucune ambulance disponible actuellement.`
+                                    : 'Aucune ambulance disponible actuellement.',
+                                6500
+                            );
 
-
-                            if (
-                                isDuplicateRealtimeEvent(
-                                    key
-                                )
-                            ) {
-                                return;
-                            }
-
-
-                            const reference =
-                                data?.reference
-                                || (
-                                    data?.id
-                                        ? `#${data.id}`
-                                        : ''
-                                );
-
-
-                            const interventionStatus =
-                                data
-                                    ?.intervention
-                                    ?.statut;
-
-
-                            const status =
-                                data
-                                    ?.intervention
-                                    ?.statut_label
-
-                                ||
-
-                                getInterventionStatusLabel(
-                                    interventionStatus
-                                )
-
-                                ||
-
-                                data?.statut_v2_label
-
-                                ||
-
-                                getAlerteStatusLabel(
-                                    data?.statut_v2
-                                    || data?.statut
-                                );
-
-
+                        } else {
                             NotificationSystem.info(
                                 reference
                                     ? `Alerte ${reference} : ${status}`
-                                    : status,
-                                5000
-                            );
-
-
-                            NotificationSystem
-                                .initCounter();
-
-
-                            dispatchFrontendRealtimeEvent(
-                                'statut.change',
-                                data
+                                    : `Votre alerte : ${status}`,
+                                5500
                             );
                         }
+
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | AUTRE RÔLE
+                    |--------------------------------------------------------------------------
+                    */
+
+                    } else {
+                        NotificationSystem.info(
+                            reference
+                                ? `Alerte ${reference} : ${status}`
+                                : status,
+                            5000
+                        );
+                    }
+
+
+                    NotificationSystem
+                        .initCounter();
+
+                    dispatchFrontendRealtimeEvent(
+                        'statut.change',
+                        data
                     );
                 }
 
 
                 /*
                 |--------------------------------------------------------------------------
-                | DEBUG CANAL PERSONNEL
+                | TRAITEMENT NOUVELLE ALERTE — ADMIN
                 |--------------------------------------------------------------------------
                 */
 
-                personalChannel.bind(
-                    'pusher:subscription_succeeded',
-                    function () {
-
-                        console.debug(
-                            '[Realtime] Canal personnel connecté :',
-                            personalChannelName
-                        );
+                function handleAdminNewAlert(
+                    data
+                ) {
+                    if (
+                        isDuplicateRealtimeEvent(
+                            'nouvelle.alerte',
+                            data
+                        )
+                    ) {
+                        return;
                     }
-                );
 
-
-                personalChannel.bind(
-                    'pusher:subscription_error',
-                    function (status) {
-
-                        console.warn(
-                            '[Realtime] Échec abonnement canal personnel :',
-                            status
+                    const reference =
+                        data?.reference
+                        ||
+                        (
+                            data?.id
+                                ? `#${data.id}`
+                                : ''
                         );
-                    }
-                );
+
+                    /*
+                     * NouvelleAlerteEvent fournit actuellement
+                     * victime sous forme de chaîne.
+                     */
+
+                    const victime =
+                        String(
+                            data?.victime
+                            || 'Victime'
+                        );
+
+                    NotificationSystem.error(
+                        reference
+                            ? `Nouvelle alerte ${reference} — ${victime}`
+                            : `Nouvelle alerte — ${victime}`,
+                        8000
+                    );
+
+                    NotificationSystem.system(
+                        'Nouvelle alerte',
+                        data?.description
+                            ? `${victime} — ${data.description}`
+                            : victime
+                    );
+
+                    NotificationSystem
+                        .playEmergencySound();
+
+                    NotificationSystem
+                        .initCounter();
+
+                    dispatchFrontendRealtimeEvent(
+                        'nouvelle.alerte',
+                        data
+                    );
+                }
 
 
                 /*
                 |--------------------------------------------------------------------------
-                | DEBUG ADMIN
+                | TRAITEMENT STATUT — ADMIN
                 |--------------------------------------------------------------------------
                 */
 
-                if (adminChannel) {
+                function handleAdminStatusChange(
+                    data
+                ) {
+                    if (
+                        isDuplicateRealtimeEvent(
+                            'statut.change',
+                            data
+                        )
+                    ) {
+                        return;
+                    }
 
-                    adminChannel.bind(
-                        'pusher:subscription_succeeded',
-                        function () {
+                    const reference =
+                        data?.reference
+                        ||
+                        (
+                            data?.id
+                                ? `#${data.id}`
+                                : ''
+                        );
 
-                            console.debug(
-                                '[Realtime] Canal administrateurs connecté.'
-                            );
-                        }
+                    const interventionStatus =
+                        data
+                            ?.intervention
+                            ?.statut;
+
+                    const status =
+                        data
+                            ?.intervention
+                            ?.statut_label
+                        ||
+                        getInterventionStatusLabel(
+                            interventionStatus
+                        )
+                        ||
+                        data?.statut_v2_label
+                        ||
+                        getAlerteStatusLabel(
+                            data?.statut_v2
+                            ||
+                            data?.statut
+                        );
+
+                    NotificationSystem.info(
+                        reference
+                            ? `Alerte ${reference} : ${status}`
+                            : status,
+                        5000
                     );
 
+                    NotificationSystem
+                        .initCounter();
+
+                    dispatchFrontendRealtimeEvent(
+                        'statut.change',
+                        data
+                    );
+                }
+
+
+                /*
+                |--------------------------------------------------------------------------
+                | ABONNEMENT ADMIN
+                |--------------------------------------------------------------------------
+                |
+                | Un administrateur écoute exclusivement le canal
+                | administrateurs pour les événements d'alerte.
+                |
+                */
+
+                if (
+                    isAdmin
+                ) {
+                    const adminChannel =
+                        pusher.subscribe(
+                            'private-administrateurs'
+                        );
+
+                    adminChannel.bind(
+                        'nouvelle.alerte',
+                        handleAdminNewAlert
+                    );
+
+                    adminChannel.bind(
+                        'statut.change',
+                        handleAdminStatusChange
+                    );
 
                     adminChannel.bind(
                         'pusher:subscription_error',
-                        function (status) {
-
+                        function () {
                             console.warn(
-                                '[Realtime] Échec abonnement administrateurs :',
-                                status
+                                '[Realtime] Impossible de s’abonner au canal administrateurs.'
+                            );
+                        }
+                    );
+
+
+                /*
+                |--------------------------------------------------------------------------
+                | ABONNEMENT PERSONNEL
+                |--------------------------------------------------------------------------
+                */
+
+                } else {
+                    const personalChannelName =
+                        `private-users.${currentUser.id}`;
+
+                    const personalChannel =
+                        pusher.subscribe(
+                            personalChannelName
+                        );
+
+                    personalChannel.bind(
+                        'nouvelle.alerte',
+                        handlePersonalNewAlert
+                    );
+
+                    personalChannel.bind(
+                        'statut.change',
+                        handlePersonalStatusChange
+                    );
+
+                    personalChannel.bind(
+                        'pusher:subscription_error',
+                        function () {
+                            console.warn(
+                                '[Realtime] Impossible de s’abonner au canal personnel.'
                             );
                         }
                     );
@@ -1742,78 +1572,31 @@
 
                 /*
                 |--------------------------------------------------------------------------
-                | CONNEXION PUSHER
+                | ERREURS PUSHER
                 |--------------------------------------------------------------------------
                 */
 
                 pusher.connection.bind(
-                    'connected',
-                    function () {
-
-                        console.debug(
-                            '[Realtime] Pusher connecté.'
-                        );
-                    }
-                );
-
-
-                pusher.connection.bind(
-                    'disconnected',
-                    function () {
-
-                        console.debug(
-                            '[Realtime] Pusher déconnecté.'
-                        );
-                    }
-                );
-
-
-                pusher.connection.bind(
                     'error',
-                    function (error) {
-
+                    function () {
                         console.warn(
-                            '[Realtime] Erreur Pusher :',
-                            error
+                            '[Realtime] Connexion temps réel momentanément indisponible.'
                         );
                     }
                 );
 
 
                 /*
-                |--------------------------------------------------------------------------
-                | EXPOSITION DEBUG
-                |--------------------------------------------------------------------------
-                |
-                | Console navigateur :
-                |
-                | AmbulanceRealtime.pusher
-                | AmbulanceRealtime.personalChannel
-                | AmbulanceRealtime.adminChannel
-                |
-                */
-
-                window.AmbulanceRealtime = {
-
-                    pusher:
-                        pusher,
-
-                    personalChannel:
-                        personalChannel,
-
-                    adminChannel:
-                        adminChannel,
-
-                    personalChannelName:
-                        personalChannelName
-                };
-
+                 * IMPORTANT :
+                 *
+                 * l'instance Pusher et les objets channels
+                 * ne sont volontairement PAS placés
+                 * dans window.*.
+                 */
 
             } catch (error) {
-
-                console.error(
-                    '[Realtime] Initialisation Pusher impossible :',
-                    error
+                console.warn(
+                    '[Realtime] Initialisation temps réel impossible.'
                 );
             }
         }

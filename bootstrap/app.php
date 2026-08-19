@@ -3,6 +3,7 @@
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\NoCache;
 use App\Http\Middleware\RoleMiddleware;
+use App\Http\Middleware\SecurityHeaders;
 
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -26,9 +27,7 @@ return Application::configure(
         channels: __DIR__ . '/../routes/channels.php',
 
         health: '/up',
-
     )
-
 
     /*
     |--------------------------------------------------------------------------
@@ -44,15 +43,15 @@ return Application::configure(
             | TRUSTED PROXIES
             |--------------------------------------------------------------------------
             |
-            | L'application peut être hébergée derrière un reverse proxy
-            | ou un proxy HTTPS.
+            | Render termine HTTPS devant l'application.
             |
-            | Laravel doit reconnaître correctement :
+            | On fait confiance aux informations nécessaires :
             |
-            | - HTTPS ;
             | - IP d'origine ;
-            | - host public ;
+            | - protocole HTTPS ;
             | - port public.
+            |
+            | X-Forwarded-Host n'est volontairement pas accepté.
             |
             */
 
@@ -61,22 +60,16 @@ return Application::configure(
 
                 headers:
                     Request::HEADER_X_FORWARDED_FOR
-                    | Request::HEADER_X_FORWARDED_HOST
                     | Request::HEADER_X_FORWARDED_PORT
                     | Request::HEADER_X_FORWARDED_PROTO
-                    | Request::HEADER_X_FORWARDED_AWS_ELB
             );
-
 
             /*
             |--------------------------------------------------------------------------
             | TRUSTED HOSTS
             |--------------------------------------------------------------------------
             |
-            | Le domaine principal vient de APP_URL.
-            |
-            | localhost et 127.0.0.1 restent autorisés
-            | pour le développement local.
+            | Protection contre les Host header attacks.
             |
             */
 
@@ -88,7 +81,10 @@ return Application::configure(
                         '^127\.0\.0\.1$',
                     ];
 
-
+                    /*
+                     * Domaine principal configuré
+                     * dans APP_URL.
+                     */
                     $appHost =
                         parse_url(
                             (string) config(
@@ -96,7 +92,6 @@ return Application::configure(
                             ),
                             PHP_URL_HOST
                         );
-
 
                     if ($appHost) {
                         $hosts[] =
@@ -108,6 +103,33 @@ return Application::configure(
                             . '$';
                     }
 
+                    /*
+                     * Domaine public Render.
+                     *
+                     * Utile notamment si APP_URL
+                     * utilise un domaine personnalisé
+                     * mais que Render utilise encore
+                     * l'adresse *.onrender.com pour
+                     * certains accès / contrôles.
+                     */
+                    $renderHost =
+                        getenv(
+                            'RENDER_EXTERNAL_HOSTNAME'
+                        );
+
+                    if (
+                        is_string($renderHost)
+                        &&
+                        $renderHost !== ''
+                    ) {
+                        $hosts[] =
+                            '^'
+                            . preg_quote(
+                                $renderHost,
+                                '/'
+                            )
+                            . '$';
+                    }
 
                     return array_values(
                         array_unique(
@@ -118,7 +140,6 @@ return Application::configure(
 
                 subdomains: false
             );
-
 
             /*
             |--------------------------------------------------------------------------
@@ -131,89 +152,53 @@ return Application::configure(
                     route('login')
             );
 
-
             $middleware->redirectUsersTo(
                 fn () =>
                     route('dashboard')
             );
 
-
             /*
             |--------------------------------------------------------------------------
             | API THROTTLING
             |--------------------------------------------------------------------------
-            |
-            | Active le limiter nommé "api"
-            | défini plus haut.
-            |
             */
 
             $middleware->throttleApi(
                 'api'
             );
 
-
             /*
             |--------------------------------------------------------------------------
-            | GROUPE WEB
+            | HEADERS DE SÉCURITÉ
             |--------------------------------------------------------------------------
             |
-            | IMPORTANT :
-            |
-            | On ne redéfinit pas manuellement le groupe "web".
-            |
-            | Laravel conserve automatiquement :
-            |
-            | - cookies ;
-            | - session ;
-            | - CSRF ;
-            | - erreurs de validation ;
-            | - route model binding.
+            | Ajoutés globalement à toutes les réponses.
             |
             */
 
+            $middleware->append(
+                SecurityHeaders::class
+            );
 
             /*
             |--------------------------------------------------------------------------
-            | ALIASES PERSONNALISÉS
+            | ALIASES
             |--------------------------------------------------------------------------
             */
 
             $middleware->alias([
 
-                /*
-                 * Vérification des rôles :
-                 *
-                 * role:administrateur
-                 * role:ambulancier
-                 * role:etudiant,administrateur
-                 */
                 'role' =>
                     RoleMiddleware::class,
 
-
-                /*
-                 * Désactive le cache navigateur
-                 * sur certaines pages authentifiées.
-                 */
                 'no.cache' =>
                     NoCache::class,
 
-
-                /*
-                 * Vérifie qu'un compte authentifié
-                 * est toujours actif.
-                 *
-                 * Particulièrement important pour Sanctum :
-                 * un token ancien ne doit plus permettre
-                 * l'accès après désactivation du compte.
-                 */
                 'active.user' =>
                     EnsureUserIsActive::class,
             ]);
         }
     )
-
 
     /*
     |--------------------------------------------------------------------------
@@ -222,9 +207,8 @@ return Application::configure(
     */
 
     ->withProviders(
-            require __DIR__ . '/providers.php',
+        require __DIR__ . '/providers.php',
     )
-
 
     /*
     |--------------------------------------------------------------------------
@@ -236,19 +220,17 @@ return Application::configure(
         function (Exceptions $exceptions): void {
 
             /*
-             * Toutes les routes API retournent du JSON.
-             *
-             * Les requêtes AJAX/fetch demandant explicitement
-             * du JSON reçoivent également des erreurs JSON.
+             * Toutes les routes /api/... doivent
+             * retourner leurs erreurs en JSON.
              */
-
             $exceptions->shouldRenderJsonWhen(
                 fn (
                     Request $request,
                     \Throwable $exception
                 ): bool =>
                     $request->is('api/*')
-                    || $request->expectsJson()
+                    ||
+                    $request->expectsJson()
             );
         }
     )

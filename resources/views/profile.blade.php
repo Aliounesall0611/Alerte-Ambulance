@@ -2236,6 +2236,70 @@
 
                             </div>
 
+                            {{-- CONFIRMATION POUR MODIFICATION EMAIL --}}
+
+<div
+    class="profile-form-group
+    full
+    {{ old('email', $user->email) !== $user->email
+        || $errors->has('current_password_email')
+            ? ''
+            : 'd-none'
+    }}"
+    id="email-password-confirmation"
+>
+    <label
+        for="current_password_email"
+        class="profile-label"
+    >
+        <i class="bi bi-shield-lock-fill"></i>
+
+        Confirmez votre mot de passe
+    </label>
+
+    <div class="password-wrapper">
+
+        <input
+            type="password"
+            id="current_password_email"
+            name="current_password_email"
+            class="
+                profile-input
+                @error('current_password_email')
+                    is-invalid
+                @enderror
+            "
+            autocomplete="current-password"
+            placeholder="Votre mot de passe actuel"
+        >
+
+        <button
+            type="button"
+            class="password-toggle"
+            data-target="current_password_email"
+            aria-label="Afficher ou masquer le mot de passe"
+        >
+            <i class="bi bi-eye-fill"></i>
+        </button>
+
+    </div>
+
+    <div class="password-hint">
+        <i class="bi bi-shield-check"></i>
+
+        Pour votre sécurité, votre mot de passe actuel est requis uniquement
+        lorsque vous modifiez votre adresse e-mail.
+    </div>
+
+    @error('current_password_email')
+
+        <span class="profile-error">
+            {{ $message }}
+        </span>
+
+    @enderror
+</div>
+
 
                             {{-- TÉLÉPHONE --}}
 
@@ -2445,9 +2509,9 @@
                                         name="password"
                                         class="profile-input"
                                         required
-                                        minlength="8"
+                                        minlength="12"
                                         autocomplete="new-password"
-                                        placeholder="Minimum 8 caractères"
+                                        placeholder="Minimum 12 caractères"
                                     >
 
 
@@ -2490,7 +2554,7 @@
                                         name="password_confirmation"
                                         class="profile-input"
                                         required
-                                        minlength="8"
+                                        minlength="12"
                                         autocomplete="new-password"
                                         placeholder="Répétez le mot de passe"
                                     >
@@ -2517,9 +2581,10 @@
 
                             <i class="bi bi-info-circle-fill"></i>
 
-                            Utilisez au minimum 8 caractères.
-                            Évitez votre ancien mot de passe
-                            et les informations faciles à deviner.
+                            Utilisez au minimum 12 caractères avec des lettres,
+    au moins une majuscule, une minuscule et un chiffre.
+    Le nouveau mot de passe doit être différent de l’ancien.
+
 
                         </div>
 
@@ -2951,11 +3016,11 @@ document.addEventListener(
 
 
                     if (
-                        password.length < 8
+                        password.length < 12
                     ) {
 
                         showPasswordMessage(
-                            'Le nouveau mot de passe doit contenir au moins 8 caractères.',
+                            'Le nouveau mot de passe doit contenir au moins 12 caractères.',
                             'error'
                         );
 
@@ -2964,13 +3029,16 @@ document.addEventListener(
 
 
                     if (
-                        password !==
-                        confirmation
+                        !/[a-z]/.test(password)
+    ||
+    !/[A-Z]/.test(password)
+    ||
+    !/[0-9]/.test(password)
                     ) {
 
                         showPasswordMessage(
-                            'La confirmation du mot de passe ne correspond pas.',
-                            'error'
+                            'Le mot de passe doit contenir une minuscule, une majuscule et un chiffre.',
+        'error'
                         );
 
                         return;
@@ -3113,6 +3181,90 @@ document.addEventListener(
             document.getElementById(
                 'profile-submit-button'
             );
+
+        /*
+|--------------------------------------------------------------------------
+| CONFIRMATION LORS DU CHANGEMENT D'EMAIL
+|--------------------------------------------------------------------------
+*/
+
+const emailInput =
+    document.getElementById(
+        'email'
+    );
+
+const emailPasswordContainer =
+    document.getElementById(
+        'email-password-confirmation'
+    );
+
+const emailPasswordInput =
+    document.getElementById(
+        'current_password_email'
+    );
+
+const initialEmail =
+    @json(
+        mb_strtolower(
+            trim(
+                (string) $user->email
+            )
+        )
+    );
+
+
+function updateEmailSecurityState() {
+
+    if (
+        !emailInput
+        ||
+        !emailPasswordContainer
+        ||
+        !emailPasswordInput
+    ) {
+        return;
+    }
+
+    const currentEmail =
+        String(
+            emailInput.value || ''
+        )
+            .trim()
+            .toLowerCase();
+
+    const changed =
+        currentEmail !==
+        String(
+            initialEmail
+        )
+            .trim()
+            .toLowerCase();
+
+    emailPasswordContainer
+        .classList
+        .toggle(
+            'd-none',
+            !changed
+        );
+
+    emailPasswordInput.required =
+        changed;
+
+    if (!changed) {
+        emailPasswordInput.value =
+            '';
+    }
+}
+
+
+emailInput
+    ?.addEventListener(
+        'input',
+        updateEmailSecurityState
+    );
+
+
+updateEmailSecurityState();    
 
 
         profileForm

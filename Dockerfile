@@ -6,7 +6,20 @@ RUN apt-get update && apt-get install -y \
     nginx \
     zip \
     unzip \
-    && docker-php-ext-install pdo_pgsql
+    && docker-php-ext-install pdo_pgsql opcache
+
+# Précompiler et conserver le bytecode PHP en mémoire en production.
+RUN printf '%s\n' \
+    'opcache.enable=1' \
+    'opcache.enable_cli=0' \
+    'opcache.memory_consumption=128' \
+    'opcache.interned_strings_buffer=16' \
+    'opcache.max_accelerated_files=20000' \
+    'opcache.validate_timestamps=0' \
+    'opcache.save_comments=1' \
+    'realpath_cache_size=4096K' \
+    'realpath_cache_ttl=600' \
+    > /usr/local/etc/php/conf.d/production-performance.ini
 
 # Copie du code source
 COPY . /var/www/html
@@ -32,6 +45,23 @@ RUN echo "server { \
     listen 8080; \
     root /var/www/html/public; \
     index index.php; \
+    gzip on; \
+    gzip_vary on; \
+    gzip_min_length 1024; \
+    gzip_comp_level 5; \
+    gzip_types text/plain text/css application/javascript application/json application/xml image/svg+xml; \
+    location ^~ /build/ { \
+        try_files \$uri =404; \
+        access_log off; \
+        expires 1y; \
+        add_header Cache-Control \"public, max-age=31536000, immutable\"; \
+    } \
+    location ~* \\.(?:ico|jpg|jpeg|png|gif|webp|svg|woff|woff2)$ { \
+        try_files \$uri =404; \
+        access_log off; \
+        expires 30d; \
+        add_header Cache-Control \"public, max-age=2592000\"; \
+    } \
     location / { \
         try_files \$uri \$uri/ /index.php?\$query_string; \
     } \

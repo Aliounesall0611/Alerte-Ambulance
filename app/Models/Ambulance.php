@@ -12,17 +12,27 @@ class Ambulance extends Model
 {
     use HasFactory;
 
+    /*
+    |--------------------------------------------------------------------------
+    | MASS ASSIGNMENT
+    |--------------------------------------------------------------------------
+    */
+
     protected $fillable = [
         'immatriculation',
         'marque',
         'modele',
 
-        // V1
+        /*
+         * V1.
+         */
         'statut',
         'chauffeur_id',
         'equipements',
 
-        // V2
+        /*
+         * V2.
+         */
         'statut_technique',
         'statut_disponibilite',
 
@@ -38,20 +48,55 @@ class Ambulance extends Model
         'position_updated_at',
     ];
 
+    /*
+    |--------------------------------------------------------------------------
+    | SERIALISATION
+    |--------------------------------------------------------------------------
+    */
+
+    protected $hidden = [
+        /*
+         * Relation legacy.
+         *
+         * La source métier V2 est AffectationService.
+         */
+        'chauffeur_id',
+    ];
+
+    /*
+    |--------------------------------------------------------------------------
+    | CASTS
+    |--------------------------------------------------------------------------
+    */
+
     protected function casts(): array
     {
         return [
-            'equipements' => 'array',
+            'equipements' =>
+                'array',
 
-            'derniere_maintenance' => 'date',
-            'prochaine_maintenance' => 'date',
+            'derniere_maintenance' =>
+                'date',
 
-            'latitude' => 'decimal:8',
-            'longitude' => 'decimal:8',
+            'prochaine_maintenance' =>
+                'date',
 
-            'position_updated_at' => 'datetime',
+            'latitude' =>
+                'decimal:8',
+
+            'longitude' =>
+                'decimal:8',
+
+            'position_updated_at' =>
+                'datetime',
         ];
     }
+
+    /*
+    |--------------------------------------------------------------------------
+    | CONSTANTES
+    |--------------------------------------------------------------------------
+    */
 
     public const STATUTS_TECHNIQUES = [
         'operationnelle',
@@ -71,7 +116,7 @@ class Ambulance extends Model
     |--------------------------------------------------------------------------
     */
 
-    /**
+    /*
      * Relation V1.
      */
     public function chauffeur(): BelongsTo
@@ -82,7 +127,7 @@ class Ambulance extends Model
         );
     }
 
-    /**
+    /*
      * Alertes V1.
      */
     public function alertes(): HasMany
@@ -120,15 +165,13 @@ class Ambulance extends Model
         );
     }
 
-    /**
-     * Relation many-to-many via ambulance_equipement.
-     */
     public function equipementsV2(): BelongsToMany
     {
-        return $this->belongsToMany(
-            Equipement::class,
-            'ambulance_equipement'
-        )
+        return $this
+            ->belongsToMany(
+                Equipement::class,
+                'ambulance_equipement'
+            )
             ->withPivot([
                 'quantite',
                 'etat',
@@ -141,16 +184,18 @@ class Ambulance extends Model
     |--------------------------------------------------------------------------
     */
 
-    public function scopeOperationnelles($query)
-    {
+    public function scopeOperationnelles(
+        $query
+    ) {
         return $query->where(
             'statut_technique',
             'operationnelle'
         );
     }
 
-    public function scopeDisponible($query)
-    {
+    public function scopeDisponible(
+        $query
+    ) {
         return $query
             ->where(
                 'statut_technique',
@@ -162,28 +207,33 @@ class Ambulance extends Model
             );
     }
 
-    public function scopeEnService($query)
-    {
+    public function scopeEnService(
+        $query
+    ) {
         return $query->where(
             'statut_disponibilite',
             'en_intervention'
         );
     }
 
-    /**
-     * Compatibilité temporaire V1.
+    /*
+     * Compatibilité V1.
      */
-    public function scopeAvecChauffeur($query)
-    {
+    public function scopeAvecChauffeur(
+        $query
+    ) {
         return $query->whereNotNull(
             'chauffeur_id'
         );
     }
 
-    public function scopeMaintenanceRequise($query)
-    {
+    public function scopeMaintenanceRequise(
+        $query
+    ) {
         return $query
-            ->whereNotNull('prochaine_maintenance')
+            ->whereNotNull(
+                'prochaine_maintenance'
+            )
             ->where(
                 'prochaine_maintenance',
                 '<=',
@@ -205,31 +255,40 @@ class Ambulance extends Model
 
     public function estDisponible(): bool
     {
-        return $this->estOperationnelle()
-            && $this->statut_disponibilite
-                === 'disponible';
+        return
+            $this->estOperationnelle()
+            &&
+            $this->statut_disponibilite
+            === 'disponible';
     }
 
     public function aUneInterventionActive(): bool
     {
-        return $this->interventions()
+        return $this
+            ->interventions()
             ->actives()
             ->exists();
     }
 
     public function interventionActive(): ?Intervention
     {
-        return $this->interventions()
+        return $this
+            ->interventions()
             ->actives()
-            ->latest('affectee_at')
+            ->latest(
+                'affectee_at'
+            )
             ->first();
     }
 
     public function affectationServiceActive(): ?AffectationService
     {
-        return $this->affectationsService()
+        return $this
+            ->affectationsService()
             ->actives()
-            ->latest('debut_service')
+            ->latest(
+                'debut_service'
+            )
             ->first();
     }
 
@@ -240,35 +299,61 @@ class Ambulance extends Model
             ?->ambulancier;
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | LABELS
+    |--------------------------------------------------------------------------
+    */
+
     public function getStatutTechniqueLabelAttribute(): string
     {
-        return match ($this->statut_technique) {
-            'operationnelle' => 'Opérationnelle',
-            'maintenance' => 'En maintenance',
-            'hors_service' => 'Hors service',
-            default => ucfirst(
-                str_replace(
-                    '_',
-                    ' ',
-                    $this->statut_technique
-                )
-            ),
+        return match (
+            $this->statut_technique
+        ) {
+            'operationnelle' =>
+                'Opérationnelle',
+
+            'maintenance' =>
+                'En maintenance',
+
+            'hors_service' =>
+                'Hors service',
+
+            default =>
+                ucfirst(
+                    str_replace(
+                        '_',
+                        ' ',
+                        $this->statut_technique
+                        ?? ''
+                    )
+                ),
         };
     }
 
     public function getStatutDisponibiliteLabelAttribute(): string
     {
-        return match ($this->statut_disponibilite) {
-            'disponible' => 'Disponible',
-            'en_intervention' => 'En intervention',
-            'indisponible' => 'Indisponible',
-            default => ucfirst(
-                str_replace(
-                    '_',
-                    ' ',
-                    $this->statut_disponibilite
-                )
-            ),
+        return match (
+            $this->statut_disponibilite
+        ) {
+            'disponible' =>
+                'Disponible',
+
+            'en_intervention' =>
+                'En intervention',
+
+            'indisponible' =>
+                'Indisponible',
+
+            default =>
+                ucfirst(
+                    str_replace(
+                        '_',
+                        ' ',
+                        $this->statut_disponibilite
+                        ?? ''
+                    )
+                ),
         };
     }
 }
