@@ -251,6 +251,11 @@ class Alerte extends Model
         );
     }
 
+    public function firstAidSessions(): HasMany
+    {
+        return $this->hasMany(FirstAidSession::class);
+    }
+
     public function victimeEtudiant(): BelongsTo
     {
         return $this->belongsTo(

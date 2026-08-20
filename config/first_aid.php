@@ -1,0 +1,91 @@
+<?php
+
+return [
+    'version' => '2026.1',
+    'review_required' => true,
+    'sources' => [
+        ['name' => 'IFRC International First Aid, Resuscitation and Education Guidelines 2025', 'url' => 'https://www.ifrc.org/document/ifrc-international-first-aid-resuscitation-and-education-guidelines-2025'],
+        ['name' => 'WHO Basic Emergency Care', 'url' => 'https://www.who.int/teams/integrated-health-services/clinical-services-and-systems/emergency-and-critical-care/bec'],
+        ['name' => 'Croix-Rouge française — gestes de premiers secours', 'url' => 'https://www.croix-rouge.fr/les-gestes-de-premiers-secours'],
+    ],
+    'answers' => [
+        'not_breathing' => ['label' => 'Ne respire pas normalement', 'protocol' => 'cardiac_arrest', 'critical' => true],
+        'unconscious' => ['label' => 'Inconscient, mais respire', 'protocol' => 'unconscious', 'critical' => true],
+        'severe_breathing' => ['label' => 'Respire très difficilement', 'protocol' => 'breathing', 'critical' => true],
+        'severe_bleeding' => ['label' => 'Saignement abondant', 'protocol' => 'bleeding', 'critical' => true],
+        'chest_pain' => ['label' => 'Forte douleur thoracique', 'protocol' => 'chest_pain', 'critical' => true],
+        'choking' => ['label' => 'Étouffement', 'protocol' => 'choking', 'critical' => true],
+        'seizure' => ['label' => 'Convulsions', 'protocol' => 'seizure', 'critical' => true],
+        'burn' => ['label' => 'Brûlure', 'protocol' => 'burn', 'critical' => false],
+        'trauma' => ['label' => 'Chute ou traumatisme', 'protocol' => 'trauma', 'critical' => true],
+        'malaise' => ['label' => 'Malaise ou faiblesse', 'protocol' => 'malaise', 'critical' => false],
+        'worse' => ['label' => 'Son état s’aggrave', 'protocol' => 'escalation', 'critical' => true],
+        'same' => ['label' => 'État stable, secours en attente', 'protocol' => 'monitoring', 'critical' => false],
+        'help_arrived' => ['label' => 'Les secours sont arrivés', 'protocol' => 'handover', 'critical' => false],
+    ],
+    'protocols' => [
+        'cardiac_arrest' => [
+            'title' => 'Suspicion d’arrêt cardiaque',
+            'summary' => 'Alertez immédiatement les secours. Faites apporter un défibrillateur si disponible.',
+            'steps' => ['Placez la personne sur le dos, sur une surface ferme.', 'Commencez des compressions au centre de la poitrine, fortes et rapides, à un rythme de 100 à 120 par minute.', 'Si un défibrillateur est disponible, allumez-le et suivez ses instructions. Continuez jusqu’au relais des secours.'],
+            'avoid' => ['Ne laissez pas la personne seule.', 'N’interrompez les compressions que si elle recommence à respirer normalement ou si les secours prennent le relais.'],
+        ],
+        'unconscious' => [
+            'title' => 'Perte de connaissance avec respiration',
+            'summary' => 'Déclenchez une alerte et surveillez continuellement la respiration.',
+            'steps' => ['Allongez la personne et libérez doucement les voies respiratoires.', 'Si aucun traumatisme grave n’est suspecté, placez-la sur le côté en position latérale de sécurité.', 'Restez auprès d’elle et vérifiez régulièrement qu’elle respire.'],
+            'avoid' => ['Ne lui donnez rien à boire ou à manger.', 'Ne la laissez pas seule.'],
+        ],
+        'breathing' => [
+            'title' => 'Difficulté respiratoire sévère',
+            'summary' => 'Déclenchez immédiatement une alerte.',
+            'steps' => ['Installez la personne dans la position où elle respire le mieux, généralement assise.', 'Desserrez les vêtements gênants et rassurez-la.', 'Surveillez sa conscience et sa respiration. Si elle ne respire plus normalement, commencez les compressions.'],
+            'avoid' => ['Ne l’allongez pas de force.', 'Ne donnez aucun médicament qui ne lui a pas été personnellement prescrit.'],
+        ],
+        'bleeding' => [
+            'title' => 'Saignement abondant',
+            'summary' => 'Déclenchez une alerte et exercez immédiatement une pression directe.',
+            'steps' => ['Protégez-vous si possible et appuyez fermement sur la plaie avec un tissu propre.', 'Maintenez la pression sans relâcher jusqu’à l’arrivée des secours.', 'Allongez la personne, gardez-la au chaud et surveillez sa respiration.'],
+            'avoid' => ['Ne retirez pas un objet planté dans la plaie.', 'Ne soulevez pas régulièrement le tissu pour regarder la plaie.'],
+        ],
+        'chest_pain' => [
+            'title' => 'Douleur thoracique intense',
+            'summary' => 'Traitez cette douleur comme une urgence et déclenchez une alerte.',
+            'steps' => ['Arrêtez tout effort et installez la personne au repos dans une position confortable.', 'Rassurez-la et desserrez les vêtements gênants.', 'Surveillez conscience et respiration. Préparez-vous à commencer les compressions si elle ne respire plus normalement.'],
+            'avoid' => ['Ne laissez pas la personne marcher.', 'Ne donnez ni nourriture, ni boisson, ni médicament non prescrit.'],
+        ],
+        'choking' => [
+            'title' => 'Étouffement',
+            'summary' => 'Si la personne ne peut plus parler, tousser ou respirer, déclenchez une alerte immédiatement.',
+            'steps' => ['Si elle tousse efficacement, encouragez-la à continuer de tousser.', 'Si elle ne peut plus respirer, donnez jusqu’à 5 claques fermes entre les omoplates.', 'Si l’obstruction persiste, alternez 5 claques dans le dos et 5 compressions abdominales. Si elle perd connaissance, commencez la réanimation.'],
+            'avoid' => ['Ne mettez pas les doigts dans sa bouche sans voir clairement l’objet.', 'Ne donnez ni eau ni nourriture.'],
+        ],
+        'seizure' => [
+            'title' => 'Convulsions',
+            'summary' => 'Protégez la personne et chronométrez la crise. Déclenchez une alerte si elle dure, se répète ou si la respiration est anormale.',
+            'steps' => ['Écartez les objets dangereux et protégez sa tête avec quelque chose de souple.', 'Chronométrez la crise sans retenir ses mouvements.', 'Après les secousses, vérifiez la respiration et placez-la sur le côté si elle respire.'],
+            'avoid' => ['Ne mettez rien dans sa bouche.', 'Ne tentez pas de bloquer ses mouvements.'],
+        ],
+        'burn' => [
+            'title' => 'Brûlure',
+            'summary' => 'Éloignez la source de chaleur sans vous mettre en danger.',
+            'steps' => ['Refroidissez la brûlure sous une eau propre et fraîche pendant 20 minutes.', 'Retirez doucement bijoux ou vêtements proches s’ils ne collent pas à la peau.', 'Couvrez ensuite sans serrer avec une protection propre et non adhérente.'],
+            'avoid' => ['N’appliquez ni glace, ni beurre, ni crème.', 'N’arrachez pas les vêtements collés et ne percez pas les cloques.'],
+        ],
+        'trauma' => [
+            'title' => 'Traumatisme potentiellement grave',
+            'summary' => 'Déclenchez une alerte après une chute importante, un choc violent ou une suspicion de lésion du cou ou du dos.',
+            'steps' => ['Demandez à la personne de ne pas bouger.', 'Maintenez sa tête dans la position trouvée sans la redresser de force.', 'Surveillez conscience et respiration et protégez-la du froid.'],
+            'avoid' => ['Ne déplacez pas la personne sauf danger immédiat.', 'Ne lui donnez rien à boire ou à manger.'],
+        ],
+        'malaise' => [
+            'title' => 'Malaise ou faiblesse',
+            'summary' => 'Mettez la personne au repos et cherchez immédiatement les signes de gravité.',
+            'steps' => ['Installez-la confortablement, rassurez-la et demandez-lui ce qu’elle ressent.', 'Vérifiez régulièrement conscience et respiration.', 'Déclenchez une alerte si le malaise persiste, s’aggrave ou s’accompagne de douleur thoracique, difficulté respiratoire ou faiblesse brutale.'],
+            'avoid' => ['Ne la forcez pas à se lever.', 'Ne donnez aucun médicament non prescrit.'],
+        ],
+        'escalation' => ['title' => 'Aggravation', 'summary' => 'Déclenchez une alerte maintenant et vérifiez immédiatement conscience et respiration.', 'steps' => ['Restez auprès de la personne.', 'Suivez les instructions des professionnels.', 'Si elle ne respire plus normalement, commencez les compressions.'], 'avoid' => ['Ne retardez pas l’alerte.']],
+        'monitoring' => ['title' => 'Surveillance', 'summary' => 'Continuez les gestes indiqués jusqu’à l’arrivée des secours.', 'steps' => ['Restez calme et parlez à la personne.', 'Réévaluez régulièrement conscience et respiration.', 'Préparez les informations utiles pour les secours.'], 'avoid' => ['Ne laissez pas la personne seule.']],
+        'handover' => ['title' => 'Relais aux professionnels', 'summary' => 'Laissez les secours prendre la direction des gestes.', 'steps' => ['Indiquez ce qui s’est passé et l’heure de début.', 'Décrivez les changements observés et les gestes effectués.', 'Suivez leurs instructions.'], 'avoid' => ['Ne gênez pas leur intervention.']],
+    ],
+];

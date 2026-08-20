@@ -19,6 +19,7 @@ use App\Http\Controllers\MaintenanceController;
 use App\Http\Controllers\EquipementController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\TriageController;
+use App\Http\Controllers\FirstAidController;
 
 
 /*
@@ -166,6 +167,23 @@ Route::middleware([
     'active.user',
     'no.cache',
 ])->group(function () {
+
+    Route::prefix('premiers-secours')
+        ->name('first-aid.')
+        ->middleware('role:etudiant')
+        ->group(function () {
+            Route::get('/', [FirstAidController::class, 'index'])->name('index');
+            Route::post('/sessions', [FirstAidController::class, 'store'])
+                ->middleware('throttle:10,1')
+                ->name('store');
+            Route::get('/sessions/{session}', [FirstAidController::class, 'show'])->name('show');
+            Route::post('/sessions/{session}/reponses', [FirstAidController::class, 'answer'])
+                ->middleware('throttle:30,1')
+                ->name('answer');
+            Route::post('/sessions/{session}/lier-alerte', [FirstAidController::class, 'linkAlert'])
+                ->middleware('throttle:10,1')
+                ->name('link-alert');
+        });
 
     /*
     |--------------------------------------------------------------------------

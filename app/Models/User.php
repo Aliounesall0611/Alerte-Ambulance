@@ -158,6 +158,11 @@ class User extends Authenticatable
         );
     }
 
+    public function firstAidSessions(): HasMany
+    {
+        return $this->hasMany(FirstAidSession::class);
+    }
+
     /*
      * Relation V1.
      */
