@@ -2,7 +2,7 @@
 
 <!DOCTYPE html>
 
-<html lang="fr" data-theme="light" data-bs-theme="light">
+<html lang="fr">
 
 <head>
 
@@ -40,22 +40,6 @@
             'Urgences Ambulances - UADB'
         )
     </title>
-
-    <script>
-        (function () {
-            try {
-                const saved = localStorage.getItem('app-theme');
-                const theme = saved === 'light' || saved === 'dark'
-                    ? saved
-                    : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-                document.documentElement.dataset.theme = theme;
-                document.documentElement.dataset.bsTheme = theme;
-            } catch (error) {
-                document.documentElement.dataset.theme = 'light';
-                document.documentElement.dataset.bsTheme = 'light';
-            }
-        })();
-    </script>
 
     @php
         $needsLeaflet = request()->routeIs(
@@ -172,7 +156,6 @@
             --app-transition:
                 all .22s cubic-bezier(.4, 0, .2, 1);
 
-            color-scheme: light;
             --app-surface: #ffffff;
             --app-surface-alt: #f8fafc;
             --app-page: #f8fafc;
@@ -182,33 +165,6 @@
             --app-danger-soft: #fff1f2;
             --app-warning-soft: #fffbeb;
             --app-info-soft: #eff6ff;
-        }
-
-        html[data-theme="dark"] {
-            color-scheme: dark;
-            --app-white: #111827;
-            --app-slate-50: #0f172a;
-            --app-slate-100: #172033;
-            --app-slate-200: #253149;
-            --app-slate-300: #3b4963;
-            --app-slate-400: #94a3b8;
-            --app-slate-500: #a8b3c7;
-            --app-slate-600: #cbd5e1;
-            --app-slate-700: #dbe4f0;
-            --app-slate-800: #e8eef7;
-            --app-slate-900: #f8fafc;
-            --app-surface: #111827;
-            --app-surface-alt: #172033;
-            --app-page: #0b1120;
-            --app-text: #f8fafc;
-            --app-text-muted: #b5c0d3;
-            --app-border: #334155;
-            --app-primary-dark: #fda4af;
-            --app-primary-darker: #fecdd3;
-            --app-primary-soft: rgba(248, 113, 113, .16);
-            --app-danger-soft: rgba(239, 68, 68, .14);
-            --app-warning-soft: rgba(245, 158, 11, .13);
-            --app-info-soft: rgba(59, 130, 246, .14);
         }
 
 
@@ -252,35 +208,6 @@
                 'Segoe UI',
                 sans-serif;
         }
-
-        html[data-theme="dark"] body {
-            color: var(--app-text);
-            background: var(--app-page);
-        }
-
-        html[data-theme="dark"] :is(.card, .modal-content, .dropdown-menu, .offcanvas, .list-group-item, .table, .form-control, .form-select) {
-            --bs-body-color: var(--app-text);
-            --bs-body-bg: var(--app-surface);
-            --bs-border-color: var(--app-border);
-        }
-
-        html[data-theme="dark"] :is(.app-content, .student-card, .dashboard-card, .stat-card, .app-sidebar, .app-flash) {
-            color: var(--app-text);
-            border-color: var(--app-border) !important;
-        }
-
-        .app-theme-toggle {
-            width: 40px;
-            height: 40px;
-            display: inline-grid;
-            place-items: center;
-            border-radius: 11px;
-            border: 1px solid rgba(255,255,255,.18);
-            background: rgba(255,255,255,.08);
-            color: #fff;
-        }
-
-        .app-theme-toggle:hover, .app-theme-toggle:focus-visible { background: rgba(255,255,255,.16); }
 
 
         a {
@@ -1936,10 +1863,6 @@
 
             <div class="app-nav-desktop">
 
-                <button type="button" class="app-theme-toggle" data-theme-toggle aria-label="Activer le mode sombre" title="Changer le thème">
-                    <i class="bi bi-moon-stars-fill" data-theme-icon></i>
-                </button>
-
                 <div class="app-date">
 
                     <i class="bi bi-calendar3"></i>
@@ -2068,10 +1991,6 @@
         @else
 
             <div class="app-nav-desktop">
-
-                <button type="button" class="app-theme-toggle" data-theme-toggle aria-label="Activer le mode sombre" title="Changer le thème">
-                    <i class="bi bi-moon-stars-fill" data-theme-icon></i>
-                </button>
 
                 <a
                     href="{{ route('login') }}"
@@ -2592,11 +2511,6 @@
                 <div class="sidebar-section">
                     Compte
                 </div>
-
-                <button type="button" class="sidebar-link border-0 w-100 text-start" data-theme-toggle aria-label="Changer le thème">
-                    <span class="sidebar-link-icon"><i class="bi bi-moon-stars-fill" data-theme-icon></i></span>
-                    Thème clair / sombre
-                </button>
 
 
                 <a
@@ -3121,11 +3035,6 @@
                             Compte
                         </div>
 
-                        <button type="button" class="sidebar-link border-0 w-100 text-start" data-theme-toggle aria-label="Changer le thème">
-                            <span class="sidebar-link-icon"><i class="bi bi-moon-stars-fill" data-theme-icon></i></span>
-                            Thème clair / sombre
-                        </button>
-
 
                         <a
                             href="{{ route('notifications.index') }}"
@@ -3477,51 +3386,6 @@
 
 <script>
     'use strict';
-
-    function applyAppTheme(theme, persist = true) {
-        const safeTheme = theme === 'dark' ? 'dark' : 'light';
-        document.documentElement.dataset.theme = safeTheme;
-        document.documentElement.dataset.bsTheme = safeTheme;
-        if (persist) {
-            try { localStorage.setItem('app-theme', safeTheme); } catch (error) {}
-        }
-
-        document.querySelectorAll('[data-theme-toggle]').forEach(function (button) {
-            const dark = safeTheme === 'dark';
-            button.setAttribute('aria-label', dark ? 'Activer le mode clair' : 'Activer le mode sombre');
-            button.setAttribute('aria-pressed', dark ? 'true' : 'false');
-        });
-        document.querySelectorAll('[data-theme-icon]').forEach(function (icon) {
-            icon.className = safeTheme === 'dark' ? 'bi bi-sun-fill' : 'bi bi-moon-stars-fill';
-        });
-
-        if (window.Chart) {
-            const text = getComputedStyle(document.documentElement).getPropertyValue('--app-text-muted').trim();
-            const border = getComputedStyle(document.documentElement).getPropertyValue('--app-border').trim();
-            Chart.defaults.color = text;
-            Chart.defaults.borderColor = border;
-            Object.values(Chart.instances || {}).forEach(function (chart) { chart.update('none'); });
-        }
-        window.dispatchEvent(new CustomEvent('app:theme-changed', { detail: { theme: safeTheme } }));
-    }
-
-    document.addEventListener('DOMContentLoaded', function () {
-        applyAppTheme(document.documentElement.dataset.theme, false);
-        document.querySelectorAll('[data-theme-toggle]').forEach(function (button) {
-            button.addEventListener('click', function () {
-                applyAppTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
-            });
-        });
-
-        const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
-        systemTheme.addEventListener?.('change', function (event) {
-            try {
-                if (localStorage.getItem('app-theme') === null) {
-                    applyAppTheme(event.matches ? 'dark' : 'light', false);
-                }
-            } catch (error) {}
-        });
-    });
 
    window.Laravel = {
         csrfToken:
